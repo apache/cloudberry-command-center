@@ -57,10 +57,14 @@ github:
       required_status_checks:
         # strict means "Require branches to be up to date before merging".
         strict: true
-        # contexts are the names of checks that must pass.
-        # Job "tests" uses a go-version matrix, so its check name carries
-        # the matrix value.
-        contexts:
+        # contexts are the names of checks that must pass. Leave the key
+        # out entirely when no check is required: an empty "contexts:"
+        # is null, which fails .asf.yaml validation and blocks every
+        # other GitHub setting in this file. Job "tests" uses a
+        # go-version matrix, so its check name carries the matrix value:
+        # contexts:
+        #   - tests (1.25)
+        #   - rat-check
       required_pull_request_reviews:
         dismiss_stale_reviews: false
         required_approving_review_count: 1
