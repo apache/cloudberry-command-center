@@ -59,6 +59,7 @@ const (
 				state_change AS StateChange,
 				waiting,
 				state,
+				'' AS BackendType,
 				backend_xid AS BackendXid,
 				backend_xmin AS backendXmin,
 				query,
@@ -108,6 +109,7 @@ from
                                 state_change AS StateChange,
                                 false as waiting,
                                 state,
+                                backend_type AS BackendType,
                                 backend_xid AS BackendXid,
                                 backend_xmin AS backendXmin,
                                 query,
@@ -489,6 +491,7 @@ func (l *Lister) leftJoin(sessions []Session, locks []SessionLock) []*gp.GpStatA
 	statActivity := make([]*gp.GpStatActivity, 0, len(sessions))
 	for _, s := range sessions {
 		sa := &gp.GpStatActivity{
+			BackendType:      s.BackendType,
 			DatID:            s.DatID,
 			Datname:          s.Datname,
 			Pid:              s.Pid,

@@ -23,6 +23,7 @@ import (
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	"go.uber.org/zap"
 	"google.golang.org/protobuf/types/known/timestamppb"
 
 	pbm "github.com/apache/cloudberry-command-center/api/proto/agent_coordinator"
@@ -876,4 +877,41 @@ func TestRecalculateProcfsUsage_OverwritesPreviousMetrics(t *testing.T) {
 	assert.Equal(t, float64(300), valS.SessionData.LongRunningGPMetrics.SystemStat.UserTimeSeconds)
 	assert.Equal(t, uint64(1500), valS.SessionData.LongRunningGPMetrics.SystemStat.ReadBytes)
 	valS.SessionLock.RUnlock()
+}
+
+func TestBackgroundSessions(t *testing.T) {
+	emptyState, activeState := "", "active"
+	s := NewSessionsStorage(zap.NewNop().Sugar(), nil, nil)
+	require.NoError(t, s.RefreshSessionList([]*GpStatActivity{
+		{SessID: -1, Pid: 100, Usename: "system", BackendType: "checkpointer"},
+		{SessID: 1, Pid: 101, Usename: "system", BackendType: "autovacuum launcher", State: &emptyState},
+		{SessID: 2, Pid: 102, Usename: "database-owner", BackendType: "dtx recovery process"},
+		{SessID: 3, Pid: 103, Usename: "database-owner", BackendType: "autovacuum worker", State: &activeState},
+		{SessID: 4, Pid: 104, Usename: "system", BackendType: "client backend", State: &activeState},
+		{SessID: 5, Pid: 105, Usename: "legacy-user", State: &activeState},
+	}, true))
+
+	visible, err := s.GetAllSessions(false, pbm.RunningQueryType_RQT_TOP)
+	require.NoError(t, err)
+	require.Len(t, visible.SessionsState, 2)
+	for _, session := range visible.SessionsState {
+		assert.Contains(t, []int64{4, 5}, session.SessionKey.SessId)
+		assert.Equal(t, "active", session.SessionInfo.State)
+	}
+
+	all, err := s.GetAllSessions(true, pbm.RunningQueryType_RQT_TOP)
+	require.NoError(t, err)
+	require.Len(t, all.SessionsState, 6)
+	for _, session := range all.SessionsState {
+		if session.SessionKey.SessId == -100 || session.SessionKey.SessId == 1 || session.SessionKey.SessId == 2 {
+			assert.Equal(t, "background", session.SessionInfo.State)
+		} else {
+			assert.Equal(t, "active", session.SessionInfo.State)
+		}
+	}
+	// Dashboard statistics read the stored state, rather than SessionInfo.
+	for _, info := range s.GetSessions() {
+		require.NotNil(t, info.SessionData.GpStatInfo.State)
+		assert.NotEmpty(t, *info.SessionData.GpStatInfo.State)
+	}
 }

@@ -37,6 +37,7 @@ const (
 
 type (
 	GpStatActivity struct {
+		BackendType      string `json:",omitempty"`
 		DatID            int
 		Datname          string
 		Pid              int
