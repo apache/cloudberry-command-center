@@ -312,3 +312,11 @@ func TestReadFromFile_FileRecordLimit(t *testing.T) {
 		})
 	}
 }
+
+func TestReadFromFile_Lockfile(t *testing.T) {
+	configPath := filepath.Join(t.TempDir(), "yagpcc.yaml")
+	require.NoError(t, os.WriteFile(configPath, []byte("lockfile: /tmp/custom-agent.lock\n"), 0o600))
+	cfg, err := ReadFromFile(configPath)
+	require.NoError(t, err)
+	assert.Equal(t, "/tmp/custom-agent.lock", cfg.Lockfile)
+}
