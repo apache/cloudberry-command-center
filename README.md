@@ -79,6 +79,10 @@ Example configs are in **`cmd/server/`**:
 | `cmd/server/yagpcc_coordinator.yaml` | coordinator | Template for coordinator node: set `coordinator_connection.addrs`, `coordinator_connection.password`, and optionally `sslrootcert`. |
 | `cmd/server/yagpcc_segment.yaml` | segment | Template for segment nodes. |
 
+No CA bundle is shipped with the source. If your coordinator TLS configuration
+requires a custom CA certificate, set `coordinator_connection.sslrootcert` to the
+CA file supplied by your cluster operator.
+
 Copy or adapt the right file to `yagpcc.yaml` in the directory from which you will run the binary, or use `--config-path` to point to its location (see [Running](#running)).
 
 Minimal structure:
