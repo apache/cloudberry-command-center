@@ -22,7 +22,7 @@
 
 **yagpcc** (Yet Another Greenplum Command Center) is a diagnostic and monitoring agent for
 [Greenplum](https://greenplum.org/) clusters written in Go.  
-It collects query/session telemetry via the **yagp-hooks-collector** database extension,
+It collects query/session telemetry via the **gp_stats_collector** database extension,
 aggregates data across Master and Segment hosts, and exposes it over **gRPC** (plus an HTTP/CSV
 export API).
 

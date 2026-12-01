@@ -20,9 +20,9 @@
 
 In Greenplum, the client always connects to the **Master** and sends queries to it. The queries themselves are [executed](https://techdocs.broadcom.com/us/en/vmware-tanzu/data-solutions/tanzu-greenplum/6/greenplum-database/admin_guide-query-topics-parallel-proc.html) mainly on **Segments**, where detailed execution statistics are produced.
 
-Statistics inside Greenplum are collected by the **yagp-hooks-collector** extension, which runs on every Segment and on the Master. It plugs into Greenplum’s query execution hooks and gathers the required execution telemetry.
+Statistics inside Greenplum are collected by the **gp_stats_collector** extension, which runs on every Segment and on the Master. It plugs into Greenplum’s query execution hooks and gathers the required execution telemetry.
 
-The statistics collected via hooks are sent to a locally running **yagpcc** instance on each Segment and Master host. yagpcc listens on a **Unix Domain Socket (UDS)** and receives telemetry from yagp-hooks-collector over protobuf (**SetQueryInfo** / **SetMetricQuery**).
+The statistics collected via hooks are sent to a locally running **yagpcc** instance on each Segment and Master host. yagpcc listens on a **Unix Domain Socket (UDS)** and receives telemetry from gp_stats_collector over protobuf (**SetQueryInfo** / **SetMetricQuery**).
 
 So statistics are produced and sent to the local yagpcc as data arrives (e.g. by execution stage) and after the query finishes.
 
@@ -45,51 +45,51 @@ flowchart TB
     subgraph SegmentHostA[Segment Host 1]
         subgraph Segment01[Segment 1]
             Greenplum01[Greenplum]
-            YagpHooksCollector01[yagp-hooks-collector]
+            GpStatsCollector01[gp_stats_collector]
 
-            Greenplum01 --hooks magic--> YagpHooksCollector01
+            Greenplum01 --hooks magic--> GpStatsCollector01
         end
 
         subgraph Segment02[Segment 2]
             Greenplum02[Greenplum]
-            YagpHooksCollector02[yagp-hooks-collector]
+            GpStatsCollector02[gp_stats_collector]
 
-            Greenplum02 --hooks magic--> YagpHooksCollector02
+            Greenplum02 --hooks magic--> GpStatsCollector02
         end
 
         SegmentHostAYagpcc[yagpcc]
 
-        YagpHooksCollector01 --UDS GRPC<br>SetQueryInfo/SetMetricQuery--> SegmentHostAYagpcc
-        YagpHooksCollector02 --UDS GRPC<br>SetQueryInfo/SetMetricQuery--> SegmentHostAYagpcc
+        GpStatsCollector01 --UDS GRPC<br>SetQueryInfo/SetMetricQuery--> SegmentHostAYagpcc
+        GpStatsCollector02 --UDS GRPC<br>SetQueryInfo/SetMetricQuery--> SegmentHostAYagpcc
     end
 
     subgraph SegmentHostB[Segment Host 2]
         subgraph Segment03[Segment 3]
             Greenplum03[Greenplum]
-            YagpHooksCollector03[yagp-hooks-collector]
+            GpStatsCollector03[gp_stats_collector]
 
-            Greenplum03 --hooks magic--> YagpHooksCollector03
+            Greenplum03 --hooks magic--> GpStatsCollector03
         end
 
         subgraph Segment04[Segment 4]
             Greenplum04[Greenplum]
-            YagpHooksCollector04[yagp-hooks-collector]
+            GpStatsCollector04[gp_stats_collector]
 
-            Greenplum04 --hooks magic--> YagpHooksCollector04
+            Greenplum04 --hooks magic--> GpStatsCollector04
         end
 
         SegmentHostBYagpcc[yagpcc]
 
-        YagpHooksCollector03 --UDS GRPC<br>SetQueryInfo/SetMetricQuery--> SegmentHostBYagpcc
-        YagpHooksCollector04 --UDS GRPC<br>SetQueryInfo/SetMetricQuery--> SegmentHostBYagpcc
+        GpStatsCollector03 --UDS GRPC<br>SetQueryInfo/SetMetricQuery--> SegmentHostBYagpcc
+        GpStatsCollector04 --UDS GRPC<br>SetQueryInfo/SetMetricQuery--> SegmentHostBYagpcc
     end
 
     subgraph MasterHost[Master Host]
         subgraph Master
             Greenplum[Greenplum]
-            YagpHooksCollector[yagp-hooks-collector]
+            GpStatsCollector[gp_stats_collector]
 
-            Greenplum --hooks magic--> YagpHooksCollector
+            Greenplum --hooks magic--> GpStatsCollector
         end
 
         subgraph yagpcc
@@ -105,7 +105,7 @@ flowchart TB
             YagpccStorage --> YagpccGetQueryInfo
         end
 
-        YagpHooksCollector --UDS GRPC<br>SetQueryInfo/SetMetricQuery--> yagpcc
+        GpStatsCollector --UDS GRPC<br>SetQueryInfo/SetMetricQuery--> yagpcc
         Greenplum --libpq<br>standard<br>query<br>protocol--> yagpcc
     end
 

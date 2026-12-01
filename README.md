@@ -1,10 +1,10 @@
 # yagpcc
 
-**yagpcc** (Yet Another Greenplum Command Center) is a diagnostic and monitoring agent for [Greenplum](https://greenplum.org/) clusters. It collects query and session telemetry from the database (via the **yagp-hooks-collector** extension), aggregates it across Master and Segment hosts, and exposes it over gRPC for real-time and historical use.
+**yagpcc** (Yet Another Greenplum Command Center) is a diagnostic and monitoring agent for [Greenplum](https://greenplum.org/) clusters. It collects query and session telemetry from the database (via the **gp_stats_collector** extension), aggregates it across Master and Segment hosts, and exposes it over gRPC for real-time and historical use.
 
 ## Features
 
-- Collects query and session telemetry from the database (via the **yagp-hooks-collector** extension).
+- Collects query and session telemetry from the database (via the **gp_stats_collector** extension).
 - Aggregates it across Master and Segment hosts.
 - Exposes it over gRPC for real-time and historical use.
 - Provides an HTTP CSV export API mirroring the gRPC GetGPInfo service for easy scripting and spreadsheet integration.

@@ -106,11 +106,11 @@ app:
 
 ---
 
-## Hooks collector — disabling nested query forwarding
+## gp_stats_collector — disabling nested query forwarding
 
-The **yagp-hooks-collector** extension inside Greenplum can send telemetry for nested (internal) queries. On busy clusters this can generate a large volume of messages over UDS. If you do not need nested-query visibility, disable it in the hooks-collector configuration to reduce CPU and memory pressure on both the extension and yagpcc.
+The **gp_stats_collector** extension inside Greenplum can send telemetry for nested (internal) queries. On busy clusters this can generate a large volume of messages over UDS. If you do not need nested-query visibility, turn off the `gpsc.report_nested_queries` GUC of the extension to reduce CPU and memory pressure on both the extension and yagpcc.
 
-Refer to the yagp-hooks-collector documentation for the exact parameter name (typically a GUC like `yagp_hooks_collector.send_nested_queries`).
+See [`gpcontrib/gp_stats_collector`](https://github.com/apache/cloudberry/tree/main/gpcontrib/gp_stats_collector) in the Apache Cloudberry repository for all `gpsc.*` parameters.
 
 ---
 
