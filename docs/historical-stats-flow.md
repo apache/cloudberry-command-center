@@ -18,7 +18,7 @@
 
 # Historical statistics flow
 
-This page describes how historical archive data is written by the Coordinator-host yagpcc process and how to add a custom archive writer.
+This page describes how historical archive data is written by the Coordinator-host Apache Cloudberry Command Center process and how to add a custom archive writer.
 
 ## Overview
 
@@ -119,7 +119,7 @@ writers:
         ca_file: /etc/yagpcc/ch-ca.pem
 ```
 
-An enabled `clickhouse` target requires a non-empty `addrs`; the password is read from the `YAGPCC_CH_PASSWORD` env var when omitted from the file. Connections are opened lazily, so an unreachable server at startup does not crash the process or affect the file target — its batches are dropped per-batch until it recovers. Apply the schema out of band with `yagpcc --dump-schema` / `--migrate-only` (add `--replicated` for the clustered `ReplicatedReplacingMergeTree` + `Distributed` variant). Greenplum (`type: greenplum`) is a follow-up that reuses the same fan-out and `ArchiveWriter` interface.
+An enabled `clickhouse` target requires a non-empty `addrs`; the password is read from the `YAGPCC_CH_PASSWORD` env var when omitted from the file. Connections are opened lazily, so an unreachable server at startup does not crash the process or affect the file target — its batches are dropped per-batch until it recovers. Apply the schema out of band with `yagpcc --dump-schema` / `--migrate-only` (add `--replicated` for the clustered `ReplicatedReplacingMergeTree` + `Distributed` variant).
 
 #### Schema versions
 

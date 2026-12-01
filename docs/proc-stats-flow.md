@@ -18,8 +18,8 @@
 
 # Per-process resource statistics
 
-This document describes how yagpcc collects per-process Linux procfs data
-(`/proc/<pid>/{stat,status,io,cmdline}`) for every Greenplum / Cloudberry
+This document describes how Apache Cloudberry Command Center collects per-process Linux procfs data
+(`/proc/<pid>/{stat,status,io,cmdline}`) for every Apache Cloudberry
 backend across the cluster, attributes it to the running session, and
 exposes 5-minute rolling deltas on the coordinator via the existing
 `LastMetrics` field on `SessionState`.
@@ -33,15 +33,15 @@ see [API description](./API.md).
 ## 1. Schema and per-session cluster-wide flow
 
 The data flow has three stages: PID discovery on the coordinator, a per-host
-gRPC fan-out to segment-host yagpccs, and snapshot storage + diff-based
+gRPC fan-out to segment-host Command Center agents, and snapshot storage + diff-based
 aggregation back on the coordinator.
 
 ### 1.1 PID discovery (coordinator, via libpq)
 
-The coordinator yagpcc already maintains a background list of every Greenplum
+The coordinator Command Center already maintains a background list of every Apache Cloudberry
 backend (coordinator + every segment) by polling
 `gp_dist_random('pg_stat_activity') UNION ALL pg_stat_activity` from the
-Greenplum coordinator.
+Apache Cloudberry coordinator.
 
 | Item | Location |
 |------|----------|
@@ -53,14 +53,14 @@ Greenplum coordinator.
 
 A row of `SessionPid` carries everything we need to address a single
 process from the coordinator: its hosting segment id, its OS pid, the
-Greenplum `sess_id` it belongs to, and (on Cloudberry) `backend_type`
+Apache Cloudberry `sess_id` it belongs to, and its `backend_type`
 (`client backend`, `walwriter`, …).
 
 `gp_segment_id` is then resolved to a hostname via the existing segment
 topology that the coordinator pulls from `gp_segment_configuration` (see
 [internal/coordinator/background.go](../internal/coordinator/background.go)).
 
-### 1.2 Per-host fan-out (coordinator → segment-host yagpcc, gRPC)
+### 1.2 Per-host fan-out (coordinator → segment-host Command Center, gRPC)
 
 The coordinator groups the latest `[]SessionPid` by the segment-host that
 owns each `gp_segment_id` and issues one or more `GetPidProcStat` calls
@@ -78,7 +78,7 @@ The fan-out works as follows:
    [`GetHostnameForSegindex()`](../internal/storage/config_storage.go)).
 3. An `errgroup` launches one goroutine per host, each calling
    [`processProcfsRequests()`](../internal/coordinator/procfs_gather.go).
-4. Each goroutine opens a gRPC connection to the segment-host yagpcc and
+4. Each goroutine opens a gRPC connection to the segment-host Command Center and
    sends `GetPidProcStat` requests, batching up to `jobsPerQuery = 1000`
    `SegmentProcess` entries per RPC call to stay within message size
    limits.
@@ -113,7 +113,7 @@ message GetPidProcInfoResponse {
 `GpPidProcInfo` (defined in
 [api/proto/common/yagpcc_metrics.proto](../api/proto/common/yagpcc_metrics.proto))
 carries the primary key (`gp_segment_id`, `sess_id`, `pid`), the process
-`cmdline`, the parsed Greenplum command count (`ccnt`), and the parsed
+`cmdline`, the parsed Apache Cloudberry command count (`ccnt`), and the parsed
 `ProcStat` (from `/proc/<pid>/stat`), `ProcStatus` (from
 `/proc/<pid>/status`), `ProcIO` (from `/proc/<pid>/io`), and `ProcSpill`
 (from `gp_workfile_usage_per_query`, injected on the coordinator — see §1.3):
@@ -190,14 +190,14 @@ The enrichment step works as follows:
 4. If no matching entry exists (the PID has no active spill), `ProcSpill`
    remains `nil`.
 
-The workfile-usage lister itself queries the Greenplum coordinator over a
+The workfile-usage lister itself queries the Apache Cloudberry coordinator over a
 regular database connection; unlike procfs data, spill-file statistics
 are maintained by the database engine and are available directly from the
 coordinator without a per-host fan-out.
 
 ### 1.4 Segment side (stateless)
 
-The segment-host yagpcc keeps **no local state** for proc-stats. On every
+The segment-host Command Center keeps **no local state** for proc-stats. On every
 `GetPidProcStat` call it:
 
 1. Iterates the `SegmentProcess` entries from the request.
@@ -226,7 +226,7 @@ surfaced through the `SystemStat` portion of the hook-collected
 `GPMetrics` documented in
 [API.md → SystemStat (procfs)](./API.md#systemstat-procfs). That path
 delivers data only when the `gp_stats_collector` extension is loaded
-in Greenplum and only for queries it can hook. `GetPidProcStat` is the
+in Apache Cloudberry and only for queries it can hook. `GetPidProcStat` is the
 authoritative path for per-tick procfs sampling and works for every
 backend in `pg_stat_activity` (including system processes that
 `gp_stats_collector` never sees).
@@ -326,12 +326,12 @@ recent `RefreshProcfs` cycle. If a session has no active spill,
 
 ```mermaid
 sequenceDiagram
-    participant GP as Greenplum coordinator (libpq)
+    participant GP as Cloudberry coordinator (libpq)
     participant WU as workfile_usage lister
-    participant M as Coordinator yagpcc
+    participant M as Coordinator Command Center
     participant PS as ProcfsStorage (ring buffer)
     participant SS as SessionsStorage
-    participant SH as Segment-host yagpcc
+    participant SH as Segment-host Command Center
     participant Procfs as /proc on segment host
 
     Note over M: RefreshProcfs ticker fires

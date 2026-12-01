@@ -20,8 +20,8 @@
 
 ## Project Overview
 
-**yagpcc** (Yet Another Greenplum Command Center) is a diagnostic and monitoring agent for
-[Greenplum](https://greenplum.org/) clusters written in Go.  
+**Apache Cloudberry Command Center** is a diagnostic and monitoring agent for
+Apache Cloudberry clusters written in Go.
 It collects query/session telemetry via the **gp_stats_collector** database extension,
 aggregates data across Coordinator and Segment hosts, and exposes it over **gRPC** (plus an HTTP/CSV
 export API).

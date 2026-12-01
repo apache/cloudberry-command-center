@@ -16,11 +16,11 @@
   permissions and limitations under the License.
 -->
 
-# YAGPCC API Description
+# Apache Cloudberry Command Center API Description
 
-This document describes the gRPC API exposed by the yagpcc (Yet Another Greenplum Command Center) agent coordinator, based on the definitions in `api/proto/agent_coordinator/*.proto` and the common types in `api/proto/common/`.
+This document describes the gRPC API exposed by the Command Center agent coordinator, based on the definitions in `api/proto/agent_coordinator/*.proto` and the common types in `api/proto/common/`.
 
-For **detailed metric descriptions** and command center parameter reference, see [Yandex Cloud: Managed Greenplum — Command Center parameters](https://yandex.cloud/en/docs/managed-greenplum/concepts/command-center-parameters).
+For detailed metric descriptions, see the [Metrics reference](#metrics-reference) and `api/proto/common/yagpcc_metrics.proto`.
 
 ---
 
@@ -33,13 +33,13 @@ The agent coordinator exposes two gRPC services:
 | **GetGPInfo**  | `yagpcc_get_service.proto`  | Read sessions, queries, and stats |
 | **ActionService** | `yagpcc_action_service.proto` | Terminate sessions/queries, move query to resource group |
 
-All definitions use package `yagpcc` and depend on `api/proto/common/yagpcc_metrics.proto` and `api/proto/common/yagpcc_session.proto`.
+All definitions use package Command Center and depend on `api/proto/common/yagpcc_metrics.proto` and `api/proto/common/yagpcc_session.proto`.
 
 ---
 
 ## GetGPInfo service
 
-Service for querying Greenplum sessions, queries, and aggregate statistics.
+Service for querying Apache Cloudberry sessions, queries, and aggregate statistics.
 
 ### RPCs
 
@@ -434,7 +434,7 @@ Cluster-wide unique query identifier.
 
 ### GPMetrics
 
-Container for system and Greenplum statistics (session or query).
+Container for system and Apache Cloudberry statistics (session or query).
 
 | Field | Type | Description |
 |-------|------|-------------|
@@ -444,7 +444,7 @@ Container for system and Greenplum statistics (session or query).
 
 ### GpPidProcInfo
 
-Process-level information collected from `/proc` filesystem for each Greenplum backend process.
+Process-level information collected from `/proc` filesystem for each Apache Cloudberry backend process.
 
 | Field | Type | Description |
 |-------|------|-------------|
@@ -457,8 +457,8 @@ Process-level information collected from `/proc` filesystem for each Greenplum b
 | `proc_status` | `ProcStatus` | Contents of `/proc/pid/status`. |
 | `proc_io` | `ProcIO` | Contents of `/proc/pid/io`. |
 | `proc_spill` | `ProcSpill` | Spill file information. |
-| `ccnt` | `int32` | Greenplum command count parsed from cmdline (-1 if not available). |
-| `slice_id` | `int64` | Greenplum slice ID parsed from cmdline (-1 if not available). |
+| `ccnt` | `int32` | Apache Cloudberry command count parsed from cmdline (-1 if not available). |
+| `slice_id` | `int64` | Apache Cloudberry slice ID parsed from cmdline (-1 if not available). |
 
 ### RuntimeMetrics
 
@@ -498,7 +498,7 @@ CPU-time skew information across segments.
 
 ## Metrics reference
 
-Metric semantics and aggregation are documented in `api/proto/common/yagpcc_metrics.proto`. The Yandex Cloud documentation [Command Center parameters](https://yandex.cloud/en/docs/managed-greenplum/concepts/command-center-parameters) provides the full parameter and metric reference for the managed Greenplum command center; the following aligns with the proto and common command-center categories.
+Metric semantics and aggregation are documented in `api/proto/common/yagpcc_metrics.proto`. The following sections describe the metrics collected by Apache Cloudberry Command Center.
 
 ### SystemStat (procfs)
 
@@ -630,7 +630,7 @@ extension has no matching available control file.
 
 ## CSV HTTP API
 
-The coordinator yagpcc also exposes an **HTTP service** that mirrors the gRPC **GetGPInfo** service but returns data in **CSV format**. This is useful for quick data export, spreadsheet integration, and scripting with tools like `curl`.
+The coordinator Command Center also exposes an **HTTP service** that mirrors the gRPC **GetGPInfo** service but returns data in **CSV format**. This is useful for quick data export, spreadsheet integration, and scripting with tools like `curl`.
 
 The CSV HTTP server listens on the port configured by `csv_port` (default **1440**) and binds to `[::1]` (localhost IPv6). It is available only on the **coordinator** role.
 

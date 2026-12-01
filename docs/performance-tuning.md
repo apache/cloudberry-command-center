@@ -18,7 +18,7 @@
 
 # Performance tuning
 
-This guide covers the main configuration knobs, environment variables, and diagnostic tools available for tuning yagpcc performance. Every option listed here can be set in `yagpcc.yaml` unless stated otherwise.
+This guide covers the main configuration knobs, environment variables, and diagnostic tools available for tuning Apache Cloudberry Command Center performance. Every option listed here can be set in `yagpcc.yaml` unless stated otherwise.
 
 ---
 
@@ -32,7 +32,7 @@ export GOMEMLIMIT=512MiB
 ./devbin/yagpcc
 ```
 
-Useful when yagpcc runs on a host shared with Greenplum processes and you want to prevent the agent from consuming too much RAM. The runtime will GC more frequently rather than exceed the limit.
+Useful when Command Center runs on a host shared with Apache Cloudberry processes and you want to prevent the agent from consuming too much RAM. The runtime will GC more frequently rather than exceed the limit.
 
 > **Tip:** Combine `GOMEMLIMIT` with `maximum_stored_queries` (see below) for predictable memory usage.
 
@@ -40,7 +40,7 @@ Useful when yagpcc runs on a host shared with Greenplum processes and you want t
 
 ## Logging and output files
 
-yagpcc uses [zap](https://github.com/uber-go/zap) in production mode for structured JSON logging. The log destination and level are configured under the `app.logging` key:
+Command Center uses [zap](https://github.com/uber-go/zap) in production mode for structured JSON logging. The log destination and level are configured under the `app.logging` key:
 
 ```yaml
 app:
@@ -54,13 +54,13 @@ app:
 | `file` value | Behaviour |
 |--------------|-----------|
 | `stdout` (default) | Logs go to standard output. When running under systemd or a process manager, they are captured by the journal or redirected to a file by the service unit. |
-| A file path (e.g. `/var/log/yagpcc/server.log`) | Logs are written directly to the specified file. The directory must exist and be writable by the yagpcc process. |
+| A file path (e.g. `/var/log/yagpcc/server.log`) | Logs are written directly to the specified file. The directory must exist and be writable by the Command Center process. |
 
 ### Standard output and standard error
 
 Besides the structured log, Go itself may write to **stderr** in certain situations (e.g. runtime panics, fatal errors from `log.Fatal`, or unrecovered goroutine crashes). These messages bypass zap and go directly to the process stderr stream.
 
-When running yagpcc as a systemd service, both stdout and stderr are typically captured by `journalctl`:
+When running Command Center as a systemd service, both stdout and stderr are typically captured by `journalctl`:
 
 ```bash
 # View recent yagpcc logs from the journal
@@ -108,7 +108,7 @@ app:
 
 ## gp_stats_collector — disabling nested query forwarding
 
-The **gp_stats_collector** extension inside Greenplum can send telemetry for nested (internal) queries. On busy clusters this can generate a large volume of messages over UDS. If you do not need nested-query visibility, turn off the `gpsc.report_nested_queries` GUC of the extension to reduce CPU and memory pressure on both the extension and yagpcc.
+The **gp_stats_collector** extension inside Apache Cloudberry can send telemetry for nested (internal) queries. On busy clusters this can generate a large volume of messages over UDS. If you do not need nested-query visibility, turn off the `gpsc.report_nested_queries` GUC of the extension to reduce CPU and memory pressure on both the extension and Command Center.
 
 See [`gpcontrib/gp_stats_collector`](https://github.com/apache/cloudberry/tree/main/gpcontrib/gp_stats_collector) in the Apache Cloudberry repository for all `gpsc.*` parameters.
 
@@ -120,7 +120,7 @@ See [`gpcontrib/gp_stats_collector`](https://github.com/apache/cloudberry/tree/m
 maximum_stored_queries: 50000   # default
 ```
 
-Controls the upper bound on how many running-query records yagpcc keeps in memory. Lowering this value reduces RAM usage but may cause recently started short queries to be evicted before they complete. Raising it allows tracking more concurrent queries at the cost of higher memory.
+Controls the upper bound on how many running-query records Command Center keeps in memory. Lowering this value reduces RAM usage but may cause recently started short queries to be evicted before they complete. Raising it allows tracking more concurrent queries at the cost of higher memory.
 
 ### Garbage collection and archiving
 
@@ -154,7 +154,7 @@ procfs_enabled: true              # default — set to false to disable
 procfs_refresh_interval: 60s      # default
 ```
 
-When enabled, the coordinator periodically queries each segment host for `/proc/<pid>/stat`, `/proc/<pid>/status`, `/proc/<pid>/io` data of running Greenplum processes. This provides per-session CPU, RSS, and I/O metrics with 5/15/30-minute exponential moving averages.
+When enabled, the coordinator periodically queries each segment host for `/proc/<pid>/stat`, `/proc/<pid>/status`, `/proc/<pid>/io` data of running Apache Cloudberry processes. This provides per-session CPU, RSS, and I/O metrics with 5/15/30-minute exponential moving averages.
 
 **Disable** procfs gathering (`procfs_enabled: false`) if:
 
@@ -172,7 +172,7 @@ When enabled, the coordinator periodically queries each segment host for `/proc/
 segment_pull_threads: 15   # default
 ```
 
-Number of goroutines that concurrently pull query metrics from segment-host yagpcc instances. Increasing this value speeds up data collection on large clusters (many segment hosts) but uses more network connections and CPU on the coordinator. Decreasing it reduces coordinator load at the cost of slower data freshness.
+Number of goroutines that concurrently pull query metrics from segment-host Command Center instances. Increasing this value speeds up data collection on large clusters (many segment hosts) but uses more network connections and CPU on the coordinator. Decreasing it reduces coordinator load at the cost of slower data freshness.
 
 **Rule of thumb:** Set to roughly the number of distinct segment hosts, capped at a reasonable concurrency limit (e.g. 30–50).
 
@@ -200,7 +200,7 @@ How often session snapshots are written to the archiver channel. Lowering this p
 
 ## Prometheus metrics
 
-yagpcc exposes Prometheus metrics on the **instrumentation** HTTP endpoint. By default this listens on port `1433`.
+Command Center exposes Prometheus metrics on the **instrumentation** HTTP endpoint. By default this listens on port `1433`.
 
 ```yaml
 app:
@@ -269,7 +269,7 @@ scrape_configs:
 
 ## Profiling with pprof
 
-yagpcc includes a built-in Go pprof debug server that can be activated **on demand** via a Unix signal. This avoids the security risk of leaving pprof endpoints permanently open.
+Command Center includes a built-in Go pprof debug server that can be activated **on demand** via a Unix signal. This avoids the security risk of leaving pprof endpoints permanently open.
 
 ### Configuration
 
@@ -280,7 +280,7 @@ debug_minutes: 10      # how long the server stays up after activation
 
 ### Activating pprof
 
-Send `SIGUSR2` to the yagpcc process:
+Send `SIGUSR2` to the Command Center process:
 
 ```bash
 kill -USR2 $(pidof yagpcc)
