@@ -31,14 +31,14 @@ body:
       description: >
         What versions are you using? Include the Apache Cloudberry version,
         the Command Center package version or git commit, and the
-        yagp-hooks-collector extension version.
+        gp_stats_collector extension version.
   - type: dropdown
     attributes:
       label: Affected component
       description: Which part of Command Center is affected?
       multiple: true
       options:
-        - Agent on master
+        - Agent on coordinator
         - Agent on segment
         - gRPC API
         - HTTP CSV export API
@@ -100,7 +100,7 @@ body:
       options:
         - label: >
             I agree to follow this project's
-            [Code of Conduct](https://github.com/apache/cloudberry/blob/main/CODE_OF_CONDUCT.md).
+            [Code of Conduct](https://github.com/apache/cloudberry-command-center/blob/main/CODE-OF-CONDUCT.md).
           required: true
   - type: markdown
     attributes:
