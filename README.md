@@ -1,11 +1,11 @@
 # yagpcc
 
-**yagpcc** (Yet Another Greenplum Command Center) is a diagnostic and monitoring agent for [Greenplum](https://greenplum.org/) clusters. It collects query and session telemetry from the database (via the **gp_stats_collector** extension), aggregates it across Master and Segment hosts, and exposes it over gRPC for real-time and historical use.
+**yagpcc** (Yet Another Greenplum Command Center) is a diagnostic and monitoring agent for [Greenplum](https://greenplum.org/) clusters. It collects query and session telemetry from the database (via the **gp_stats_collector** extension), aggregates it across Coordinator and Segment hosts, and exposes it over gRPC for real-time and historical use.
 
 ## Features
 
 - Collects query and session telemetry from the database (via the **gp_stats_collector** extension).
-- Aggregates it across Master and Segment hosts.
+- Aggregates it across Coordinator and Segment hosts.
 - Exposes it over gRPC for real-time and historical use.
 - Provides an HTTP CSV export API mirroring the gRPC GetGPInfo service for easy scripting and spreadsheet integration.
 - Optionally archives telemetry (sessions, statements, segments) to **ClickHouse** via native batch inserts, running as a fan-out target alongside the file archive writer.
@@ -18,7 +18,7 @@
 | [**Service architecture**](docs/service-architecture.md) | Services, roles, interfaces (UDS, TCP, libpq, HTTP), data flow, and default listen ports. |
 | [Architecture overview](docs/architecture.md) | High-level design and system diagram (with Mermaid). |
 | [API description](docs/API.md) | gRPC API reference (GetGPInfo, ActionService), CSV HTTP API, messages, and metrics. |
-| [Per-process resource statistics](docs/proc-stats-flow.md) | Procfs (`GetPidProcStat`) data flow per running query and proposed master-only 5/15/30-minute top-style averages (per-session and cluster-wide rollup). |
+| [Per-process resource statistics](docs/proc-stats-flow.md) | Procfs (`GetPidProcStat`) data flow per running query and proposed coordinator-only 5/15/30-minute top-style averages (per-session and cluster-wide rollup). |
 | [**Performance tuning**](docs/performance-tuning.md) | Memory limits (`GOMEMLIMIT`), config knobs (procfs, segment pull, stored queries, aggregation), Prometheus metrics reference, and pprof profiling guide. |
 | [Historical stats flow](docs/historical-stats-flow.md) | Archive writer pipeline: file and ClickHouse fan-out targets, `writers.targets` config, and the ClickHouse schema/DDL. |
 
@@ -66,28 +66,28 @@ The application reads **`yagpcc.yaml`** from the current working directory by de
 
 Config files differ by role:
 
-- **Master** — runs on the Greenplum master host: connects to the cluster, pulls data from segments, and exposes the aggregated gRPC API. Requires `role: master` and `master_connection` (and typically `segment_pull_rate_sec`, `segment_pull_threads`).
-- **Segment** — runs on each segment host: collects local metrics and serves them to the master. Requires `role: segment` and `listen_port`.
+- **Coordinator** — runs on the Greenplum coordinator host: connects to the cluster, pulls data from segments, and exposes the aggregated gRPC API. Requires `role: coordinator` and `coordinator_connection` (and typically `segment_pull_rate_sec`, `segment_pull_threads`).
+- **Segment** — runs on each segment host: collects local metrics and serves them to the coordinator. Requires `role: segment` and `listen_port`.
 
 Example configs are in **`cmd/server/`**:
 
 | File | Role | Use as |
 |------|------|--------|
-| `cmd/server/yagpcc_master.yaml` | master | Template for master node: set `master_connection.addrs`, `master_connection.password`, and optionally `sslrootcert`. |
+| `cmd/server/yagpcc_coordinator.yaml` | coordinator | Template for coordinator node: set `coordinator_connection.addrs`, `coordinator_connection.password`, and optionally `sslrootcert`. |
 | `cmd/server/yagpcc_segment.yaml` | segment | Template for segment nodes. |
 
 Copy or adapt the right file to `yagpcc.yaml` in the directory from which you will run the binary, or use `--config-path` to point to its location (see [Running](#running)).
 
 Minimal structure:
 
-**Master** (`yagpcc.yaml`):
+**Coordinator** (`yagpcc.yaml`):
 
 ```yaml
-role: master
+role: coordinator
 listen_port: 1432
 segment_pull_rate_sec: 3
 segment_pull_threads: 2
-master_connection:
+coordinator_connection:
   addrs:
     - host1:6432
     - host2:6432
@@ -112,7 +112,7 @@ Adjust `listen_port`, logging, and other options as needed (see `internal/config
 
 ### Web UI
 
-To enable the web UI, add `ui_port` to the **master** config:
+To enable the web UI, add `ui_port` to the **coordinator** config:
 
 ```yaml
 ui_port: 1441
@@ -122,7 +122,7 @@ The UI is disabled by default (`ui_port: 0`). When enabled, the web UI is availa
 
 ### ClickHouse archiving
 
-The master can archive telemetry to ClickHouse in addition to (or alongside) the file writer. Add a `clickhouse` entry to `writers.targets` and the top-level `clickhouse:` block for schema management. The ClickHouse password may be supplied out of the config file via the `YAGPCC_CH_PASSWORD` environment variable. See [Historical stats flow](docs/historical-stats-flow.md) for a full example and the schema layout.
+The coordinator can archive telemetry to ClickHouse in addition to (or alongside) the file writer. Add a `clickhouse` entry to `writers.targets` and the top-level `clickhouse:` block for schema management. The ClickHouse password may be supplied out of the config file via the `YAGPCC_CH_PASSWORD` environment variable. See [Historical stats flow](docs/historical-stats-flow.md) for a full example and the schema layout.
 
 The binary exposes schema-management subcommands (they exit after running, and are intended for operator scripts/CI):
 
@@ -148,7 +148,7 @@ yagpcc --config-path /etc/yagpcc --migrate-only
 
 ## Running
 
-1. Use a config file for the correct role (master or segment) and save it as **`yagpcc.yaml`** in the directory where you will run the binary.
+1. Use a config file for the correct role (coordinator or segment) and save it as **`yagpcc.yaml`** in the directory where you will run the binary.
 2. From that directory, run:
 
 ```bash

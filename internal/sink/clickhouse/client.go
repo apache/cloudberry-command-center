@@ -15,7 +15,7 @@
 // permissions and limitations under the License.
 
 // Package clickhouse implements a sink that streams query/session telemetry
-// from yagpcc master into a ClickHouse cluster. This file holds the connection
+// from yagpcc coordinator into a ClickHouse cluster. This file holds the connection
 // wrapper around clickhouse-go/v2 (NewClient, Ping, TLS config).
 package clickhouse
 

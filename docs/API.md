@@ -18,7 +18,7 @@
 
 # YAGPCC API Description
 
-This document describes the gRPC API exposed by the yagpcc (Yet Another Greenplum Command Center) agent master, based on the definitions in `api/proto/agent_master/*.proto` and the common types in `api/proto/common/`.
+This document describes the gRPC API exposed by the yagpcc (Yet Another Greenplum Command Center) agent coordinator, based on the definitions in `api/proto/agent_coordinator/*.proto` and the common types in `api/proto/common/`.
 
 For **detailed metric descriptions** and command center parameter reference, see [Yandex Cloud: Managed Greenplum — Command Center parameters](https://yandex.cloud/en/docs/managed-greenplum/concepts/command-center-parameters).
 
@@ -26,7 +26,7 @@ For **detailed metric descriptions** and command center parameter reference, see
 
 ## Overview
 
-The agent master exposes two gRPC services:
+The agent coordinator exposes two gRPC services:
 
 | Service        | Proto file                  | Purpose                          |
 |----------------|-----------------------------|----------------------------------|
@@ -150,7 +150,7 @@ Service for querying Greenplum sessions, queries, and aggregate statistics.
 | `avg5` | `double` | 5-minute system load average (from `/proc/loadavg`). |
 | `disk_reads` | `int64` | Completed disk read operations (from `/proc/stat`). |
 | `disk_writes` | `int64` | Completed disk write operations (from `/proc/stat`). |
-| `total_sessions` | `int64` | Number of unique sessions (ssid values) on this host, including idle ones. For master processes (segindex == -1), the local hostname is used. |
+| `total_sessions` | `int64` | Number of unique sessions (ssid values) on this host, including idle ones. For coordinator processes (segindex == -1), the local hostname is used. |
 
 #### GetGPHostRunningQueriesReq / GetGPHostRunningQueriesResponse
 
@@ -199,7 +199,7 @@ Service for querying Greenplum sessions, queries, and aggregate statistics.
 
 | Field | Type | Description |
 |-------|------|-------------|
-| `query_stat` | `QueryStat` | Master query statistics. |
+| `query_stat` | `QueryStat` | Coordinator query statistics. |
 | `segment_query_metrics` | `repeated SegmentMetrics` | Per-segment metrics for this query. |
 
 #### QueryStat
@@ -207,7 +207,7 @@ Service for querying Greenplum sessions, queries, and aggregate statistics.
 | Field | Type | Description |
 |-------|------|-------------|
 | `cluster_id` | `string` | Cluster identifier. |
-| `hostname` | `string` | Master hostname. |
+| `hostname` | `string` | Coordinator hostname. |
 | `collect_time` | `Timestamp` | When stats were collected. |
 | `query_key` | `QueryKey` | Query identifier. |
 | `query_info` | `QueryInfo` | Query attributes. |
@@ -349,7 +349,7 @@ Full session snapshot returned by GetGPSessions / GetGPSession.
 |-------|------|-------------|
 | `time` | `Timestamp` | Collection time. |
 | `cluster_id` | `string` | Cluster ID. |
-| `hostname` | `string` | Master hostname. |
+| `hostname` | `string` | Coordinator hostname. |
 | `session_key` | `SessionKey` | Session identifier. |
 | `session_info` | `SessionInfo` | Session attributes. |
 | `running_query` | `QueryKey` | Current query key. |
@@ -395,7 +395,7 @@ Cluster-wide unique query identifier.
 | Field | Type | Description |
 |-------|------|-------------|
 | `dbid` | `int32` | Database id. |
-| `segindex` | `int32` | Content: -1 = master, 0..n-1 = segment; primary and mirror share segindex. |
+| `segindex` | `int32` | Content: -1 = coordinator, 0..n-1 = segment; primary and mirror share segindex. |
 
 ### QueryStatus
 
@@ -625,11 +625,11 @@ Information about a single PostgreSQL extension.
 
 ## CSV HTTP API
 
-The master yagpcc also exposes an **HTTP service** that mirrors the gRPC **GetGPInfo** service but returns data in **CSV format**. This is useful for quick data export, spreadsheet integration, and scripting with tools like `curl`.
+The coordinator yagpcc also exposes an **HTTP service** that mirrors the gRPC **GetGPInfo** service but returns data in **CSV format**. This is useful for quick data export, spreadsheet integration, and scripting with tools like `curl`.
 
-The CSV HTTP server listens on the port configured by `csv_port` (default **1440**) and binds to `[::1]` (localhost IPv6). It is available only on the **master** role.
+The CSV HTTP server listens on the port configured by `csv_port` (default **1440**) and binds to `[::1]` (localhost IPv6). It is available only on the **coordinator** role.
 
-All endpoints accept only **GET** requests. Business logic (filtering, sorting, pagination) is delegated to the same `GetMasterInfoServer` implementation used by gRPC, so results are identical.
+All endpoints accept only **GET** requests. Business logic (filtering, sorting, pagination) is delegated to the same `GetCoordinatorInfoServer` implementation used by gRPC, so results are identical.
 
 ### Endpoints
 
@@ -774,7 +774,7 @@ serialized using `protojson` with camelCase field names and zero-value fields in
 | `GET` | `/api/query/{ssid}/{ccnt}` | Get a single query by SSID and CCNT |
 | `GET` | `/api/query/{ssid}/{ccnt}/running-metrics` | Get procfs runtime metrics matrix cells for a query. Returns `cellMetrics[]` with `sliceId`, `segindex`, and `runtimeMetrics` (`utime`, `stime`, `vmPeak`, `vmRss`, `state`, `procIo`, `procSpill`), plus `skew` and `dataQuality`. Idle cells can be rendered separately using `runtimeMetrics.state == "idle"`. |
 | `GET` | `/api/hosts/running-queries` | Get aggregated host-level statistics for all hosts with running queries. Returns `hosts[]` with `hostName`, `segindex[]`, `activeQueries`, `activeSlices`, `cpuUsage`, `memoryUsage`, `diskUsage`, `spillBytes`, `skew`, `dataQuality`, `avg5`, `diskReads`, `diskWrites`, `totalSessions`. |
-| `GET` | `/api/hosts/{host_name}/running-queries` | Get paginated per-host process/query details. Query params: `page_size` (default 50), `page_token`. Idle session processes are grouped by session ID and returned with `isIdle=true`, parsed `queryKey.ccnt` when available, `dbName`/`queryText` from master query metadata when available, and runtime metrics. |
+| `GET` | `/api/hosts/{host_name}/running-queries` | Get paginated per-host process/query details. Query params: `page_size` (default 50), `page_token`. Idle session processes are grouped by session ID and returned with `isIdle=true`, parsed `queryKey.ccnt` when available, `dbName`/`queryText` from coordinator query metadata when available, and runtime metrics. |
 | `GET` | `/api/procfs/pid-proc-info` | Get paginated procfs process rows for a query/session. Query params: `ssid` (required), `hostname` or `segindex` (at least one required), optional `ccnt`, optional `slice_id`, `page_size` (default 50), `page_token`. Returns `pidProcData[]` and `nextPageToken`. Default sort is CPU descending. Rows are compact by default; full detailed procfs fields require `extended_procfs_stat: true`. |
 | `GET` | `/api/stats/sessions` | Get session state statistics (counts by state) |
 | `GET` | `/api/extensions` | List extensions (optional `database_name` param) |
@@ -801,7 +801,7 @@ for client-side routing.
 | `400 Bad Request` | Missing or invalid required parameters / invalid JSON body. |
 | `405 Method Not Allowed` | Wrong HTTP method (e.g., POST to a GET endpoint). |
 | `500 Internal Server Error` | gRPC method returned an error. |
-| `503 Service Unavailable` | Master or action server not initialized. |
+| `503 Service Unavailable` | Coordinator or action server not initialized. |
 
 ### Configuration
 
@@ -817,7 +817,7 @@ ui_port: 1441
 
 ```
 api/proto/
-├── agent_master/
+├── agent_coordinator/
 │   ├── yagpcc_get_service.proto   # GetGPInfo
 │   └── yagpcc_action_service.proto # ActionService
 └── common/

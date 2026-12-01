@@ -14,7 +14,7 @@
 # implied. See the License for the specific language governing
 # permissions and limitations under the License.
 
-role: master
+role: coordinator
 listen_port: 1432
 # Keep false to store compact procfs rows with only RuntimeMetrics fields.
 # Set true to keep full detailed GpPidProcInfo procfs fields.
@@ -22,7 +22,7 @@ extended_procfs_stat: false
 segment_pull_rate_sec: 3
 segment_pull_threads: 2
 extensions_cache_ttl_sec: 900
-master_connection:
+coordinator_connection:
   addrs:
     - iva-imbdpsgenmk30i4g.db.yandex.net:6432
     - iva-7jmm4pfpu4grrbrk.db.yandex.net:6432

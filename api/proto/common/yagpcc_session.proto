@@ -20,8 +20,8 @@ import "google/protobuf/timestamp.proto";
 import "api/proto/common/yagpcc_metrics.proto";
 
 package yagpcc;
-option java_outer_classname = "MasterYAGPCCM";
-option go_package = "github.com/apache/cloudberry-command-center/api/proto/common;greenplum";
+option java_outer_classname = "CoordinatorYAGPCCM";
+option go_package = "github.com/apache/cloudberry-command-center/api/proto/common;common";
 
 // SessionKey: represents compound cluster wide unique session identifier.
 message SessionKey {
@@ -34,9 +34,9 @@ message SessionKey {
     int64 tm_id   = 2;
 }
 
-// SessionInfo: various session statistics collected mostly from pg_stat_activity on primary master.
+// SessionInfo: various session statistics collected mostly from pg_stat_activity on primary coordinator.
 message SessionInfo {
-    // pid: process ID for the session backend on primary master.
+    // pid: process ID for the session backend on primary coordinator.
     // Same as pg_stat_activity.pid.
     int64 pid                               =  1;
 
@@ -171,13 +171,13 @@ message SessionState {
     // cluster_id: unique identifier of the cluster.
     string cluster_id                        =  2;
 
-    // hostname: host name of the master primary host.
+    // hostname: host name of the coordinator primary host.
     string hostname                          =  3;
 
     // session_key: cluster wide unique session identifier.
     SessionKey session_key                   =  4;
 
-    // session_info: various session statistics collected mostly from pg_stat_activity on primary master.
+    // session_info: various session statistics collected mostly from pg_stat_activity on primary coordinator.
     SessionInfo session_info                 =  5;
 
     // running_query: cluster wide unique query identifier of the currently executing query.

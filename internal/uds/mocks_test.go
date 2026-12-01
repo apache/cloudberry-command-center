@@ -25,7 +25,7 @@ import (
 	reflect "reflect"
 	time "time"
 
-	greenplum "github.com/apache/cloudberry-command-center/api/proto/agent_segment"
+	pb "github.com/apache/cloudberry-command-center/api/proto/agent_segment"
 	gomock "github.com/golang/mock/gomock"
 )
 
@@ -142,10 +142,10 @@ func (m *MockSetQIServer) EXPECT() *MockSetQIServerMockRecorder {
 }
 
 // SetMetricQuery mocks base method
-func (m *MockSetQIServer) SetMetricQuery(ctx context.Context, in *greenplum.SetQueryReq) (*greenplum.MetricResponse, error) {
+func (m *MockSetQIServer) SetMetricQuery(ctx context.Context, in *pb.SetQueryReq) (*pb.MetricResponse, error) {
 	m.ctrl.T.Helper()
 	ret := m.ctrl.Call(m, "SetMetricQuery", ctx, in)
-	ret0, _ := ret[0].(*greenplum.MetricResponse)
+	ret0, _ := ret[0].(*pb.MetricResponse)
 	ret1, _ := ret[1].(error)
 	return ret0, ret1
 }

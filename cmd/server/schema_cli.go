@@ -15,7 +15,7 @@
 // permissions and limitations under the License.
 
 // Schema CLI flags wire ClickHouse schema management commands into yagpcc:
-// inspecting and applying embedded migrations without starting the master
+// inspecting and applying embedded migrations without starting the coordinator
 // process. Each command exits the process with an explicit code so they slot
 // into operator scripts and CI pipelines:
 //
@@ -216,7 +216,7 @@ func runDumpMigration(f schemaFlags, deps schemaCLIDeps) int {
 
 // loadCHConfig is the shared entry point for the connect-needing commands. It
 // loads the file, applies env overrides (so YAGPCC_CH_PASSWORD works the same
-// way as for the master process) and validates the ClickHouse connectivity
+// way as for the coordinator process) and validates the ClickHouse connectivity
 // fields. The `enabled` flag is intentionally ignored: operators frequently
 // want to run --migrate-only or --verify-schema while the sink itself is
 // still off (bootstrap, dry-run on a fresh cluster).
@@ -301,7 +301,7 @@ func runVerifySchema(ctx context.Context, f schemaFlags, deps schemaCLIDeps) int
 // maybeRunDumpOnlyFromConfig handles the
 // `clickhouse.schema_management: dump_only` configuration mode at startup.
 // When the loaded config requests dump_only, the binary prints the cumulative
-// DDL to stdout and exits — the master process is intentionally not started.
+// DDL to stdout and exits — the coordinator process is intentionally not started.
 // Returns (exitCode, true) to signal "the caller should os.Exit" or
 // (_, false) to indicate "no dump_only config mode, proceed with normal
 // startup". A missing or unparseable config is treated as "not dump_only" so

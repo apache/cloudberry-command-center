@@ -20,7 +20,7 @@
 // 	protoc        (unknown)
 // source: api/proto/agent_segment/yagpcc_set_service.proto
 
-package greenplum
+package agentsegment
 
 import (
 	common "github.com/apache/cloudberry-command-center/api/proto/common"
@@ -287,7 +287,7 @@ const file_api_proto_agent_segment_yagpcc_set_service_proto_rawDesc = "" +
 	"#METRIC_RESPONSE_STATUS_CODE_SUCCESS\x10\x01\x12%\n" +
 	"!METRIC_RESPONSE_STATUS_CODE_ERROR\x10\x022O\n" +
 	"\fSetQueryInfo\x12?\n" +
-	"\x0eSetMetricQuery\x12\x13.yagpcc.SetQueryReq\x1a\x16.yagpcc.MetricResponse\"\x00B`B\x0fSegmentYAGPCCASZMgithub.com/apache/cloudberry-command-center/api/proto/agent_segment;greenplumb\x06proto3"
+	"\x0eSetMetricQuery\x12\x13.yagpcc.SetQueryReq\x1a\x16.yagpcc.MetricResponse\"\x00BcB\x0fSegmentYAGPCCASZPgithub.com/apache/cloudberry-command-center/api/proto/agent_segment;agentsegmentb\x06proto3"
 
 var (
 	file_api_proto_agent_segment_yagpcc_set_service_proto_rawDescOnce sync.Once

@@ -18,18 +18,18 @@
 
 # Общая схема работы
 
-В Greenplum клиент всегда подключается к `Master` и отправляет запросы ему.
+В Greenplum клиент всегда подключается к `Coordinator` и отправляет запросы ему.
 Однако сами [запросы исполняются](https://techdocs.broadcom.com/us/en/vmware-tanzu/data-solutions/tanzu-greenplum/6/greenplum-database/admin_guide-query-topics-parallel-proc.html)
 преимущественно на `Segment`-ах,
 где и формируется подробная статистика их выполнения.
 
 Для сбора статистики внутри `Greenplum` используется расширение `gp_stats_collector`,
-которое работает как на каждом из `Segment`-ов, так и на `Master`.
+которое работает как на каждом из `Segment`-ов, так и на `Coordinator`.
 Этот компонент подключается к системе хуков выполнения запроса в `Greenplum`;
 и собирает необходимую телеметрию о ходе исполнения запроса.
 
 Собранная посредством хуков статистика отправляется в локально запущенный `yagpcc`
-(на каждом `Segment` и `Master` хостах).
+(на каждом `Segment` и `Coordinator` хостах).
 `yagpcc` "слушает" Unix Domain Socket (UDS)
 и принимает телеметрию от `gp_stats_collector` через protobuf `SetQueryInfo/SetMetricQuery`.
 
@@ -47,24 +47,24 @@
 так как каждый `Segment` отвечает только за часть запроса.
 
 Для получения полной картины все данные должны быть агрегированы.
-Этим занимается `yagpcc`, запущенный на `Master Host`.
+Этим занимается `yagpcc`, запущенный на `Coordinator Host`.
 Концептуально это выглядит следующим образом:
 
-1. `yagpcc` на `Master Host` подключается к `Master` через стандартный протокол `libpq`
+1. `yagpcc` на `Coordinator Host` подключается к `Coordinator` через стандартный протокол `libpq`
 и получает список всех `Segment Host`-ов и их адреса;
-2. `yagpcc` на `Master Host` периодически опрашивает `yagpcc` на `Segment Host`-ах
+2. `yagpcc` на `Coordinator Host` периодически опрашивает `yagpcc` на `Segment Host`-ах
 через GRPC-интерфейсы `GetQueryInfo/GetMetricQueries` и получает актуальную статистику о выполнении запросов;
-3. `yagpcc` на `Master Host` объединяет полученные данные с `Segment`-ов
-и сохраненную локальную статистику с `Master`, формирует итоговые агрегаты и хранит их в своей памяти.
+3. `yagpcc` на `Coordinator Host` объединяет полученные данные с `Segment`-ов
+и сохраненную локальную статистику с `Coordinator`, формирует итоговые агрегаты и хранит их в своей памяти.
 
-Итоговая агрегированная статистика, собранная `yagpcc` на `Master Host`,
+Итоговая агрегированная статистика, собранная `yagpcc` на `Coordinator Host`,
 может быть предоставлена пользователю в различных формах
 (см. разделы
 [Статистика в реальном времени](./real-time-stats-flow.md)
 и [Историческая статистика](./historical-stats-flow.md)).
 
 На диаграмме ниже представлена общая схема работы
-на примере кластера Greenplum, состоящего из одного `Master Host`
+на примере кластера Greenplum, состоящего из одного `Coordinator Host`
 и двух `Segment Host`, на каждом из которых расположено по 2 `Segment`.
 Стрелками показан поток данных статистики,
 который может отличаться от реального направления вызовов.
@@ -113,8 +113,8 @@ flowchart TB
         GpStatsCollector04 --UDS GRPC<br>SetQueryInfo/SetMetricQuery--> SegmentHostBYagpcc
     end
 
-    subgraph MasterHost[Master Host]
-        subgraph Master
+    subgraph CoordinatorHost[Coordinator Host]
+        subgraph Coordinator
             Greenplum[Greenplum]
             GpStatsCollector[gp_stats_collector]
 

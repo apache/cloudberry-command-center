@@ -329,7 +329,7 @@ func TestLister_List_Positive(t *testing.T) {
 		sut.Stop()
 	})
 
-	t.Run("segment -1 (master) entry is included", func(t *testing.T) {
+	t.Run("segment -1 (coordinator) entry is included", func(t *testing.T) {
 		ctrl := gomock.NewController(t)
 
 		logMock := NewMockLog(ctrl)
@@ -337,7 +337,7 @@ func TestLister_List_Positive(t *testing.T) {
 		logMock.EXPECT().Infof("background collection for %s started", gomock.Any()).AnyTimes()
 		logMock.EXPECT().Infof("background collection for %s stopped", gomock.Any()).AnyTimes()
 
-		masterEntry := workfile_usage.WorkfileUsageEntry{
+		coordinatorEntry := workfile_usage.WorkfileUsageEntry{
 			Pid: 778050, SessID: 2741839, CommandCnt: 111, SegID: -1, Size: 167951628, NumFiles: 26,
 		}
 
@@ -346,7 +346,7 @@ func TestLister_List_Positive(t *testing.T) {
 			EXPECT().
 			ExecQuery(gomock.Any(), gomock.AssignableToTypeOf(""), gomock.AssignableToTypeOf(&[]workfile_usage.WorkfileUsageEntry{})).
 			DoAndReturn(func(_ context.Context, _ string, destination *[]workfile_usage.WorkfileUsageEntry) error {
-				*destination = []workfile_usage.WorkfileUsageEntry{masterEntry}
+				*destination = []workfile_usage.WorkfileUsageEntry{coordinatorEntry}
 				return nil
 			}).
 			AnyTimes()
@@ -359,7 +359,7 @@ func TestLister_List_Positive(t *testing.T) {
 		actual, err := sut.List(context.Background())
 
 		assert.NoError(t, err)
-		assert.Equal(t, []workfile_usage.WorkfileUsageEntry{masterEntry}, actual)
+		assert.Equal(t, []workfile_usage.WorkfileUsageEntry{coordinatorEntry}, actual)
 
 		sut.Stop()
 	})

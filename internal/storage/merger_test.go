@@ -25,7 +25,7 @@ import (
 	"google.golang.org/protobuf/proto"
 	"google.golang.org/protobuf/types/known/timestamppb"
 
-	pbm "github.com/apache/cloudberry-command-center/api/proto/agent_master"
+	pbm "github.com/apache/cloudberry-command-center/api/proto/agent_coordinator"
 	pb "github.com/apache/cloudberry-command-center/api/proto/agent_segment"
 	pbc "github.com/apache/cloudberry-command-center/api/proto/common"
 )
@@ -302,7 +302,7 @@ func TestMergeSegmentData(t *testing.T) {
 			QueryStart: timestamppb.New(time.Now().Add(time.Duration(-10) * time.Minute)),
 			QueryEnd:   timestamppb.New(time.Now()),
 		},
-		&pbc.QueryInfo{QueryText: "SELECT master"},
+		&pbc.QueryInfo{QueryText: "SELECT coordinator"},
 		nil,
 		&pbc.GPMetrics{Instrumentation: &pbc.MetricInstrumentation{Nloops: 1}},
 	)
@@ -314,15 +314,15 @@ func TestMergeSegmentData(t *testing.T) {
 	qData, ok := s.runningQueries[QueryKey{Ssid: 1, Ccnt: 1}]
 	assert.True(t, ok)
 	assert.Equal(t, qData.Completed, true)
-	masterData, okMaster := qData.QueriesData[NodeKey{QKey: QueryKey{Ssid: 1, Ccnt: 1}, SKey: SegmentKey{Segindex: -1}, SliceID: 0}]
-	assert.True(t, okMaster)
+	coordinatorData, okCoordinator := qData.QueriesData[NodeKey{QKey: QueryKey{Ssid: 1, Ccnt: 1}, SKey: SegmentKey{Segindex: -1}, SliceID: 0}]
+	assert.True(t, okCoordinator)
 	segmentData, okSegment := qData.QueriesData[NodeKey{QKey: QueryKey{Ssid: 1, Ccnt: 1}, SKey: SegmentKey{Segindex: 0}, SliceID: 0}]
 	assert.True(t, okSegment)
-	assert.Equal(t, masterData.CurrentStatus, int32(pbc.QueryStatus_QUERY_STATUS_DONE))
+	assert.Equal(t, coordinatorData.CurrentStatus, int32(pbc.QueryStatus_QUERY_STATUS_DONE))
 	assert.Equal(t, segmentData.CurrentStatus, int32(pbc.QueryStatus_QUERY_STATUS_DONE))
-	assert.Equal(t, masterData.QueryInfo.QueryText, "SELECT master")
+	assert.Equal(t, coordinatorData.QueryInfo.QueryText, "SELECT coordinator")
 	assert.Equal(t, segmentData.QueryInfo.QueryText, "SELECT segment")
-	assert.Equal(t, masterData.QueryMetrics.Instrumentation.Nloops, uint64(1))
+	assert.Equal(t, coordinatorData.QueryMetrics.Instrumentation.Nloops, uint64(1))
 	assert.Equal(t, segmentData.QueryMetrics.SystemStat.UserTimeSeconds, float64(2))
 	assert.Equal(t, segmentData.QueryMetrics.SystemStat.RunningTimeSeconds, float64(2))
 }
@@ -339,7 +339,7 @@ func TestAggregateQueryStat(t *testing.T) {
 			QueryStart: startQ,
 			QueryEnd:   endQ,
 		},
-		&pbc.QueryInfo{QueryText: "SELECT master"},
+		&pbc.QueryInfo{QueryText: "SELECT coordinator"},
 		nil,
 		&pbc.GPMetrics{Instrumentation: &pbc.MetricInstrumentation{Nloops: 1}},
 	)
@@ -389,7 +389,7 @@ func TestAggregateQueryStat(t *testing.T) {
 	assert.Equal(t, qT.QueryStat.TotalQueryMetrics.SystemStat.RunningTimeSeconds, float64(2))
 	assert.Equal(t, qT.QueryStat.TotalQueryMetrics.SystemStat.UserTimeSeconds, float64(1))
 	assert.Equal(t, qT.QueryStat.TotalQueryMetrics.SystemStat.KernelTimeSeconds, float64(1))
-	assert.Equal(t, qT.QueryStat.QueryInfo.QueryText, "SELECT master")
+	assert.Equal(t, qT.QueryStat.QueryInfo.QueryText, "SELECT coordinator")
 	assert.Equal(t, qT.QueryStat.Message, "All Ok")
 	assert.True(t, proto.Equal(startQ, qT.QueryStat.StartTime))
 	assert.True(t, proto.Equal(endQ, qT.QueryStat.EndTime))
@@ -409,7 +409,7 @@ func TestAggregateQueryStat(t *testing.T) {
 	assert.Nil(t, qT.SegmentQueryMetrics[1].SegmentMetrics.Instrumentation)
 }
 
-func TestAggregateQueryStat_MasterQueryStatTimesFromQueryInfo(t *testing.T) {
+func TestAggregateQueryStat_CoordinatorQueryStatTimesFromQueryInfo(t *testing.T) {
 	startQ := timestamppb.New(time.Date(2021, 3, 15, 10, 30, 0, 0, time.UTC))
 	endQ := timestamppb.New(time.Date(2021, 3, 15, 11, 45, 0, 0, time.UTC))
 
@@ -440,9 +440,9 @@ func TestAggregateQueryStat_MasterQueryStatTimesFromQueryInfo(t *testing.T) {
 	assert.True(t, proto.Equal(endQ, qT.QueryStat.EndTime))
 }
 
-// Two master slices (-1) share the same start time but different end times; QueryStat.EndTime must be the maximum.
+// Two coordinator slices (-1) share the same start time but different end times; QueryStat.EndTime must be the maximum.
 // Same start avoids dependence on map iteration order when merging distinct start times.
-func TestAggregateQueryStat_MasterEndTimeMaxAcrossMasterSlices(t *testing.T) {
+func TestAggregateQueryStat_CoordinatorEndTimeMaxAcrossCoordinatorSlices(t *testing.T) {
 	sameStart := timestamppb.New(time.Date(2022, 1, 10, 8, 0, 0, 0, time.UTC))
 	earlierEnd := timestamppb.New(time.Date(2022, 1, 10, 8, 30, 0, 0, time.UTC))
 	laterEnd := timestamppb.New(time.Date(2022, 1, 10, 9, 0, 0, 0, time.UTC))

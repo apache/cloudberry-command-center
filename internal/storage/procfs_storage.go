@@ -163,9 +163,9 @@ const (
 	// ProcfsRefreshInterval. All production consumers (GetHostsRunningQueries,
 	// GetQueryRunningMetrics, GetGpPidProcInfoRows, GetProcfsSessions) use
 	// get5Min, so 6 points provide a comfortable safety margin.
-	defaultStoredPoints       = 6
-	procfsQueryMasterSliceID  = int64(0)
-	procfsQuerySegmentSliceID = utils.ProcfsQuerySegmentSliceID
+	defaultStoredPoints           = 6
+	procfsQueryCoordinatorSliceID = int64(0)
+	procfsQuerySegmentSliceID     = utils.ProcfsQuerySegmentSliceID
 )
 
 func NewProcfsStorage(opts ...ProcfsOption) *ProcfsStorage {
@@ -884,7 +884,7 @@ func (p *ProcfsStorage) GetHostsRunningQueries() ([]*HostRunningQueriesInfo, err
 		}
 	}
 
-	// Get local hostname for master processes (segindex < 0).
+	// Get local hostname for coordinator processes (segindex < 0).
 	localHostname, err := os.Hostname()
 	if err != nil || localHostname == "" {
 		localHostname = "localhost"
@@ -893,10 +893,10 @@ func (p *ProcfsStorage) GetHostsRunningQueries() ([]*HostRunningQueriesInfo, err
 		if lastProc == nil {
 			continue
 		}
-		// Determine hostname: use segment mapping for segments, local hostname for master.
+		// Determine hostname: use segment mapping for segments, local hostname for coordinator.
 		var hostname string
 		if key.GpSegmentId < 0 {
-			// Master process - use local hostname.
+			// Coordinator process - use local hostname.
 			hostname = localHostname
 		} else {
 			hostname = GetHostnameForSegindex(int32(key.GpSegmentId))

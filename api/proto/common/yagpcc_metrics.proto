@@ -18,7 +18,7 @@ syntax = "proto3";
 
 package yagpcc;
 option java_outer_classname = "SegmentYAGPCCM";
-option go_package = "github.com/apache/cloudberry-command-center/api/proto/common;greenplum";
+option go_package = "github.com/apache/cloudberry-command-center/api/proto/common;common";
 
 import "google/protobuf/timestamp.proto";
 
@@ -811,7 +811,7 @@ message ProcStatus {
 }
 
 // ProcIO models /proc/<pid>/io counters: cumulative byte and syscall counts
-// for the lifetime of the process. Master computes per-tick deltas from
+// for the lifetime of the process. Coordinator computes per-tick deltas from
 // these values; spec at:
 //   https://www.kernel.org/doc/Documentation/filesystems/proc.rst
 // (and https://pkg.go.dev/github.com/prometheus/procfs#ProcIO).

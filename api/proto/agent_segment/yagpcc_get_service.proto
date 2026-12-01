@@ -22,7 +22,7 @@ import "api/proto/common/yagpcc_metrics.proto";
 
 package yagpcc;
 option java_outer_classname = "SegmentYAGPCCAG";
-option go_package = "github.com/apache/cloudberry-command-center/api/proto/agent_segment;greenplum";
+option go_package = "github.com/apache/cloudberry-command-center/api/proto/agent_segment;agentsegment";
 
 service GetQueryInfo {
     rpc GetMetricQueries (GetQueriesInfoReq) returns (GetQueriesInfoResponse) {}
@@ -89,7 +89,7 @@ message GetPidProcInfoReq {
     repeated SegmentProcess segment_process = 1;
 
     // runtime_metrics_only asks segment agents to return compact procfs rows
-    // containing only fields required to build RuntimeMetrics on master.
+    // containing only fields required to build RuntimeMetrics on coordinator.
     // Default false keeps backward-compatible full rows for direct callers.
     bool runtime_metrics_only = 2;
 }

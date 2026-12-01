@@ -20,7 +20,7 @@ import (
 	"fmt"
 	"net/http"
 
-	pbm "github.com/apache/cloudberry-command-center/api/proto/agent_master"
+	pbm "github.com/apache/cloudberry-command-center/api/proto/agent_coordinator"
 )
 
 // handleGetExtensions handles GET /api/extensions

@@ -32,7 +32,7 @@ import (
 	"google.golang.org/protobuf/proto"
 
 	pb "github.com/apache/cloudberry-command-center/api/proto/agent_segment"
-	greenplum "github.com/apache/cloudberry-command-center/api/proto/common"
+	pbc "github.com/apache/cloudberry-command-center/api/proto/common"
 	"github.com/apache/cloudberry-command-center/internal/uds"
 
 	"go.uber.org/zap"
@@ -72,7 +72,7 @@ func TestClientProcessor_Process_Positive(t *testing.T) {
 		ctrl := gomock.NewController(t)
 
 		ctx := context.Background()
-		message := &pb.SetQueryReq{QueryKey: &greenplum.QueryKey{Ccnt: 1}}
+		message := &pb.SetQueryReq{QueryKey: &pbc.QueryKey{Ccnt: 1}}
 
 		connMock := NewMockConnection(ctrl)
 		connMock.EXPECT().SetReadDeadline(gomock.AssignableToTypeOf(time.Now())).Return(nil)
@@ -102,8 +102,8 @@ func TestClientProcessor_Process_Positive(t *testing.T) {
 		queryTextSize := 16 * 1024
 		bufferSize := uint32(1024)
 		message := &pb.SetQueryReq{
-			QueryKey:  &greenplum.QueryKey{Ccnt: 1},
-			QueryInfo: &greenplum.QueryInfo{QueryText: strings.Repeat(string(byte(0)), queryTextSize)},
+			QueryKey:  &pbc.QueryKey{Ccnt: 1},
+			QueryInfo: &pbc.QueryInfo{QueryText: strings.Repeat(string(byte(0)), queryTextSize)},
 		}
 
 		connMock := NewMockConnection(ctrl)
@@ -135,8 +135,8 @@ func TestClientProcessor_Process_Positive(t *testing.T) {
 		queryTextSize := 16 * 1024
 		bufferSize := uint32(17 * 1024)
 		message := &pb.SetQueryReq{
-			QueryKey: &greenplum.QueryKey{Ccnt: 1},
-			QueryInfo: &greenplum.QueryInfo{
+			QueryKey: &pbc.QueryKey{Ccnt: 1},
+			QueryInfo: &pbc.QueryInfo{
 				QueryText: strings.Repeat(string(byte(0)), queryTextSize),
 			},
 		}
@@ -288,7 +288,7 @@ func TestClientProcessor_Process_Negative(t *testing.T) {
 		ctrl := gomock.NewController(t)
 
 		ctx := context.Background()
-		message := &pb.SetQueryReq{QueryKey: &greenplum.QueryKey{Ccnt: 1}}
+		message := &pb.SetQueryReq{QueryKey: &pbc.QueryKey{Ccnt: 1}}
 
 		connMock := NewMockConnection(ctrl)
 		connMock.EXPECT().SetReadDeadline(gomock.AssignableToTypeOf(time.Now())).Return(nil)

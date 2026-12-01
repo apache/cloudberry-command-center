@@ -16,7 +16,7 @@
 
 // integration_test.go drives the JSON→column mapping and the standalone
 // production DDL against a real ClickHouse server, exercising the same
-// PrepareBatch/Append/Send path the master ClickHouse writer uses. It is gated
+// PrepareBatch/Append/Send path the coordinator ClickHouse writer uses. It is gated
 // behind the `integration` build tag and the YAGPCC_CH_ADDR env var so the
 // default `go test` run stays hermetic.
 //
@@ -74,7 +74,7 @@ func openIntegrationConn(ctx context.Context, t *testing.T) driver.Conn {
 }
 
 // insertSQL renders the explicit-column INSERT header for tm, mirroring the
-// master writer so appended values line up regardless of physical column order.
+// coordinator writer so appended values line up regardless of physical column order.
 func insertSQL(tm *tableMapping) string {
 	return fmt.Sprintf("INSERT INTO %s.%s (%s)",
 		integrationDatabase, tm.Table(), strings.Join(tm.ColumnNames(), ", "))

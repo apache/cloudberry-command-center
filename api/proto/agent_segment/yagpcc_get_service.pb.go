@@ -20,7 +20,7 @@
 // 	protoc        (unknown)
 // source: api/proto/agent_segment/yagpcc_get_service.proto
 
-package greenplum
+package agentsegment
 
 import (
 	common "github.com/apache/cloudberry-command-center/api/proto/common"
@@ -561,7 +561,7 @@ type GetPidProcInfoReq struct {
 	state          protoimpl.MessageState `protogen:"open.v1"`
 	SegmentProcess []*SegmentProcess      `protobuf:"bytes,1,rep,name=segment_process,json=segmentProcess,proto3" json:"segment_process,omitempty"`
 	// runtime_metrics_only asks segment agents to return compact procfs rows
-	// containing only fields required to build RuntimeMetrics on master.
+	// containing only fields required to build RuntimeMetrics on coordinator.
 	// Default false keeps backward-compatible full rows for direct callers.
 	RuntimeMetricsOnly bool `protobuf:"varint,2,opt,name=runtime_metrics_only,json=runtimeMetricsOnly,proto3" json:"runtime_metrics_only,omitempty"`
 	unknownFields      protoimpl.UnknownFields
@@ -661,7 +661,7 @@ const file_api_proto_agent_segment_yagpcc_get_service_proto_rawDesc = "" +
 	"\fGetQueryInfo\x12O\n" +
 	"\x10GetMetricQueries\x12\x19.yagpcc.GetQueriesInfoReq\x1a\x1e.yagpcc.GetQueriesInfoResponse\"\x00\x12M\n" +
 	"\x0eGetPidProcStat\x12\x19.yagpcc.GetPidProcInfoReq\x1a\x1e.yagpcc.GetPidProcInfoResponse\"\x00\x12D\n" +
-	"\vGetHostStat\x12\x16.yagpcc.GetHostStatReq\x1a\x1b.yagpcc.GetHostStatResponse\"\x00B`B\x0fSegmentYAGPCCAGZMgithub.com/apache/cloudberry-command-center/api/proto/agent_segment;greenplumb\x06proto3"
+	"\vGetHostStat\x12\x16.yagpcc.GetHostStatReq\x1a\x1b.yagpcc.GetHostStatResponse\"\x00BcB\x0fSegmentYAGPCCAGZPgithub.com/apache/cloudberry-command-center/api/proto/agent_segment;agentsegmentb\x06proto3"
 
 var (
 	file_api_proto_agent_segment_yagpcc_get_service_proto_rawDescOnce sync.Once

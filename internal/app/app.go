@@ -31,18 +31,18 @@ import (
 	gogrpc "google.golang.org/grpc"
 	"google.golang.org/grpc/reflection"
 
-	pbm "github.com/apache/cloudberry-command-center/api/proto/agent_master"
+	pbm "github.com/apache/cloudberry-command-center/api/proto/agent_coordinator"
 	pb "github.com/apache/cloudberry-command-center/api/proto/agent_segment"
 	"github.com/apache/cloudberry-command-center/internal/baseapp"
 	"github.com/apache/cloudberry-command-center/internal/config"
+	"github.com/apache/cloudberry-command-center/internal/coordinator"
 	"github.com/apache/cloudberry-command-center/internal/gp"
-	"github.com/apache/cloudberry-command-center/internal/gp/master_sentinel"
+	"github.com/apache/cloudberry-command-center/internal/gp/coordinator_sentinel"
 	"github.com/apache/cloudberry-command-center/internal/gp/stat_activity"
 	"github.com/apache/cloudberry-command-center/internal/gp/workfile_usage"
 	"github.com/apache/cloudberry-command-center/internal/grpc"
 	"github.com/apache/cloudberry-command-center/internal/httpcsv"
 	"github.com/apache/cloudberry-command-center/internal/httpui"
-	"github.com/apache/cloudberry-command-center/internal/master"
 	"github.com/apache/cloudberry-command-center/internal/metrics"
 	"github.com/apache/cloudberry-command-center/internal/storage"
 	"github.com/apache/cloudberry-command-center/internal/uds"
@@ -54,15 +54,15 @@ import (
 
 type AgentApp struct {
 	*baseapp.App
-	Config          *config.Config
-	GrpcServer      *gogrpc.Server
-	SetQIServer     *grpc.SetQueryInfoServer
-	getMasterServer *grpc.GetMasterInfoServer
-	actionServer    *grpc.ActionsServer
-	pingHttp        *http.Server
-	csvHttp         *http.Server
-	uiHttp          *http.Server
-	filelock        *flock.Flock
+	Config               *config.Config
+	GrpcServer           *gogrpc.Server
+	SetQIServer          *grpc.SetQueryInfoServer
+	getCoordinatorServer *grpc.GetCoordinatorInfoServer
+	actionServer         *grpc.ActionsServer
+	pingHttp             *http.Server
+	csvHttp              *http.Server
+	uiHttp               *http.Server
+	filelock             *flock.Flock
 }
 
 type keepAliveCheck struct {
@@ -74,7 +74,7 @@ type pingHandler struct {
 	mu     sync.Mutex // only one ping in progress
 	logger *zap.SugaredLogger
 
-	backgroundStorage *master.BackgroundStorage
+	backgroundStorage *coordinator.BackgroundStorage
 	keepAliveChecks   []keepAliveCheck
 }
 
@@ -83,7 +83,7 @@ const (
 	KEEPALIVE_CHECK_TIMEOUT = 16 * time.Minute
 )
 
-func NewPingHandler(logger *zap.SugaredLogger, backgroundStorage *master.BackgroundStorage) *pingHandler {
+func NewPingHandler(logger *zap.SugaredLogger, backgroundStorage *coordinator.BackgroundStorage) *pingHandler {
 	return &pingHandler{
 		keepAliveChecks:   make([]keepAliveCheck, 0),
 		logger:            logger,
@@ -306,7 +306,7 @@ func InitMetrics() {
 func NewApp(
 	baseApp *baseapp.App,
 	config *config.Config,
-	backgroundStorage *master.BackgroundStorage,
+	backgroundStorage *coordinator.BackgroundStorage,
 ) (*AgentApp, error) {
 	s := gogrpc.NewServer(
 		gogrpc.MaxRecvMsgSize(int(config.MaxMessageSize)),
@@ -323,18 +323,18 @@ func NewApp(
 		pb.RegisterGetQueryInfoServer(s, &grpc.GetQueryInfoServer{Logger: baseApp.L(), MaxMessageSize: int(config.MaxMessageSize), RQStorage: backgroundStorage.RQStorage})
 		pb.RegisterAgentControlServer(s, &grpc.AgentControlServer{Logger: baseApp.L(), RQStorage: backgroundStorage.RQStorage})
 	}
-	if config.Role == "master" {
+	if config.Role == "coordinator" {
 		agentApp.SetQIServer = &grpc.SetQueryInfoServer{Logger: baseApp.L(), UpdateSessionMetrics: true, RQStorage: backgroundStorage.RQStorage, SessionsStorage: backgroundStorage.SessionStorage}
 		pb.RegisterSetQueryInfoServer(s, agentApp.SetQIServer)
 		pb.RegisterGetQueryInfoServer(s, &grpc.GetQueryInfoServer{Logger: baseApp.L(), MaxMessageSize: int(config.MaxOuterMessageSize), RQStorage: backgroundStorage.RQStorage})
 		pb.RegisterAgentControlServer(s, &grpc.AgentControlServer{Logger: baseApp.L(), RQStorage: backgroundStorage.RQStorage})
 
-		getMasterInfo := grpc.NewGetMasterInfoServer(config.ClusterID, baseApp.L(), int(config.MaxOuterMessageSize), backgroundStorage, time.Duration(config.ExtensionsCacheTTL*float64(time.Second)), config.ExtendedProcfsStat)
-		agentApp.getMasterServer = getMasterInfo
+		getCoordinatorInfo := grpc.NewGetCoordinatorInfoServer(config.ClusterID, baseApp.L(), int(config.MaxOuterMessageSize), backgroundStorage, time.Duration(config.ExtensionsCacheTTL*float64(time.Second)), config.ExtendedProcfsStat)
+		agentApp.getCoordinatorServer = getCoordinatorInfo
 		actionInfo := &grpc.ActionsServer{ClusterID: config.ClusterID, Logger: baseApp.L(), Timeout: 5 * time.Minute, BackgroundStorage: backgroundStorage}
 		agentApp.actionServer = actionInfo
 
-		pbm.RegisterGetGPInfoServer(s, getMasterInfo)
+		pbm.RegisterGetGPInfoServer(s, getCoordinatorInfo)
 		pbm.RegisterActionServiceServer(s, actionInfo)
 	}
 	// Register reflection service on gRPC server.
@@ -363,10 +363,10 @@ func OpenUDS(path string, logger *zap.SugaredLogger) (net.Listener, error) {
 	return uds, nil
 }
 
-func (app *AgentApp) RunPingHandler(backgroundStorage *master.BackgroundStorage) error {
+func (app *AgentApp) RunPingHandler(backgroundStorage *coordinator.BackgroundStorage) error {
 	mux := http.NewServeMux()
 	pingH := NewPingHandler(app.L(), backgroundStorage)
-	// this check runs only on master
+	// this check runs only on coordinator
 	mux.Handle("/ping", pingH)
 	pingAddr := fmt.Sprintf("[::1]:%d", app.Config.PingPort)
 	app.pingHttp = &http.Server{Addr: pingAddr, Handler: mux}
@@ -379,7 +379,7 @@ func (app *AgentApp) RunPingHandler(backgroundStorage *master.BackgroundStorage)
 
 // RunCSVHandler starts the HTTP server that serves CSV endpoints mirroring the gRPC GetGPInfo service.
 func (app *AgentApp) RunCSVHandler() error {
-	csvHandler := httpcsv.NewHandler(app.L(), app.getMasterServer)
+	csvHandler := httpcsv.NewHandler(app.L(), app.getCoordinatorServer)
 	csvAddr := fmt.Sprintf("[::1]:%d", app.Config.CSVPort)
 	app.csvHttp = httpcsv.NewCSVServer(csvAddr, csvHandler)
 	if err := baseapp.Serve(app.csvHttp, app.L()); err != nil {
@@ -391,7 +391,7 @@ func (app *AgentApp) RunCSVHandler() error {
 
 // RunUIHandler starts the HTTP server that serves the web UI and JSON API endpoints.
 func (app *AgentApp) RunUIHandler() error {
-	uiServer := httpui.NewServer(app.L(), app.getMasterServer, app.actionServer, app.Config.ClusterID)
+	uiServer := httpui.NewServer(app.L(), app.getCoordinatorServer, app.actionServer, app.Config.ClusterID)
 	uiAddr := fmt.Sprintf("[::1]:%d", app.Config.UIPort)
 	app.uiHttp = httpui.NewHTTPServer(uiAddr, uiServer)
 	if err := baseapp.Serve(app.uiHttp, app.L()); err != nil {
@@ -483,12 +483,12 @@ func Run(ctx context.Context, configFile string) error {
 	procfsStorage := storage.NewProcfsStorage()
 	sessionsStorage := gp.NewSessionsStorage(logger, rqStorage, procfsStorage)
 
-	masterConnection := gp.NewConnection(baseApp.L(), &cfg.MasterConnection, nil)
+	coordinatorConnection := gp.NewConnection(baseApp.L(), &cfg.CoordinatorConnection, nil)
 
-	masterSentinel := master_sentinel.NewSentinel(baseApp.L(), masterConnection)
-	statActivityLister := stat_activity.NewLister(baseApp.L(), masterConnection)
-	workFileLister := workfile_usage.NewLister(baseApp.L(), masterConnection)
-	backgroundStorage := master.NewBackgroundStorage(logger, sessionsStorage, rqStorage, aggStorage, procfsStorage, statActivityLister, workFileLister)
+	coordinatorSentinel := coordinator_sentinel.NewSentinel(baseApp.L(), coordinatorConnection)
+	statActivityLister := stat_activity.NewLister(baseApp.L(), coordinatorConnection)
+	workFileLister := workfile_usage.NewLister(baseApp.L(), coordinatorConnection)
+	backgroundStorage := coordinator.NewBackgroundStorage(logger, sessionsStorage, rqStorage, aggStorage, procfsStorage, statActivityLister, workFileLister)
 
 	agentApp, err := NewApp(baseApp, cfg, backgroundStorage)
 	if err != nil {
@@ -511,8 +511,8 @@ func Run(ctx context.Context, configFile string) error {
 		}
 	}
 	if agentApp.Config.CSVPort > 0 {
-		if agentApp.getMasterServer == nil {
-			logger.Warn("csv handler is configured but master server is not initialized; skipping csv startup")
+		if agentApp.getCoordinatorServer == nil {
+			logger.Warn("csv handler is configured but coordinator server is not initialized; skipping csv startup")
 		} else {
 			err = agentApp.RunCSVHandler()
 			if err != nil {
@@ -522,8 +522,8 @@ func Run(ctx context.Context, configFile string) error {
 		}
 	}
 	if agentApp.Config.UIPort > 0 {
-		if agentApp.getMasterServer == nil {
-			logger.Warn("ui handler is configured but master server is not initialized; skipping ui startup")
+		if agentApp.getCoordinatorServer == nil {
+			logger.Warn("ui handler is configured but coordinator server is not initialized; skipping ui startup")
 		} else {
 			err = agentApp.RunUIHandler()
 			if err != nil {
@@ -613,8 +613,8 @@ func Run(ctx context.Context, configFile string) error {
 		}()
 	}
 
-	if cfg.Role == "master" {
-		initErr := master.InitConnection(ctx, logger, cfg, true)
+	if cfg.Role == "coordinator" {
+		initErr := coordinator.InitConnection(ctx, logger, cfg, true)
 		if initErr != nil {
 			logger.Fatal(initErr.Error())
 			return initErr
@@ -635,16 +635,16 @@ func Run(ctx context.Context, configFile string) error {
 
 	// InitBG spawns long-lived goroutines and the listers; it must run once, not
 	// on every iteration of the heartbeat loop below.
-	if cfg.Role == "master" {
-		logger.Infof("Starting master background tasks")
+	if cfg.Role == "coordinator" {
+		logger.Infof("Starting coordinator background tasks")
 		ctxC, ctxF := context.WithCancel(ctx)
 		defer ctxF()
-		if err = master.InitBG(ctxC, logger, masterSentinel, cfg, backgroundStorage); err != nil {
+		if err = coordinator.InitBG(ctxC, logger, coordinatorSentinel, cfg, backgroundStorage); err != nil {
 			logger.Fatal(err.Error())
 			return err
 		}
 
-		if connErr := master.InitConnection(ctx, logger, cfg, false); connErr != nil {
+		if connErr := coordinator.InitConnection(ctx, logger, cfg, false); connErr != nil {
 			logger.Fatal(connErr.Error())
 			return connErr
 		}

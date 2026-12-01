@@ -32,21 +32,21 @@ import (
 	"strconv"
 	"strings"
 
-	pbm "github.com/apache/cloudberry-command-center/api/proto/agent_master"
+	pbm "github.com/apache/cloudberry-command-center/api/proto/agent_coordinator"
 	pbc "github.com/apache/cloudberry-command-center/api/proto/common"
 	ygrpc "github.com/apache/cloudberry-command-center/internal/grpc"
 	"go.uber.org/zap"
 )
 
 // Handler serves CSV responses for the GetGPInfo service endpoints.
-// It delegates all business logic to the existing gRPC GetMasterInfoServer.
+// It delegates all business logic to the existing gRPC GetCoordinatorInfoServer.
 type Handler struct {
 	logger     *zap.SugaredLogger
-	grpcServer *ygrpc.GetMasterInfoServer
+	grpcServer *ygrpc.GetCoordinatorInfoServer
 }
 
 // NewHandler creates a new CSV HTTP handler that delegates to the given gRPC server.
-func NewHandler(logger *zap.SugaredLogger, grpcServer *ygrpc.GetMasterInfoServer) *Handler {
+func NewHandler(logger *zap.SugaredLogger, grpcServer *ygrpc.GetCoordinatorInfoServer) *Handler {
 	return &Handler{
 		logger:     logger,
 		grpcServer: grpcServer,
@@ -58,7 +58,7 @@ func NewHandler(logger *zap.SugaredLogger, grpcServer *ygrpc.GetMasterInfoServer
 // allowing callers to return immediately without panicking.
 func (h *Handler) grpcServerReady(w http.ResponseWriter) bool {
 	if h.grpcServer == nil {
-		http.Error(w, "CSV handler is not available: master server not initialized", http.StatusServiceUnavailable)
+		http.Error(w, "CSV handler is not available: coordinator server not initialized", http.StatusServiceUnavailable)
 		return false
 	}
 	return true

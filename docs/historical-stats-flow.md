@@ -18,29 +18,29 @@
 
 # Historical statistics flow
 
-This page describes how historical archive data is written by the Master-host yagpcc process and how to add a custom archive writer.
+This page describes how historical archive data is written by the Coordinator-host yagpcc process and how to add a custom archive writer.
 
 ## Overview
 
 Historical data is produced from three independent streams:
 
-1. **session statistics** produced by [`SendSessionMetrics`](../internal/master/background.go:324);
-2. **finished query statistics** produced from [`ArchiveQuery`](../internal/master/archiver.go:79);
-3. **finished segment metrics** produced from [`ArchiveQuery`](../internal/master/archiver.go:79).
+1. **session statistics** produced by [`SendSessionMetrics`](../internal/coordinator/background.go:324);
+2. **finished query statistics** produced from [`ArchiveQuery`](../internal/coordinator/archiver.go:79);
+3. **finished segment metrics** produced from [`ArchiveQuery`](../internal/coordinator/archiver.go:79).
 
-The Master background startup creates the source channels in [`InitBG`](../internal/master/background.go:814) and starts the writer pipeline through [`launchArchiveWriters`](../internal/master/background.go:281).
+The Coordinator background startup creates the source channels in [`InitBG`](../internal/coordinator/background.go:814) and starts the writer pipeline through [`launchArchiveWriters`](../internal/coordinator/background.go:281).
 
 ## Writer pipeline
 
-Archive writes are multiplexed through an interface defined in [`archive_writer.go`](../internal/master/archive_writer.go:17). The interface has three batch-oriented methods:
+Archive writes are multiplexed through an interface defined in [`archive_writer.go`](../internal/coordinator/archive_writer.go:17). The interface has three batch-oriented methods:
 
-- [`StoreSessions`](../internal/master/archive_writer.go:26) writes session-stat batches;
-- [`StoreQuery`](../internal/master/archive_writer.go:29) writes finished-query-stat batches;
-- [`StoreSegmensMetrics`](../internal/master/archive_writer.go:33) writes finished-segment-metric batches. The misspelling is kept for compatibility with existing code.
+- [`StoreSessions`](../internal/coordinator/archive_writer.go:26) writes session-stat batches;
+- [`StoreQuery`](../internal/coordinator/archive_writer.go:29) writes finished-query-stat batches;
+- [`StoreSegmensMetrics`](../internal/coordinator/archive_writer.go:33) writes finished-segment-metric batches. The misspelling is kept for compatibility with existing code.
 
-The current implementation is file-based and lives in [`file_writer.go`](../internal/master/file_writer.go:30). It writes JSONL data into rotating files and preserves the historical behavior from the previous implementation.
+The current implementation is file-based and lives in [`file_writer.go`](../internal/coordinator/file_writer.go:30). It writes JSONL data into rotating files and preserves the historical behavior from the previous implementation.
 
-The processor implementation lives in [`batch_processor.go`](../internal/master/batch_processor.go:30). There are three typed processors, but their behavior is intentionally identical:
+The processor implementation lives in [`batch_processor.go`](../internal/coordinator/batch_processor.go:30). There are three typed processors, but their behavior is intentionally identical:
 
 1. read messages from a source channel for one batch interval;
 2. place one batch into an internal pipe channel;
@@ -204,15 +204,15 @@ To add an archive writer for your own database, use the file writer as a referen
 
 ### 1. Create a writer implementation
 
-Add a new file under [`internal/master`](../internal/master), for example `mydb_writer.go`, and implement the interface from [`archive_writer.go`](../internal/master/archive_writer.go:17):
+Add a new file under [`internal/coordinator`](../internal/coordinator), for example `mydb_writer.go`, and implement the interface from [`archive_writer.go`](../internal/coordinator/archive_writer.go:17):
 
 ```go
-package master
+package coordinator
 
 import (
     "context"
 
-    pbm "github.com/apache/cloudberry-command-center/api/proto/agent_master"
+    pbm "github.com/apache/cloudberry-command-center/api/proto/agent_coordinator"
     "github.com/apache/cloudberry-command-center/internal/gp"
 )
 
@@ -260,7 +260,7 @@ Keep existing file archive fields in [`arch_config`](../internal/config/config.g
 
 ### 3. Wire the writer at startup
 
-Update [`launchArchiveWriters`](../internal/master/background.go:281) so it constructs your writer when the matching target type is enabled. Then pass your writer methods into the existing processors:
+Update [`launchArchiveWriters`](../internal/coordinator/background.go:281) so it constructs your writer when the matching target type is enabled. Then pass your writer methods into the existing processors:
 
 ```go
 go RunSessionBatchProcessor(ctx, logger, batchConfig, sessChan, myWriter.StoreSessions)
@@ -272,7 +272,7 @@ For the first custom implementation, keep only one enabled target at a time unle
 
 ### 4. Add tests
 
-Add focused tests near [`batch_processor_test.go`](../internal/master/batch_processor_test.go:36):
+Add focused tests near [`batch_processor_test.go`](../internal/coordinator/batch_processor_test.go:36):
 
 - successful session, query, and segment batch writes;
 - write error causes a dropped batch;

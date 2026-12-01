@@ -27,7 +27,7 @@ import (
 	"github.com/stretchr/testify/require"
 	"go.uber.org/zap"
 
-	pbm "github.com/apache/cloudberry-command-center/api/proto/agent_master"
+	pbm "github.com/apache/cloudberry-command-center/api/proto/agent_coordinator"
 	pbc "github.com/apache/cloudberry-command-center/api/proto/common"
 )
 
@@ -141,7 +141,7 @@ func TestNilGRPCServerReturns503(t *testing.T) {
 			var body map[string]string
 			err := json.NewDecoder(rec.Body).Decode(&body)
 			require.NoError(t, err)
-			assert.Contains(t, body["error"], "master server not initialized")
+			assert.Contains(t, body["error"], "coordinator server not initialized")
 		})
 	}
 

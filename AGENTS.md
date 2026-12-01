@@ -23,7 +23,7 @@
 **yagpcc** (Yet Another Greenplum Command Center) is a diagnostic and monitoring agent for
 [Greenplum](https://greenplum.org/) clusters written in Go.  
 It collects query/session telemetry via the **gp_stats_collector** database extension,
-aggregates data across Master and Segment hosts, and exposes it over **gRPC** (plus an HTTP/CSV
+aggregates data across Coordinator and Segment hosts, and exposes it over **gRPC** (plus an HTTP/CSV
 export API).
 
 | Aspect | Detail |
@@ -45,7 +45,7 @@ All `.proto` definitions live under **`api/proto/`**, organised by service domai
 
 ```
 api/proto/
-├── agent_master/          # Master-facing gRPC services
+├── agent_coordinator/     # Coordinator-facing gRPC services
 │   ├── yagpcc_action_service.proto
 │   └── yagpcc_get_service.proto
 ├── agent_segment/         # Segment-facing gRPC services
@@ -159,9 +159,9 @@ make lint          # golangci-lint (requires golangci-lint installed)
 ## Configuration (for running the binary)
 
 The binary reads `yagpcc.yaml` from the current working directory.  
-Example configs for **master** and **segment** roles are in `cmd/server/`:
+Example configs for **coordinator** and **segment** roles are in `cmd/server/`:
 
-- `cmd/server/yagpcc_master.yaml`
+- `cmd/server/yagpcc_coordinator.yaml`
 - `cmd/server/yagpcc_segment.yaml`
 
 See `README.md` for full configuration reference.
