@@ -24,9 +24,9 @@ import (
 	"github.com/stretchr/testify/require"
 	"go.uber.org/zap"
 
-	pbc "github.com/open-gpdb/yagpcc/api/proto/common"
-	"github.com/open-gpdb/yagpcc/internal/gp/workfile_usage"
-	"github.com/open-gpdb/yagpcc/internal/storage"
+	pbc "github.com/apache/cloudberry-command-center/api/proto/common"
+	"github.com/apache/cloudberry-command-center/internal/gp/workfile_usage"
+	"github.com/apache/cloudberry-command-center/internal/storage"
 )
 
 func newTestBackgroundStorage() *BackgroundStorage {

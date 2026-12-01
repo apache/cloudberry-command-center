@@ -27,9 +27,9 @@ import (
 	"testing"
 	"unicode/utf8"
 
-	pbm "github.com/open-gpdb/yagpcc/api/proto/agent_master"
-	pbc "github.com/open-gpdb/yagpcc/api/proto/common"
-	"github.com/open-gpdb/yagpcc/internal/gp"
+	pbm "github.com/apache/cloudberry-command-center/api/proto/agent_master"
+	pbc "github.com/apache/cloudberry-command-center/api/proto/common"
+	"github.com/apache/cloudberry-command-center/internal/gp"
 	"github.com/stretchr/testify/require"
 	"go.uber.org/zap"
 )

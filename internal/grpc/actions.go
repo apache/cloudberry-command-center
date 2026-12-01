@@ -24,10 +24,10 @@ import (
 
 	"google.golang.org/protobuf/types/known/emptypb"
 
-	pbm "github.com/open-gpdb/yagpcc/api/proto/agent_master"
-	pbc "github.com/open-gpdb/yagpcc/api/proto/common"
-	"github.com/open-gpdb/yagpcc/internal/gp"
-	"github.com/open-gpdb/yagpcc/internal/master"
+	pbm "github.com/apache/cloudberry-command-center/api/proto/agent_master"
+	pbc "github.com/apache/cloudberry-command-center/api/proto/common"
+	"github.com/apache/cloudberry-command-center/internal/gp"
+	"github.com/apache/cloudberry-command-center/internal/master"
 	"go.uber.org/zap"
 )
 

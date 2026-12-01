@@ -1,4 +1,4 @@
-module github.com/open-gpdb/yagpcc
+module github.com/apache/cloudberry-command-center
 
 go 1.25.5
 

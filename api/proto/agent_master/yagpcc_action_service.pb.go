@@ -23,7 +23,7 @@
 package greenplum
 
 import (
-	common "github.com/open-gpdb/yagpcc/api/proto/common"
+	common "github.com/apache/cloudberry-command-center/api/proto/common"
 	protoreflect "google.golang.org/protobuf/reflect/protoreflect"
 	protoimpl "google.golang.org/protobuf/runtime/protoimpl"
 	emptypb "google.golang.org/protobuf/types/known/emptypb"
@@ -416,7 +416,7 @@ const file_api_proto_agent_master_yagpcc_action_service_proto_rawDesc = "" +
 	"\x18MoveQueryToResourceGroup\x12'.yagpcc.MoveQueryToResourceGroupRequest\x1a\x16.google.protobuf.Empty\x12J\n" +
 	"\x0eTerminateQuery\x12\x1d.yagpcc.TerminateQueryRequest\x1a\x19.yagpcc.TerminateResponse\x12N\n" +
 	"\x10TerminateSession\x12\x1f.yagpcc.TerminateSessionRequest\x1a\x19.yagpcc.TerminateResponse\x12Q\n" +
-	"\x11TerminateSessions\x12 .yagpcc.TerminateSessionsRequest\x1a\x1a.yagpcc.TerminateResponsesBNB\x0eMasterYAGPCCAAZ<github.com/open-gpdb/yagpcc/api/proto/agent_master;greenplumb\x06proto3"
+	"\x11TerminateSessions\x12 .yagpcc.TerminateSessionsRequest\x1a\x1a.yagpcc.TerminateResponsesB^B\x0eMasterYAGPCCAAZLgithub.com/apache/cloudberry-command-center/api/proto/agent_master;greenplumb\x06proto3"
 
 var (
 	file_api_proto_agent_master_yagpcc_action_service_proto_rawDescOnce sync.Once

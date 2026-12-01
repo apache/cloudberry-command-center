@@ -22,8 +22,8 @@ import (
 	"math/rand"
 	"time"
 
+	"github.com/apache/cloudberry-command-center/internal/config"
 	"github.com/jmoiron/sqlx"
-	"github.com/open-gpdb/yagpcc/internal/config"
 	"go.uber.org/zap"
 )
 

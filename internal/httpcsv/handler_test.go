@@ -26,7 +26,7 @@ import (
 	"github.com/stretchr/testify/require"
 	"go.uber.org/zap"
 
-	pbm "github.com/open-gpdb/yagpcc/api/proto/agent_master"
+	pbm "github.com/apache/cloudberry-command-center/api/proto/agent_master"
 )
 
 func TestParseSortFields(t *testing.T) {

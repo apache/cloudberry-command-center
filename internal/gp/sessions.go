@@ -28,11 +28,11 @@ import (
 	"google.golang.org/protobuf/proto"
 	"google.golang.org/protobuf/types/known/timestamppb"
 
-	pbm "github.com/open-gpdb/yagpcc/api/proto/agent_master"
-	pbc "github.com/open-gpdb/yagpcc/api/proto/common"
-	"github.com/open-gpdb/yagpcc/internal/metrics"
-	"github.com/open-gpdb/yagpcc/internal/storage"
-	"github.com/open-gpdb/yagpcc/internal/utils"
+	pbm "github.com/apache/cloudberry-command-center/api/proto/agent_master"
+	pbc "github.com/apache/cloudberry-command-center/api/proto/common"
+	"github.com/apache/cloudberry-command-center/internal/metrics"
+	"github.com/apache/cloudberry-command-center/internal/storage"
+	"github.com/apache/cloudberry-command-center/internal/utils"
 	"go.uber.org/zap"
 )
 

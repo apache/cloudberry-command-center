@@ -22,11 +22,11 @@ import (
 	"sync"
 	"time"
 
-	pbm "github.com/open-gpdb/yagpcc/api/proto/agent_master"
-	pbc "github.com/open-gpdb/yagpcc/api/proto/common"
-	"github.com/open-gpdb/yagpcc/internal/config"
-	"github.com/open-gpdb/yagpcc/internal/metrics"
-	"github.com/open-gpdb/yagpcc/internal/utils"
+	pbm "github.com/apache/cloudberry-command-center/api/proto/agent_master"
+	pbc "github.com/apache/cloudberry-command-center/api/proto/common"
+	"github.com/apache/cloudberry-command-center/internal/config"
+	"github.com/apache/cloudberry-command-center/internal/metrics"
+	"github.com/apache/cloudberry-command-center/internal/utils"
 	"go.uber.org/zap"
 )
 

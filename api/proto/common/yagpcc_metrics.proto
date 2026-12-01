@@ -18,7 +18,7 @@ syntax = "proto3";
 
 package yagpcc;
 option java_outer_classname = "SegmentYAGPCCM";
-option go_package = "github.com/open-gpdb/yagpcc/api/proto/common;greenplum";
+option go_package = "github.com/apache/cloudberry-command-center/api/proto/common;greenplum";
 
 import "google/protobuf/timestamp.proto";
 

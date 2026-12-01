@@ -22,8 +22,8 @@ import (
 
 	"google.golang.org/protobuf/types/known/timestamppb"
 
-	pb "github.com/open-gpdb/yagpcc/api/proto/agent_segment"
-	"github.com/open-gpdb/yagpcc/internal/storage"
+	pb "github.com/apache/cloudberry-command-center/api/proto/agent_segment"
+	"github.com/apache/cloudberry-command-center/internal/storage"
 	"go.uber.org/zap"
 )
 

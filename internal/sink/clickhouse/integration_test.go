@@ -41,7 +41,7 @@ import (
 
 	"github.com/ClickHouse/clickhouse-go/v2/lib/driver"
 
-	"github.com/open-gpdb/yagpcc/internal/config"
+	"github.com/apache/cloudberry-command-center/internal/config"
 )
 
 const integrationDatabase = "yagpcc"

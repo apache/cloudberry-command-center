@@ -25,7 +25,7 @@ import (
 	"github.com/golang/mock/gomock"
 	"github.com/stretchr/testify/assert"
 
-	"github.com/open-gpdb/yagpcc/internal/gp/master_sentinel"
+	"github.com/apache/cloudberry-command-center/internal/gp/master_sentinel"
 )
 
 func TestSentinel_RunUntilIsMaster(t *testing.T) {

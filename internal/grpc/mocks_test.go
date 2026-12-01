@@ -29,8 +29,8 @@ import (
 	context "context"
 	reflect "reflect"
 
-	gp "github.com/open-gpdb/yagpcc/internal/gp"
-	stat_activity "github.com/open-gpdb/yagpcc/internal/gp/stat_activity"
+	gp "github.com/apache/cloudberry-command-center/internal/gp"
+	stat_activity "github.com/apache/cloudberry-command-center/internal/gp/stat_activity"
 	gomock "go.uber.org/mock/gomock"
 )
 

@@ -362,7 +362,7 @@ const file_api_proto_agent_segment_yagpcc_control_service_proto_rawDesc = "" +
 	"\"CONTROL_RESPONSE_STATUS_CODE_ERROR\x10\x022\x88\x01\n" +
 	"\fAgentControl\x12<\n" +
 	"\tResetStat\x12\x14.yagpcc.ResetStatReq\x1a\x17.yagpcc.ControlResponse\"\x00\x12:\n" +
-	"\fGetAgentInfo\x12\x12.yagpcc.GetInfoReq\x1a\x14.yagpcc.InfoRepsonse\"\x00BPB\x0fSegmentYAGPCCACZ=github.com/open-gpdb/yagpcc/api/proto/agent_segment;greenplumb\x06proto3"
+	"\fGetAgentInfo\x12\x12.yagpcc.GetInfoReq\x1a\x14.yagpcc.InfoRepsonse\"\x00B`B\x0fSegmentYAGPCCACZMgithub.com/apache/cloudberry-command-center/api/proto/agent_segment;greenplumb\x06proto3"
 
 var (
 	file_api_proto_agent_segment_yagpcc_control_service_proto_rawDescOnce sync.Once

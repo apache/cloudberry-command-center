@@ -32,15 +32,15 @@ import (
 	"google.golang.org/grpc/test/bufconn"
 	"google.golang.org/protobuf/proto"
 
-	pbm "github.com/open-gpdb/yagpcc/api/proto/agent_master"
-	pb "github.com/open-gpdb/yagpcc/api/proto/agent_segment"
-	"github.com/open-gpdb/yagpcc/internal/baseapp"
-	"github.com/open-gpdb/yagpcc/internal/config"
-	"github.com/open-gpdb/yagpcc/internal/gp"
-	"github.com/open-gpdb/yagpcc/internal/grpc"
-	"github.com/open-gpdb/yagpcc/internal/master"
-	"github.com/open-gpdb/yagpcc/internal/storage"
-	"github.com/open-gpdb/yagpcc/internal/utils"
+	pbm "github.com/apache/cloudberry-command-center/api/proto/agent_master"
+	pb "github.com/apache/cloudberry-command-center/api/proto/agent_segment"
+	"github.com/apache/cloudberry-command-center/internal/baseapp"
+	"github.com/apache/cloudberry-command-center/internal/config"
+	"github.com/apache/cloudberry-command-center/internal/gp"
+	"github.com/apache/cloudberry-command-center/internal/grpc"
+	"github.com/apache/cloudberry-command-center/internal/master"
+	"github.com/apache/cloudberry-command-center/internal/storage"
+	"github.com/apache/cloudberry-command-center/internal/utils"
 )
 
 func assertMetricResponseIsOk(t *testing.T, response *pb.MetricResponse) bool {

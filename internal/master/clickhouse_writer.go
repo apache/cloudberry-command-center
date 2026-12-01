@@ -27,9 +27,9 @@ import (
 	"github.com/ClickHouse/clickhouse-go/v2/lib/driver"
 	"github.com/prometheus/client_golang/prometheus"
 
-	pbm "github.com/open-gpdb/yagpcc/api/proto/agent_master"
-	"github.com/open-gpdb/yagpcc/internal/gp"
-	"github.com/open-gpdb/yagpcc/internal/sink/clickhouse"
+	pbm "github.com/apache/cloudberry-command-center/api/proto/agent_master"
+	"github.com/apache/cloudberry-command-center/internal/gp"
+	"github.com/apache/cloudberry-command-center/internal/sink/clickhouse"
 	"go.uber.org/zap"
 )
 

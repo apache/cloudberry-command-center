@@ -28,12 +28,12 @@ import (
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/credentials/insecure"
 
-	pb "github.com/open-gpdb/yagpcc/api/proto/agent_segment"
-	pbc "github.com/open-gpdb/yagpcc/api/proto/common"
-	"github.com/open-gpdb/yagpcc/internal/gp"
-	"github.com/open-gpdb/yagpcc/internal/master"
-	"github.com/open-gpdb/yagpcc/internal/storage"
-	"github.com/open-gpdb/yagpcc/internal/utils"
+	pb "github.com/apache/cloudberry-command-center/api/proto/agent_segment"
+	pbc "github.com/apache/cloudberry-command-center/api/proto/common"
+	"github.com/apache/cloudberry-command-center/internal/gp"
+	"github.com/apache/cloudberry-command-center/internal/master"
+	"github.com/apache/cloudberry-command-center/internal/storage"
+	"github.com/apache/cloudberry-command-center/internal/utils"
 )
 
 func TestParallelSetGet(t *testing.T) {

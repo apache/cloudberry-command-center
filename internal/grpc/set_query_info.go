@@ -21,11 +21,11 @@ import (
 	"fmt"
 	"time"
 
-	pb "github.com/open-gpdb/yagpcc/api/proto/agent_segment"
-	pbc "github.com/open-gpdb/yagpcc/api/proto/common"
-	"github.com/open-gpdb/yagpcc/internal/gp"
-	"github.com/open-gpdb/yagpcc/internal/metrics"
-	"github.com/open-gpdb/yagpcc/internal/storage"
+	pb "github.com/apache/cloudberry-command-center/api/proto/agent_segment"
+	pbc "github.com/apache/cloudberry-command-center/api/proto/common"
+	"github.com/apache/cloudberry-command-center/internal/gp"
+	"github.com/apache/cloudberry-command-center/internal/metrics"
+	"github.com/apache/cloudberry-command-center/internal/storage"
 	"go.uber.org/zap"
 )
 

@@ -23,8 +23,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/open-gpdb/yagpcc/internal/config"
-	"github.com/open-gpdb/yagpcc/internal/sink/clickhouse"
+	"github.com/apache/cloudberry-command-center/internal/config"
+	"github.com/apache/cloudberry-command-center/internal/sink/clickhouse"
 )
 
 // fakeMigrationConn satisfies clickhouse.MigrationConn for testing — it never

@@ -21,8 +21,8 @@ import (
 	"io"
 	"time"
 
-	pbm "github.com/open-gpdb/yagpcc/api/proto/agent_master"
-	"github.com/open-gpdb/yagpcc/internal/gp"
+	pbm "github.com/apache/cloudberry-command-center/api/proto/agent_master"
+	"github.com/apache/cloudberry-command-center/internal/gp"
 	"go.uber.org/zap"
 )
 

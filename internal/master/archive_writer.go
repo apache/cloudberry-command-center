@@ -19,8 +19,8 @@ package master
 import (
 	"context"
 
-	pbm "github.com/open-gpdb/yagpcc/api/proto/agent_master"
-	"github.com/open-gpdb/yagpcc/internal/gp"
+	pbm "github.com/apache/cloudberry-command-center/api/proto/agent_master"
+	"github.com/apache/cloudberry-command-center/internal/gp"
 )
 
 // ArchiveWriter is the interface for writing archived session, query, and segment metric data.

@@ -21,8 +21,8 @@ package grpc_test
 import (
 	"context"
 
-	"github.com/open-gpdb/yagpcc/internal/gp"
-	"github.com/open-gpdb/yagpcc/internal/gp/stat_activity"
+	"github.com/apache/cloudberry-command-center/internal/gp"
+	"github.com/apache/cloudberry-command-center/internal/gp/stat_activity"
 )
 
 type statActivityLister interface { //nolint:unused // used by go:generate mockgen

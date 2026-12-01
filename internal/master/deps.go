@@ -19,9 +19,9 @@ package master
 import (
 	"context"
 
-	"github.com/open-gpdb/yagpcc/internal/gp"
-	"github.com/open-gpdb/yagpcc/internal/gp/stat_activity"
-	"github.com/open-gpdb/yagpcc/internal/gp/workfile_usage"
+	"github.com/apache/cloudberry-command-center/internal/gp"
+	"github.com/apache/cloudberry-command-center/internal/gp/stat_activity"
+	"github.com/apache/cloudberry-command-center/internal/gp/workfile_usage"
 )
 
 type statActivityLister interface {

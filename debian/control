@@ -4,7 +4,7 @@ Priority: optional
 Maintainer: Leonid Borchuk <le.borchuk@gmail.com>
 Build-Depends: 
 Standards-Version: 3.8.0
-Homepage: https://github.com/open-gpdb/yagpcc
+Homepage: https://github.com/apache/cloudberry-command-center
 
 Package: yagpcc
 Conflicts: 

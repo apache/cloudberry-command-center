@@ -28,7 +28,7 @@ package httpui
 import (
 	"net/http"
 
-	ygrpc "github.com/open-gpdb/yagpcc/internal/grpc"
+	ygrpc "github.com/apache/cloudberry-command-center/internal/grpc"
 	"go.uber.org/zap"
 )
 

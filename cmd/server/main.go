@@ -24,7 +24,7 @@ import (
 	"path/filepath"
 	"time"
 
-	"github.com/open-gpdb/yagpcc/internal/app"
+	"github.com/apache/cloudberry-command-center/internal/app"
 	"github.com/spf13/pflag"
 )
 

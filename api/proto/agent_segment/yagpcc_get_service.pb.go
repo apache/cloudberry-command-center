@@ -23,7 +23,7 @@
 package greenplum
 
 import (
-	common "github.com/open-gpdb/yagpcc/api/proto/common"
+	common "github.com/apache/cloudberry-command-center/api/proto/common"
 	protoreflect "google.golang.org/protobuf/reflect/protoreflect"
 	protoimpl "google.golang.org/protobuf/runtime/protoimpl"
 	timestamppb "google.golang.org/protobuf/types/known/timestamppb"
@@ -661,7 +661,7 @@ const file_api_proto_agent_segment_yagpcc_get_service_proto_rawDesc = "" +
 	"\fGetQueryInfo\x12O\n" +
 	"\x10GetMetricQueries\x12\x19.yagpcc.GetQueriesInfoReq\x1a\x1e.yagpcc.GetQueriesInfoResponse\"\x00\x12M\n" +
 	"\x0eGetPidProcStat\x12\x19.yagpcc.GetPidProcInfoReq\x1a\x1e.yagpcc.GetPidProcInfoResponse\"\x00\x12D\n" +
-	"\vGetHostStat\x12\x16.yagpcc.GetHostStatReq\x1a\x1b.yagpcc.GetHostStatResponse\"\x00BPB\x0fSegmentYAGPCCAGZ=github.com/open-gpdb/yagpcc/api/proto/agent_segment;greenplumb\x06proto3"
+	"\vGetHostStat\x12\x16.yagpcc.GetHostStatReq\x1a\x1b.yagpcc.GetHostStatResponse\"\x00B`B\x0fSegmentYAGPCCAGZMgithub.com/apache/cloudberry-command-center/api/proto/agent_segment;greenplumb\x06proto3"
 
 var (
 	file_api_proto_agent_segment_yagpcc_get_service_proto_rawDescOnce sync.Once

@@ -29,7 +29,7 @@ export API).
 | Aspect | Detail |
 |--------|--------|
 | Language | Go 1.25+ |
-| Module path | `github.com/open-gpdb/yagpcc` |
+| Module path | `github.com/apache/cloudberry-command-center` |
 | Entry point | `cmd/server/main.go` |
 | Binary output | `devbin/yagpcc` |
 | Test framework | [Ginkgo v2](https://onsi.github.io/ginkgo/) + Gomega |

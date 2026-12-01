@@ -23,7 +23,7 @@ import "api/proto/common/yagpcc_session.proto";
 
 package yagpcc;
 option java_outer_classname = "MasterYAGPCCAG";
-option go_package = "github.com/open-gpdb/yagpcc/api/proto/agent_master;greenplum";
+option go_package = "github.com/apache/cloudberry-command-center/api/proto/agent_master;greenplum";
 
 service GetGPInfo {
     rpc GetGPSessions (GetGPSessionsReq) returns (GetGPSessionsResponse) {}
