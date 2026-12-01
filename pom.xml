@@ -90,6 +90,9 @@ impossible or wrong for the file, and document the reason next to it.
                  make build-ui. A placeholder is committed for go:embed. -->
             <exclude>internal/httpui/dist/**</exclude>
 
+            <!-- Empty placeholder files that keep directories in git. -->
+            <exclude>**/.gitkeep</exclude>
+
             <!-- Local build and tool output, ignored by git. -->
             <exclude>devbin/**</exclude>
             <exclude>web/node_modules/**</exclude>
