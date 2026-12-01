@@ -27,9 +27,10 @@ package httpui
 
 import (
 	"context"
+	"fmt"
 	"net/http"
 
-	"github.com/apache/cloudberry-command-center/internal/gp"
+	pbm "github.com/apache/cloudberry-command-center/api/proto/agent_coordinator"
 	ygrpc "github.com/apache/cloudberry-command-center/internal/grpc"
 	"go.uber.org/zap"
 )
@@ -52,11 +53,20 @@ func NewServer(
 	clusterID string,
 ) *Server {
 	return &Server{
-		logger:          logger,
-		grpcServer:      grpcServer,
-		actionServer:    actionServer,
-		clusterID:       clusterID,
-		resourceManager: gp.GetResourceManager,
+		logger:       logger,
+		grpcServer:   grpcServer,
+		actionServer: actionServer,
+		clusterID:    clusterID,
+		resourceManager: func(ctx context.Context) (string, error) {
+			if grpcServer == nil {
+				return "", fmt.Errorf("coordinator service is not initialized")
+			}
+			response, err := grpcServer.GetResourceManager(ctx, &pbm.GetResourceManagerReq{})
+			if err != nil {
+				return "", err
+			}
+			return response.GetResourceManager(), nil
+		},
 	}
 }
 

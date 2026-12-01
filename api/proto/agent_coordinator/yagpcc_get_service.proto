@@ -37,6 +37,7 @@ service GetGPInfo {
     rpc GetGPHostsRunningQueries (GetGPHostsRunningQueriesReq) returns (GetGPHostsRunningQueriesResponse) {}
     rpc GetGPHostRunningQueries (GetGPHostRunningQueriesReq) returns (GetGPHostRunningQueriesResponse) {}
     rpc GetGpPidProcInfo (GetGpPidProcInfoReq) returns (GpPidProcInfoResponse) {}
+    rpc GetResourceManager (GetResourceManagerReq) returns (GetResourceManagerResponse) {}
 }
 
 enum ProcInfoFieldEnum {
@@ -579,4 +580,11 @@ message DatabaseExtensionsInfo {
 
 message GetGPExtensionsResponse {
     repeated DatabaseExtensionsInfo databases = 1;
+}
+
+message GetResourceManagerReq {}
+
+message GetResourceManagerResponse {
+    // Active gp_resource_manager setting: queue, group, or group-v2.
+    string resource_manager = 1;
 }

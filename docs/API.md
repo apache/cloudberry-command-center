@@ -50,6 +50,7 @@ Service for querying Greenplum sessions, queries, and aggregate statistics.
 | **GetGPQuery** | `GetGPQueryReq` | `GetGPQueryResponse` | Get full query data (query stat + per-segment metrics) by query key. |
 | **GetGPSession** | `GetGPSessionReq` | `GetGPSessionResponse` | Get a single session by session key. |
 | **GetTotalSessionsStat** | `GetTotalSessionsReq` | `GetTotalSessionsResponse` | Get aggregate session count by state. |
+| **GetResourceManager** | `GetResourceManagerReq` | `GetResourceManagerResponse` | Get active `gp_resource_manager` (`queue`, `group`, or `group-v2`). |
 | **GetGPExtensions** | `GetGPExtensionsReq` | `GetGPExtensionsResponse` | Get installed extensions for all databases. |
 | **ListDatabases** | `ListDatabasesReq` | `ListDatabasesResponse` | List available databases. |
 | **GetGPQueryRunningMatrics** | `GetGPQueryRunningMatricsReq` | `GetGPQueryRunningMatricsResponse` | Get procfs runtime metrics matrix (slice × segment) for a running query. |
@@ -99,6 +100,14 @@ Service for querying Greenplum sessions, queries, and aggregate statistics.
 
 - **GetTotalSessionsReq**: empty.
 - **GetTotalSessionsResponse**: `sessions_stat` — `repeated SessionStat` (each has `state` string and `count` double).
+
+#### GetResourceManagerReq / GetResourceManagerResponse
+
+The request is empty. The response's `resource_manager` string contains the active
+coordinator setting. The lookup has a five-second timeout; database failures return
+`Unavailable`, while cancellation and deadlines retain their gRPC status codes.
+The HTTP `/api/resource-manager` endpoint delegates to this service and keeps its
+existing `resourceManager` JSON field.
 
 #### GetGPExtensionsReq / GetGPExtensionsResponse
 
