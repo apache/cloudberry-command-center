@@ -129,7 +129,7 @@ type Config struct {
 	UIPort                          uint32             `config:"ui_port" yaml:"ui_port"`
 	DebugPort                       uint32             `config:"debug_port" yaml:"debug_port"`
 	DebugMinutes                    int                `config:"debug_minutes" yaml:"debug_minutes"`
-	Lockfile                        string             `config:"lockfile"`
+	Lockfile                        string             `config:"lockfile" yaml:"lockfile"`
 	Role                            string             `config:"role" yaml:"role"`
 	ClearDeletedSessions            bool               `config:"clear_deleted_sessions" yaml:"clear_deleted_sessions"`
 	CoordinatorConnection           PGConfig           `config:"coordinator_connection" yaml:"coordinator_connection"`
@@ -280,7 +280,7 @@ func DefaultConfig() (*Config, error) {
 		PingPort:                        1435,
 		CSVPort:                         1440,
 		UIPort:                          0, // disabled by default; set to 1441 to enable web UI
-		Lockfile:                        "/var/run/yagpcc/yagpcc.lock",
+		Lockfile:                        "",
 		Role:                            "segment",
 		ClearDeletedSessions:            true,
 		CoordinatorConnection:           coordinatorConnection,

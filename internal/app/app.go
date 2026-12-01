@@ -23,6 +23,7 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"path/filepath"
 	"sync"
 	"syscall"
 	"time"
@@ -208,13 +209,24 @@ func requestQueryStatuses() []string {
 }
 
 func (app *AgentApp) lockFile() error {
-	app.filelock = flock.New(app.Config.Lockfile)
+	lockfile := app.Config.Lockfile
+	if lockfile == "" {
+		switch {
+		case app.Config.SocketFile != "":
+			lockfile = app.Config.SocketFile + ".lock"
+		case app.Config.UDSFile != "":
+			lockfile = app.Config.UDSFile + ".lock"
+		default:
+			lockfile = filepath.Join(os.TempDir(), "yagpcc_agent.sock.lock")
+		}
+	}
+	app.filelock = flock.New(lockfile)
 	if locked, err := app.filelock.TryLock(); !locked {
 		msg := "Possibly another instance is running."
 		if err != nil {
 			msg = err.Error()
 		}
-		return fmt.Errorf("failed to acquire lock on %s: %s", app.Config.Lockfile, msg)
+		return fmt.Errorf("failed to acquire lock on %s: %s", lockfile, msg)
 	}
 	return nil
 }

@@ -16,6 +16,8 @@
 
 role: coordinator
 listen_port: 1432
+# Empty derives the lockfile from socket_file (or uds_file when socket_file is disabled).
+lockfile: ""
 # Keep false to store compact procfs rows with only RuntimeMetrics fields.
 # Set true to keep full detailed GpPidProcInfo procfs fields.
 extended_procfs_stat: false
