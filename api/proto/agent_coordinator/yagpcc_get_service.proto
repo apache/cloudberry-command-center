@@ -164,8 +164,10 @@ message GetTotalSessionsResponse {
 enum RunningQueryType
 {
     RQT_UNSPECIFIED = 0;
-    RQT_TOP         = 1;           /* show top query */
-    RQT_LAST        = 2;           /* show last executed query */
+    // show top query
+    RQT_TOP = 1;
+    // show last executed query
+    RQT_LAST = 2;
 }
 
 
@@ -203,8 +205,10 @@ message GetGPSessionResponse {
 enum StatKind
 {
     SK_UNSPECIFIED = 0;
-    SK_PRECISE     = 1;           /* Each query has their own metrics */
-    SK_AGGREGATED  = 2;           /* All metrics was agregated in interval-based fashion, start interval and end interval see in start_time and end_time  */
+    // Each query has their own metrics
+    SK_PRECISE = 1;
+    // All metrics was agregated in interval-based fashion, start interval and end interval see in start_time and end_time
+    SK_AGGREGATED = 2;
 }
 
 message TotalQueryData {
