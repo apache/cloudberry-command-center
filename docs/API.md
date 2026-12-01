@@ -621,6 +621,11 @@ Information about a single PostgreSQL extension.
 | `ext_relocatable` | `bool` | Whether the extension is relocatable. |
 | `ext_version` | `string` | Extension version. |
 
+The gRPC `Extension` also includes `default_version` and `comment` from
+`pg_available_extensions`. The UI JSON API exposes them as `defaultVersion` and
+`comment`, separately from `installedVersion`. They are empty when an installed
+extension has no matching available control file.
+
 ---
 
 ## CSV HTTP API
