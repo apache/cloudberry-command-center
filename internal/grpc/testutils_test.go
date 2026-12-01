@@ -32,13 +32,13 @@ import (
 	"google.golang.org/grpc/test/bufconn"
 	"google.golang.org/protobuf/proto"
 
-	pbm "github.com/apache/cloudberry-command-center/api/proto/agent_master"
+	pbm "github.com/apache/cloudberry-command-center/api/proto/agent_coordinator"
 	pb "github.com/apache/cloudberry-command-center/api/proto/agent_segment"
 	"github.com/apache/cloudberry-command-center/internal/baseapp"
 	"github.com/apache/cloudberry-command-center/internal/config"
+	"github.com/apache/cloudberry-command-center/internal/coordinator"
 	"github.com/apache/cloudberry-command-center/internal/gp"
 	"github.com/apache/cloudberry-command-center/internal/grpc"
-	"github.com/apache/cloudberry-command-center/internal/master"
 	"github.com/apache/cloudberry-command-center/internal/storage"
 	"github.com/apache/cloudberry-command-center/internal/utils"
 )
@@ -82,7 +82,7 @@ func assertQueriesInfoResponseEqual(t *testing.T, expected *pb.GetQueriesInfoRes
 	return utils.AssertProtoMessagesEqual(t, normalize(expected), normalize(actual))
 }
 
-func setupGRPCDialer(t *testing.T, backgroundStorage *master.BackgroundStorage) func(context.Context, string) (net.Conn, error) {
+func setupGRPCDialer(t *testing.T, backgroundStorage *coordinator.BackgroundStorage) func(context.Context, string) (net.Conn, error) {
 	cfg, err := config.DefaultConfig()
 	require.NoError(t, err, "error getting default config")
 
@@ -104,7 +104,7 @@ func setupGRPCDialer(t *testing.T, backgroundStorage *master.BackgroundStorage) 
 	pb.RegisterSetQueryInfoServer(server, &grpc.SetQueryInfoServer{Logger: zLogger, UpdateSessionMetrics: true, RQStorage: backgroundStorage.RQStorage, SessionsStorage: backgroundStorage.SessionStorage})
 	pb.RegisterGetQueryInfoServer(server, &grpc.GetQueryInfoServer{Logger: zLogger, MaxMessageSize: 100 * 1024 * 1024, RQStorage: backgroundStorage.RQStorage})
 	pb.RegisterAgentControlServer(server, &grpc.AgentControlServer{Logger: zLogger, RQStorage: backgroundStorage.RQStorage})
-	pbm.RegisterGetGPInfoServer(server, grpc.NewGetMasterInfoServer("test", zLogger, 100*1024*1024, backgroundStorage, 15*time.Minute, false))
+	pbm.RegisterGetGPInfoServer(server, grpc.NewGetCoordinatorInfoServer("test", zLogger, 100*1024*1024, backgroundStorage, 15*time.Minute, false))
 
 	go func() {
 		if err := server.Serve(listener); err != nil {
@@ -134,7 +134,7 @@ type grpcClientSet struct {
 	getQueryInfoClient pb.GetQueryInfoClient
 	getGPInfoClient    pbm.GetGPInfoClient
 	getSessionMocker   *MockStatActivityLister
-	backgroundStorage  *master.BackgroundStorage
+	backgroundStorage  *coordinator.BackgroundStorage
 	procfsStorage      *storage.ProcfsStorage
 }
 
@@ -156,7 +156,7 @@ func setupGRPCClientSet(t *testing.T, sessionMocker *MockStatActivityLister) (*g
 	aggStorage := storage.NewAggregatedStorage(zLogger)
 	procfsStorage := storage.NewProcfsStorage()
 	sessStorage := gp.NewSessionsStorage(zLogger, rqStorage, procfsStorage)
-	backgroundStorage := master.NewBackgroundStorage(zLogger, sessStorage, rqStorage, aggStorage, procfsStorage, sessionMocker, nil)
+	backgroundStorage := coordinator.NewBackgroundStorage(zLogger, sessStorage, rqStorage, aggStorage, procfsStorage, sessionMocker, nil)
 
 	conn, err := gogrpc.NewClient(
 		"localhost",

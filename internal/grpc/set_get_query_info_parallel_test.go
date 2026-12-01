@@ -30,8 +30,8 @@ import (
 
 	pb "github.com/apache/cloudberry-command-center/api/proto/agent_segment"
 	pbc "github.com/apache/cloudberry-command-center/api/proto/common"
+	"github.com/apache/cloudberry-command-center/internal/coordinator"
 	"github.com/apache/cloudberry-command-center/internal/gp"
-	"github.com/apache/cloudberry-command-center/internal/master"
 	"github.com/apache/cloudberry-command-center/internal/storage"
 	"github.com/apache/cloudberry-command-center/internal/utils"
 )
@@ -46,7 +46,7 @@ func TestParallelSetGet(t *testing.T) {
 	rqStorage := storage.NewRunningQueriesStorage()
 	aggStorage := storage.NewAggregatedStorage(zLogger)
 	sessStorage := gp.NewSessionsStorage(zLogger, rqStorage, nil)
-	backgroundStorage := master.NewBackgroundStorage(zLogger, sessStorage, rqStorage, aggStorage, nil, nil, nil)
+	backgroundStorage := coordinator.NewBackgroundStorage(zLogger, sessStorage, rqStorage, aggStorage, nil, nil, nil)
 
 	tests := []struct {
 		name      string

@@ -26,7 +26,7 @@ import (
 	"github.com/stretchr/testify/require"
 	"go.uber.org/zap"
 
-	pbm "github.com/apache/cloudberry-command-center/api/proto/agent_master"
+	pbm "github.com/apache/cloudberry-command-center/api/proto/agent_coordinator"
 )
 
 func TestParseSortFields(t *testing.T) {
@@ -133,7 +133,7 @@ func TestHandleGetTotalSessionsStat(t *testing.T) {
 		{State: "idle", Count: 7},
 	}
 
-	// Use WriteTotalSessionsStatCSV directly since we can't easily mock GetMasterInfoServer
+	// Use WriteTotalSessionsStatCSV directly since we can't easily mock GetCoordinatorInfoServer
 	recorder := httptest.NewRecorder()
 	recorder.Header().Set("Content-Type", "text/csv; charset=utf-8")
 	err := WriteTotalSessionsStatCSV(recorder, stats)

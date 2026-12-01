@@ -95,7 +95,7 @@ type tableMapping struct {
 }
 
 // Mapping is the exported alias for a table's JSON→column mapping. It lets
-// callers in other packages (the master ClickHouse writer) hold the *Mapping
+// callers in other packages (the coordinator ClickHouse writer) hold the *Mapping
 // values returned by SessionsMapping/StatementsMapping/SegmentsMapping.
 type Mapping = tableMapping
 

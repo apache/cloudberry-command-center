@@ -20,7 +20,7 @@
 // - protoc             (unknown)
 // source: api/proto/agent_segment/yagpcc_control_service.proto
 
-package greenplum
+package agentsegment
 
 import (
 	context "context"

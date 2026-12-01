@@ -25,7 +25,7 @@ import (
 	"github.com/stretchr/testify/require"
 	"google.golang.org/protobuf/types/known/timestamppb"
 
-	pbm "github.com/apache/cloudberry-command-center/api/proto/agent_master"
+	pbm "github.com/apache/cloudberry-command-center/api/proto/agent_coordinator"
 	pbc "github.com/apache/cloudberry-command-center/api/proto/common"
 )
 
@@ -159,7 +159,7 @@ func TestSessionStateToRecord(t *testing.T) {
 	s := &pbc.SessionState{
 		Time:      ts,
 		ClusterId: "test-cluster",
-		Hostname:  "master-host",
+		Hostname:  "coordinator-host",
 		SessionKey: &pbc.SessionKey{
 			SessId: 42,
 			TmId:   100,
@@ -214,7 +214,7 @@ func TestSessionStateToRecord(t *testing.T) {
 
 	// Check specific fields
 	assert.Equal(t, "test-cluster", record[1])
-	assert.Equal(t, "master-host", record[2])
+	assert.Equal(t, "coordinator-host", record[2])
 	assert.Equal(t, "42", record[3])   // sess_id
 	assert.Equal(t, "100", record[4])  // tm_id
 	assert.Equal(t, "1234", record[5]) // pid

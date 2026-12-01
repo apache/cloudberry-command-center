@@ -20,7 +20,7 @@
 // 	protoc        (unknown)
 // source: api/proto/common/yagpcc_metrics.proto
 
-package greenplum
+package common
 
 import (
 	protoreflect "google.golang.org/protobuf/reflect/protoreflect"
@@ -2284,7 +2284,7 @@ func (x *ProcStatus) GetCapAmb() int64 {
 }
 
 // ProcIO models /proc/<pid>/io counters: cumulative byte and syscall counts
-// for the lifetime of the process. Master computes per-tick deltas from
+// for the lifetime of the process. Coordinator computes per-tick deltas from
 // these values; spec at:
 //
 //	https://www.kernel.org/doc/Documentation/filesystems/proc.rst
@@ -3157,7 +3157,7 @@ const file_api_proto_common_yagpcc_metrics_proto_rawDesc = "" +
 	"\rPlanGenerator\x12\x1e\n" +
 	"\x1aPLAN_GENERATOR_UNSPECIFIED\x10\x00\x12\x1a\n" +
 	"\x16PLAN_GENERATOR_PLANNER\x10\x01\x12\x1c\n" +
-	"\x18PLAN_GENERATOR_OPTIMIZER\x10\x02BXB\x0eSegmentYAGPCCMZFgithub.com/apache/cloudberry-command-center/api/proto/common;greenplumb\x06proto3"
+	"\x18PLAN_GENERATOR_OPTIMIZER\x10\x02BUB\x0eSegmentYAGPCCMZCgithub.com/apache/cloudberry-command-center/api/proto/common;commonb\x06proto3"
 
 var (
 	file_api_proto_common_yagpcc_metrics_proto_rawDescOnce sync.Once

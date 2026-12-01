@@ -73,7 +73,7 @@ type (
 		QuerySubmit     time.Time
 		QueryEnd        time.Time
 		QueryMessage    string // Query status, in most cases we store here Error Message
-		// NestedLevel from AdditionalQueryInfo on the coordinator/master slice (-1 if unknown).
+		// NestedLevel from AdditionalQueryInfo on the coordinator/coordinator slice (-1 if unknown).
 		NestedLevel int64
 		QueryLock   sync.RWMutex
 	}
@@ -515,7 +515,7 @@ func (s *RunningQueriesStorage) StoreInfoInStorage(
 	rQ, okQ := s.runningQueries[nKey.QKey]
 	s.mx.RUnlock()
 	if !okQ {
-		// do not create new item for completed empty query info in master in order to avoid double-conting
+		// do not create new item for completed empty query info in coordinator in order to avoid double-conting
 		if nKey.SKey.Segindex == -1 && queryEnded && queryInfoSet == nil {
 			return false, nil
 		}

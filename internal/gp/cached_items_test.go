@@ -41,8 +41,8 @@ func TestPopulateHostnameMapOnlyPrimary(t *testing.T) {
 
 	// Simulate gp_segment_configuration with primary and mirror for each content
 	segConfig := GpSegmentsConfiguration{
-		{DBID: 10, Content: -1, Role: "p", PreferredRole: "p", Hostname: "master-primary.db.yandex.net"},
-		{DBID: 11, Content: -1, Role: "m", PreferredRole: "m", Hostname: "master-mirror.db.yandex.net"},
+		{DBID: 10, Content: -1, Role: "p", PreferredRole: "p", Hostname: "coordinator-primary.db.yandex.net"},
+		{DBID: 11, Content: -1, Role: "m", PreferredRole: "m", Hostname: "coordinator-mirror.db.yandex.net"},
 		{DBID: 4, Content: 0, Role: "p", PreferredRole: "p", Hostname: "seg0-primary.db.yandex.net"},
 		{DBID: 2, Content: 0, Role: "m", PreferredRole: "m", Hostname: "seg0-mirror.db.yandex.net"},
 		{DBID: 5, Content: 1, Role: "p", PreferredRole: "p", Hostname: "seg1-primary.db.yandex.net"},
@@ -52,7 +52,7 @@ func TestPopulateHostnameMapOnlyPrimary(t *testing.T) {
 	populateHostnameMap(segConfig)
 
 	// Primary hostnames should be stored
-	assert.Equal(t, "master-primary.db.yandex.net", storage.GetHostnameForSegindex(-1))
+	assert.Equal(t, "coordinator-primary.db.yandex.net", storage.GetHostnameForSegindex(-1))
 	assert.Equal(t, "seg0-primary.db.yandex.net", storage.GetHostnameForSegindex(0))
 	assert.Equal(t, "seg1-primary.db.yandex.net", storage.GetHostnameForSegindex(1))
 

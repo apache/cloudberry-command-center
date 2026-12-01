@@ -35,7 +35,7 @@ import (
 // Server serves the web UI and its JSON API.
 type Server struct {
 	logger       *zap.SugaredLogger
-	grpcServer   *ygrpc.GetMasterInfoServer
+	grpcServer   *ygrpc.GetCoordinatorInfoServer
 	actionServer *ygrpc.ActionsServer
 	clusterID    string
 }
@@ -44,7 +44,7 @@ type Server struct {
 // gRPC servers.
 func NewServer(
 	logger *zap.SugaredLogger,
-	grpcServer *ygrpc.GetMasterInfoServer,
+	grpcServer *ygrpc.GetCoordinatorInfoServer,
 	actionServer *ygrpc.ActionsServer,
 	clusterID string,
 ) *Server {
@@ -84,7 +84,7 @@ func (s *Server) RegisterRoutes(mux *http.ServeMux) {
 // It writes an HTTP 503 response and returns false when the server is nil.
 func (s *Server) grpcServerReady(w http.ResponseWriter) bool {
 	if s.grpcServer == nil {
-		writeJSONError(w, http.StatusServiceUnavailable, "UI handler is not available: master server not initialized")
+		writeJSONError(w, http.StatusServiceUnavailable, "UI handler is not available: coordinator server not initialized")
 		return false
 	}
 	return true

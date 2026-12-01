@@ -25,7 +25,7 @@ import (
 	"google.golang.org/protobuf/proto"
 	"google.golang.org/protobuf/types/known/timestamppb"
 
-	pbm "github.com/apache/cloudberry-command-center/api/proto/agent_master"
+	pbm "github.com/apache/cloudberry-command-center/api/proto/agent_coordinator"
 	pb "github.com/apache/cloudberry-command-center/api/proto/agent_segment"
 	pbc "github.com/apache/cloudberry-command-center/api/proto/common"
 	"github.com/apache/cloudberry-command-center/internal/utils"
@@ -35,8 +35,8 @@ import (
 type AggregateKind int
 
 const (
-	_                           = iota
-	AggMasterOnly AggregateKind = 1 << iota
+	_                                = iota
+	AggCoordinatorOnly AggregateKind = 1 << iota
 	AggSegmentHost
 	AggMax
 	AggSlicesOnly
@@ -111,7 +111,7 @@ func (s *RunningQueriesStorage) MergeSegmentData(queriesInfo *pb.GetQueriesInfoR
 }
 
 func AggregateQueryStat(resultQ *pbm.TotalQueryData, qKey QueryKey, rQ *RunningQuery, tmID int64, aggKind AggregateKind) error {
-	if aggKind&AggMasterOnly != 0 {
+	if aggKind&AggCoordinatorOnly != 0 {
 		aggKind |= AggSlicesOnly
 	}
 	rQ.QueryLock.RLock()
@@ -204,7 +204,7 @@ func AggregateQueryStat(resultQ *pbm.TotalQueryData, qKey QueryKey, rQ *RunningQ
 	intermediateResults = make(map[MapAggregateKey]uint64, 0)
 	for _, valS := range segmentQueryMap {
 		resultQ.SegmentQueryMetrics = append(resultQ.SegmentQueryMetrics, valS)
-		// copy total info from master slice 0
+		// copy total info from coordinator slice 0
 		err := GroupGPMetrics(resultQ.QueryStat.TotalQueryMetrics, valS.SegmentMetrics, AggMax, GetHostnameForSegindex(valS.SegmentKey.Segindex), intermediateResults)
 		if err != nil {
 			return fmt.Errorf("fail while group metrics %w", err)
@@ -235,7 +235,7 @@ func (s *RunningQueriesStorage) GetQueryData(queryKey QueryKey, tmID int64) (*pb
 	return qT, nil
 }
 
-// get only master info stat
+// get only coordinator info stat
 func (s *RunningQueriesStorage) GetQueryInfo(queryKey QueryKey, tmID int64) (*pbm.TotalQueryData, error) {
 	qT := &pbm.TotalQueryData{
 		QueryStat:           &pbm.QueryStat{},
@@ -245,7 +245,7 @@ func (s *RunningQueriesStorage) GetQueryInfo(queryKey QueryKey, tmID int64) (*pb
 	rQ, okQ := s.runningQueries[queryKey]
 	s.mx.RUnlock()
 	if okQ {
-		err := AggregateQueryStat(qT, queryKey, rQ, tmID, AggMasterOnly|AggSlicesOnly)
+		err := AggregateQueryStat(qT, queryKey, rQ, tmID, AggCoordinatorOnly|AggSlicesOnly)
 		if err != nil {
 			return nil, err
 		}

@@ -81,7 +81,7 @@ When running manually, redirect both streams to a file if needed:
 
 ### Archiver output files
 
-The master role writes historical data (sessions, queries, segment metrics) to JSON files via the archiver. These are configured under `arch_config`:
+The coordinator role writes historical data (sessions, queries, segment metrics) to JSON files via the archiver. These are configured under `arch_config`:
 
 ```yaml
 arch_config:
@@ -154,7 +154,7 @@ procfs_enabled: true              # default — set to false to disable
 procfs_refresh_interval: 60s      # default
 ```
 
-When enabled, the master periodically queries each segment host for `/proc/<pid>/stat`, `/proc/<pid>/status`, `/proc/<pid>/io` data of running Greenplum processes. This provides per-session CPU, RSS, and I/O metrics with 5/15/30-minute exponential moving averages.
+When enabled, the coordinator periodically queries each segment host for `/proc/<pid>/stat`, `/proc/<pid>/status`, `/proc/<pid>/io` data of running Greenplum processes. This provides per-session CPU, RSS, and I/O metrics with 5/15/30-minute exponential moving averages.
 
 **Disable** procfs gathering (`procfs_enabled: false`) if:
 
@@ -172,7 +172,7 @@ When enabled, the master periodically queries each segment host for `/proc/<pid>
 segment_pull_threads: 15   # default
 ```
 
-Number of goroutines that concurrently pull query metrics from segment-host yagpcc instances. Increasing this value speeds up data collection on large clusters (many segment hosts) but uses more network connections and CPU on the master. Decreasing it reduces master load at the cost of slower data freshness.
+Number of goroutines that concurrently pull query metrics from segment-host yagpcc instances. Increasing this value speeds up data collection on large clusters (many segment hosts) but uses more network connections and CPU on the coordinator. Decreasing it reduces coordinator load at the cost of slower data freshness.
 
 **Rule of thumb:** Set to roughly the number of distinct segment hosts, capped at a reasonable concurrency limit (e.g. 30–50).
 
@@ -184,7 +184,7 @@ Number of goroutines that concurrently pull query metrics from segment-host yagp
 segment_pull_rate_sec: 2   # default (seconds between pull cycles)
 ```
 
-Controls how often the master enqueues segment hosts for data pulling. A lower value means more frequent pulls and fresher data, but higher network and CPU usage on both master and segments. A higher value reduces load but increases the staleness of segment-level metrics.
+Controls how often the coordinator enqueues segment hosts for data pulling. A lower value means more frequent pulls and fresher data, but higher network and CPU usage on both coordinator and segments. A higher value reduces load but increases the staleness of segment-level metrics.
 
 ---
 
@@ -250,7 +250,7 @@ scrape_configs:
     scrape_interval: 15s
     static_configs:
       - targets:
-          - "master-host:1433"
+          - "coordinator-host:1433"
           - "segment-host-1:1433"
           - "segment-host-2:1433"
 ```

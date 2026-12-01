@@ -283,7 +283,7 @@ func TestClickhouseConfigApplyEnvOverrides_EmptyEnvKeepsYaml(t *testing.T) {
 	}
 }
 
-func TestConfigValidate_NonMasterSkipsClickhouse(t *testing.T) {
+func TestConfigValidate_NonCoordinatorSkipsClickhouse(t *testing.T) {
 	cfg, err := DefaultConfig()
 	if err != nil {
 		t.Fatalf("DefaultConfig: %v", err)
@@ -293,20 +293,20 @@ func TestConfigValidate_NonMasterSkipsClickhouse(t *testing.T) {
 	cfg.Clickhouse.Addrs = nil
 	cfg.Clickhouse.Password = ""
 	if err := cfg.Validate(); err != nil {
-		t.Errorf("non-master role should skip clickhouse validation, got %v", err)
+		t.Errorf("non-coordinator role should skip clickhouse validation, got %v", err)
 	}
 }
 
-func TestConfigValidate_MasterRunsClickhouseValidate(t *testing.T) {
+func TestConfigValidate_CoordinatorRunsClickhouseValidate(t *testing.T) {
 	cfg, err := DefaultConfig()
 	if err != nil {
 		t.Fatalf("DefaultConfig: %v", err)
 	}
-	cfg.Role = "master"
+	cfg.Role = "coordinator"
 	cfg.Clickhouse.Enabled = true
 	cfg.Clickhouse.Addrs = nil
 	cfg.Clickhouse.Password = ""
 	if err := cfg.Validate(); err == nil {
-		t.Errorf("master role with bad clickhouse cfg should fail validation, got nil")
+		t.Errorf("coordinator role with bad clickhouse cfg should fail validation, got nil")
 	}
 }

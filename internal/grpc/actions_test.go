@@ -26,10 +26,10 @@ import (
 	"github.com/stretchr/testify/require"
 	"go.uber.org/zap"
 
-	pbm "github.com/apache/cloudberry-command-center/api/proto/agent_master"
+	pbm "github.com/apache/cloudberry-command-center/api/proto/agent_coordinator"
 	pbc "github.com/apache/cloudberry-command-center/api/proto/common"
+	"github.com/apache/cloudberry-command-center/internal/coordinator"
 	"github.com/apache/cloudberry-command-center/internal/gp"
-	"github.com/apache/cloudberry-command-center/internal/master"
 	"github.com/apache/cloudberry-command-center/internal/storage"
 )
 
@@ -39,7 +39,7 @@ func newTestActionsServer(t *testing.T) *ActionsServer {
 	rq := storage.NewRunningQueriesStorage()
 	sessStorage := gp.NewSessionsStorage(z, rq, nil)
 	agg := storage.NewAggregatedStorage(z)
-	bg := master.NewBackgroundStorage(z, sessStorage, rq, agg, nil, nil, nil)
+	bg := coordinator.NewBackgroundStorage(z, sessStorage, rq, agg, nil, nil, nil)
 	return &ActionsServer{
 		Logger:            z,
 		Timeout:           5 * time.Second,
@@ -254,7 +254,7 @@ func TestTerminateSessions_NilSessionStorage_ReturnsError(t *testing.T) {
 	srv := &ActionsServer{
 		Logger:            zap.NewNop().Sugar(),
 		Timeout:           5 * time.Second,
-		BackgroundStorage: &master.BackgroundStorage{},
+		BackgroundStorage: &coordinator.BackgroundStorage{},
 	}
 	ctx := context.Background()
 

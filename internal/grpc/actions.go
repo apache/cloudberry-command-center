@@ -24,10 +24,10 @@ import (
 
 	"google.golang.org/protobuf/types/known/emptypb"
 
-	pbm "github.com/apache/cloudberry-command-center/api/proto/agent_master"
+	pbm "github.com/apache/cloudberry-command-center/api/proto/agent_coordinator"
 	pbc "github.com/apache/cloudberry-command-center/api/proto/common"
+	"github.com/apache/cloudberry-command-center/internal/coordinator"
 	"github.com/apache/cloudberry-command-center/internal/gp"
-	"github.com/apache/cloudberry-command-center/internal/master"
 	"go.uber.org/zap"
 )
 
@@ -37,7 +37,7 @@ type ActionsServer struct {
 	Logger    *zap.SugaredLogger
 	Timeout   time.Duration
 
-	BackgroundStorage *master.BackgroundStorage
+	BackgroundStorage *coordinator.BackgroundStorage
 }
 
 // terminateSessionForbiddenReason returns a non-empty message if the session must not be terminated.

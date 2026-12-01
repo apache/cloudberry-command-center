@@ -20,7 +20,7 @@ import "google/protobuf/timestamp.proto";
 
 package yagpcc;
 option java_outer_classname = "SegmentYAGPCCAC";
-option go_package = "github.com/apache/cloudberry-command-center/api/proto/agent_segment;greenplum";
+option go_package = "github.com/apache/cloudberry-command-center/api/proto/agent_segment;agentsegment";
 
 service AgentControl {
     rpc ResetStat (ResetStatReq) returns (ControlResponse) {}

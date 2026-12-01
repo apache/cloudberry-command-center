@@ -332,7 +332,7 @@ func getMetricsLatencyHandler() *prometheus.HistogramVec {
 	return savedMetricsLatencyHandler
 }
 
-func (l *Lister) setCustomSessionLister(ctx context.Context, masterQuery string, allSessionsQuery string) error {
+func (l *Lister) setCustomSessionLister(ctx context.Context, coordinatorQuery string, allSessionsQuery string) error {
 	needStart := false
 	if l.backgroundCtx != nil {
 		// need stop and start again
@@ -340,7 +340,7 @@ func (l *Lister) setCustomSessionLister(ctx context.Context, masterQuery string,
 		needStart = true
 	}
 	l.mx.Lock()
-	WithCustomBackgroundSessionsQuery(masterQuery)(l)
+	WithCustomBackgroundSessionsQuery(coordinatorQuery)(l)
 	WithCustomAllSessionsQuery(allSessionsQuery)(l)
 	l.mx.Unlock()
 

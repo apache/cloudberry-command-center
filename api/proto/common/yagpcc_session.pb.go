@@ -20,7 +20,7 @@
 // 	protoc        (unknown)
 // source: api/proto/common/yagpcc_session.proto
 
-package greenplum
+package common
 
 import (
 	protoreflect "google.golang.org/protobuf/reflect/protoreflect"
@@ -96,10 +96,10 @@ func (x *SessionKey) GetTmId() int64 {
 	return 0
 }
 
-// SessionInfo: various session statistics collected mostly from pg_stat_activity on primary master.
+// SessionInfo: various session statistics collected mostly from pg_stat_activity on primary coordinator.
 type SessionInfo struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// pid: process ID for the session backend on primary master.
+	// pid: process ID for the session backend on primary coordinator.
 	// Same as pg_stat_activity.pid.
 	Pid int64 `protobuf:"varint,1,opt,name=pid,proto3" json:"pid,omitempty"`
 	// database: name of the database used by session.
@@ -481,11 +481,11 @@ type SessionState struct {
 	Time *timestamppb.Timestamp `protobuf:"bytes,1,opt,name=time,proto3" json:"time,omitempty"`
 	// cluster_id: unique identifier of the cluster.
 	ClusterId string `protobuf:"bytes,2,opt,name=cluster_id,json=clusterId,proto3" json:"cluster_id,omitempty"`
-	// hostname: host name of the master primary host.
+	// hostname: host name of the coordinator primary host.
 	Hostname string `protobuf:"bytes,3,opt,name=hostname,proto3" json:"hostname,omitempty"`
 	// session_key: cluster wide unique session identifier.
 	SessionKey *SessionKey `protobuf:"bytes,4,opt,name=session_key,json=sessionKey,proto3" json:"session_key,omitempty"`
-	// session_info: various session statistics collected mostly from pg_stat_activity on primary master.
+	// session_info: various session statistics collected mostly from pg_stat_activity on primary coordinator.
 	SessionInfo *SessionInfo `protobuf:"bytes,5,opt,name=session_info,json=sessionInfo,proto3" json:"session_info,omitempty"`
 	// running_query: cluster wide unique query identifier of the currently executing query.
 	RunningQuery *QueryKey `protobuf:"bytes,6,opt,name=running_query,json=runningQuery,proto3" json:"running_query,omitempty"`
@@ -757,7 +757,7 @@ const file_api_proto_common_yagpcc_session_proto_rawDesc = "" +
 	"\x14running_query_slices\x18\x10 \x01(\x03R\x12runningQuerySlices\x12H\n" +
 	"\x12aggregated_metrics\x18\x11 \x01(\v2\x19.yagpcc.AggregatedMetricsR\x11aggregatedMetrics\x12?\n" +
 	"\x0fruntime_metrics\x18\x12 \x01(\v2\x16.yagpcc.RuntimeMetricsR\x0eruntimeMetrics\x126\n" +
-	"\fdata_quality\x18\x13 \x01(\v2\x13.yagpcc.DataQualityR\vdataQualityBWB\rMasterYAGPCCMZFgithub.com/apache/cloudberry-command-center/api/proto/common;greenplumb\x06proto3"
+	"\fdata_quality\x18\x13 \x01(\v2\x13.yagpcc.DataQualityR\vdataQualityBYB\x12CoordinatorYAGPCCMZCgithub.com/apache/cloudberry-command-center/api/proto/common;commonb\x06proto3"
 
 var (
 	file_api_proto_common_yagpcc_session_proto_rawDescOnce sync.Once
