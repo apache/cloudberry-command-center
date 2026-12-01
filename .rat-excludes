@@ -48,5 +48,8 @@ debian
 # Test artifacts
 *.test
 
+# ASF NOTICE file (plain text, no license header by design)
+NOTICE
+
 # Frontend sources and package manifests are governed by project-level ASF license docs.
 web/**
