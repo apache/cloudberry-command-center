@@ -32,9 +32,9 @@ import (
 	"strconv"
 	"strings"
 
-	pbm "github.com/open-gpdb/yagpcc/api/proto/agent_master"
-	pbc "github.com/open-gpdb/yagpcc/api/proto/common"
-	ygrpc "github.com/open-gpdb/yagpcc/internal/grpc"
+	pbm "github.com/apache/cloudberry-command-center/api/proto/agent_master"
+	pbc "github.com/apache/cloudberry-command-center/api/proto/common"
+	ygrpc "github.com/apache/cloudberry-command-center/internal/grpc"
 	"go.uber.org/zap"
 )
 

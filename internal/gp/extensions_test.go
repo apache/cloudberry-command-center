@@ -22,7 +22,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/open-gpdb/yagpcc/internal/config"
+	"github.com/apache/cloudberry-command-center/internal/config"
 	"github.com/stretchr/testify/require"
 	"go.uber.org/zap"
 )

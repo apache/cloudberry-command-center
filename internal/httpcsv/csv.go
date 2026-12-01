@@ -21,8 +21,8 @@ import (
 	"fmt"
 	"io"
 
-	pbm "github.com/open-gpdb/yagpcc/api/proto/agent_master"
-	pbc "github.com/open-gpdb/yagpcc/api/proto/common"
+	pbm "github.com/apache/cloudberry-command-center/api/proto/agent_master"
+	pbc "github.com/apache/cloudberry-command-center/api/proto/common"
 )
 
 // sessionStateHeaders returns the CSV header row for SessionState records.

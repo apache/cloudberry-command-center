@@ -31,9 +31,9 @@ import (
 	"github.com/stretchr/testify/require"
 	"google.golang.org/protobuf/proto"
 
-	pb "github.com/open-gpdb/yagpcc/api/proto/agent_segment"
-	greenplum "github.com/open-gpdb/yagpcc/api/proto/common"
-	"github.com/open-gpdb/yagpcc/internal/uds"
+	pb "github.com/apache/cloudberry-command-center/api/proto/agent_segment"
+	greenplum "github.com/apache/cloudberry-command-center/api/proto/common"
+	"github.com/apache/cloudberry-command-center/internal/uds"
 
 	"go.uber.org/zap"
 	"go.uber.org/zap/zaptest/observer"

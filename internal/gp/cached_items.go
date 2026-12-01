@@ -23,8 +23,8 @@ import (
 	"sync"
 	"time"
 
-	"github.com/open-gpdb/yagpcc/internal/config"
-	"github.com/open-gpdb/yagpcc/internal/storage"
+	"github.com/apache/cloudberry-command-center/internal/config"
+	"github.com/apache/cloudberry-command-center/internal/storage"
 	"go.uber.org/zap"
 )
 

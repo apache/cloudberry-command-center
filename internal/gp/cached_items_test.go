@@ -21,7 +21,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/open-gpdb/yagpcc/internal/storage"
+	"github.com/apache/cloudberry-command-center/internal/storage"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )

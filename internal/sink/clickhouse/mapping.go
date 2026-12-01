@@ -24,7 +24,7 @@ import (
 	"strconv"
 	"time"
 
-	pbc "github.com/open-gpdb/yagpcc/api/proto/common"
+	pbc "github.com/apache/cloudberry-command-center/api/proto/common"
 )
 
 // Destination table names (without the yagpcc database qualifier). These match

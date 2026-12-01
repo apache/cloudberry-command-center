@@ -25,9 +25,9 @@ import (
 	"github.com/golang/mock/gomock"
 	"github.com/stretchr/testify/assert"
 
-	"github.com/open-gpdb/yagpcc/internal/gp"
-	"github.com/open-gpdb/yagpcc/internal/gp/stat_activity"
-	"github.com/open-gpdb/yagpcc/internal/utils"
+	"github.com/apache/cloudberry-command-center/internal/gp"
+	"github.com/apache/cloudberry-command-center/internal/gp/stat_activity"
+	"github.com/apache/cloudberry-command-center/internal/utils"
 )
 
 func TestLister_Start_Negative(t *testing.T) {

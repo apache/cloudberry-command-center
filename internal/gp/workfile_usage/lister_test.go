@@ -25,7 +25,7 @@ import (
 	"github.com/golang/mock/gomock"
 	"github.com/stretchr/testify/assert"
 
-	"github.com/open-gpdb/yagpcc/internal/gp/workfile_usage"
+	"github.com/apache/cloudberry-command-center/internal/gp/workfile_usage"
 )
 
 // sampleClusterData mirrors the example output from a real GP cluster:

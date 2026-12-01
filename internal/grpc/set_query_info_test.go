@@ -25,8 +25,8 @@ import (
 	"github.com/stretchr/testify/require"
 	"google.golang.org/protobuf/types/known/timestamppb"
 
-	pb "github.com/open-gpdb/yagpcc/api/proto/agent_segment"
-	pbc "github.com/open-gpdb/yagpcc/api/proto/common"
+	pb "github.com/apache/cloudberry-command-center/api/proto/agent_segment"
+	pbc "github.com/apache/cloudberry-command-center/api/proto/common"
 )
 
 func TestSetQueryInfo_SetMetricQuery_Simple(t *testing.T) {

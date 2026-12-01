@@ -27,7 +27,7 @@ import (
 	"google.golang.org/protobuf/encoding/protojson"
 	"google.golang.org/protobuf/proto"
 
-	pb "github.com/open-gpdb/yagpcc/api/proto/agent_segment"
+	pb "github.com/apache/cloudberry-command-center/api/proto/agent_segment"
 	"go.uber.org/zap"
 )
 

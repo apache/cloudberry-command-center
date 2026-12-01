@@ -23,8 +23,8 @@ import (
 	"net/url"
 	"strings"
 
-	pbm "github.com/open-gpdb/yagpcc/api/proto/agent_master"
-	pbc "github.com/open-gpdb/yagpcc/api/proto/common"
+	pbm "github.com/apache/cloudberry-command-center/api/proto/agent_master"
+	pbc "github.com/apache/cloudberry-command-center/api/proto/common"
 )
 
 // terminateSessionRequest is the JSON request body for POST /api/action/terminate-session.

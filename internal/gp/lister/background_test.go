@@ -25,7 +25,7 @@ import (
 	"github.com/golang/mock/gomock"
 	"github.com/stretchr/testify/assert"
 
-	"github.com/open-gpdb/yagpcc/internal/gp/lister"
+	"github.com/apache/cloudberry-command-center/internal/gp/lister"
 )
 
 // row is a minimal row type used for generic instantiation in tests.

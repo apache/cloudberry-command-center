@@ -22,7 +22,7 @@ import "api/proto/common/yagpcc_metrics.proto";
 
 package yagpcc;
 option java_outer_classname = "SegmentYAGPCCAG";
-option go_package = "github.com/open-gpdb/yagpcc/api/proto/agent_segment;greenplum";
+option go_package = "github.com/apache/cloudberry-command-center/api/proto/agent_segment;greenplum";
 
 service GetQueryInfo {
     rpc GetMetricQueries (GetQueriesInfoReq) returns (GetQueriesInfoResponse) {}

@@ -22,7 +22,7 @@ import "api/proto/common/yagpcc_session.proto";
 
 package yagpcc;
 option java_outer_classname = "MasterYAGPCCAA";
-option go_package = "github.com/open-gpdb/yagpcc/api/proto/agent_master;greenplum";
+option go_package = "github.com/apache/cloudberry-command-center/api/proto/agent_master;greenplum";
 
 service ActionService {
     rpc MoveQueryToResourceGroup (MoveQueryToResourceGroupRequest) returns (google.protobuf.Empty);

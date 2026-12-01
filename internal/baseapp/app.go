@@ -26,7 +26,7 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/open-gpdb/yagpcc/internal/config"
+	"github.com/apache/cloudberry-command-center/internal/config"
 	"github.com/prometheus/client_golang/prometheus/promhttp"
 	"go.uber.org/zap"
 )

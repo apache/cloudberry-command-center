@@ -32,11 +32,11 @@ import (
 	"google.golang.org/grpc/credentials/insecure"
 	"google.golang.org/grpc/test/bufconn"
 
-	pb "github.com/open-gpdb/yagpcc/api/proto/agent_segment"
-	pbc "github.com/open-gpdb/yagpcc/api/proto/common"
-	"github.com/open-gpdb/yagpcc/internal/gp"
-	"github.com/open-gpdb/yagpcc/internal/gp/stat_activity"
-	"github.com/open-gpdb/yagpcc/internal/storage"
+	pb "github.com/apache/cloudberry-command-center/api/proto/agent_segment"
+	pbc "github.com/apache/cloudberry-command-center/api/proto/common"
+	"github.com/apache/cloudberry-command-center/internal/gp"
+	"github.com/apache/cloudberry-command-center/internal/gp/stat_activity"
+	"github.com/apache/cloudberry-command-center/internal/storage"
 )
 
 // --- mock statActivityLister ---

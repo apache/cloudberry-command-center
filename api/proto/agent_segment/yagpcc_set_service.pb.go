@@ -23,7 +23,7 @@
 package greenplum
 
 import (
-	common "github.com/open-gpdb/yagpcc/api/proto/common"
+	common "github.com/apache/cloudberry-command-center/api/proto/common"
 	protoreflect "google.golang.org/protobuf/reflect/protoreflect"
 	protoimpl "google.golang.org/protobuf/runtime/protoimpl"
 	timestamppb "google.golang.org/protobuf/types/known/timestamppb"
@@ -287,7 +287,7 @@ const file_api_proto_agent_segment_yagpcc_set_service_proto_rawDesc = "" +
 	"#METRIC_RESPONSE_STATUS_CODE_SUCCESS\x10\x01\x12%\n" +
 	"!METRIC_RESPONSE_STATUS_CODE_ERROR\x10\x022O\n" +
 	"\fSetQueryInfo\x12?\n" +
-	"\x0eSetMetricQuery\x12\x13.yagpcc.SetQueryReq\x1a\x16.yagpcc.MetricResponse\"\x00BPB\x0fSegmentYAGPCCASZ=github.com/open-gpdb/yagpcc/api/proto/agent_segment;greenplumb\x06proto3"
+	"\x0eSetMetricQuery\x12\x13.yagpcc.SetQueryReq\x1a\x16.yagpcc.MetricResponse\"\x00B`B\x0fSegmentYAGPCCASZMgithub.com/apache/cloudberry-command-center/api/proto/agent_segment;greenplumb\x06proto3"
 
 var (
 	file_api_proto_agent_segment_yagpcc_set_service_proto_rawDescOnce sync.Once

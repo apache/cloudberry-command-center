@@ -22,7 +22,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/open-gpdb/yagpcc/internal/gp/lister"
+	"github.com/apache/cloudberry-command-center/internal/gp/lister"
 
 	"github.com/prometheus/client_golang/prometheus"
 	"github.com/prometheus/client_golang/prometheus/promauto"

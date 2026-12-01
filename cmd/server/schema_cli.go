@@ -46,8 +46,8 @@ import (
 
 	"github.com/spf13/pflag"
 
-	"github.com/open-gpdb/yagpcc/internal/config"
-	"github.com/open-gpdb/yagpcc/internal/sink/clickhouse"
+	"github.com/apache/cloudberry-command-center/internal/config"
+	"github.com/apache/cloudberry-command-center/internal/sink/clickhouse"
 )
 
 const (

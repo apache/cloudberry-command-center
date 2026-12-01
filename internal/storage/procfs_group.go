@@ -19,7 +19,7 @@ package storage
 import (
 	"fmt"
 
-	pbc "github.com/open-gpdb/yagpcc/api/proto/common"
+	pbc "github.com/apache/cloudberry-command-center/api/proto/common"
 	"google.golang.org/protobuf/proto"
 )
 

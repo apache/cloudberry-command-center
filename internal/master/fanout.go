@@ -20,9 +20,9 @@ import (
 	"context"
 	"sync/atomic"
 
-	pbm "github.com/open-gpdb/yagpcc/api/proto/agent_master"
-	"github.com/open-gpdb/yagpcc/internal/gp"
-	"github.com/open-gpdb/yagpcc/internal/metrics"
+	pbm "github.com/apache/cloudberry-command-center/api/proto/agent_master"
+	"github.com/apache/cloudberry-command-center/internal/gp"
+	"github.com/apache/cloudberry-command-center/internal/metrics"
 )
 
 // fanOut reads messages from source and forwards each one to every target

@@ -25,8 +25,8 @@ import (
 	reflect "reflect"
 	time "time"
 
+	greenplum "github.com/apache/cloudberry-command-center/api/proto/agent_segment"
 	gomock "github.com/golang/mock/gomock"
-	greenplum "github.com/open-gpdb/yagpcc/api/proto/agent_segment"
 )
 
 // MockLogger is a mock of logger interface

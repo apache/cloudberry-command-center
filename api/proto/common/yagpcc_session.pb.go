@@ -757,7 +757,7 @@ const file_api_proto_common_yagpcc_session_proto_rawDesc = "" +
 	"\x14running_query_slices\x18\x10 \x01(\x03R\x12runningQuerySlices\x12H\n" +
 	"\x12aggregated_metrics\x18\x11 \x01(\v2\x19.yagpcc.AggregatedMetricsR\x11aggregatedMetrics\x12?\n" +
 	"\x0fruntime_metrics\x18\x12 \x01(\v2\x16.yagpcc.RuntimeMetricsR\x0eruntimeMetrics\x126\n" +
-	"\fdata_quality\x18\x13 \x01(\v2\x13.yagpcc.DataQualityR\vdataQualityBGB\rMasterYAGPCCMZ6github.com/open-gpdb/yagpcc/api/proto/common;greenplumb\x06proto3"
+	"\fdata_quality\x18\x13 \x01(\v2\x13.yagpcc.DataQualityR\vdataQualityBWB\rMasterYAGPCCMZFgithub.com/apache/cloudberry-command-center/api/proto/common;greenplumb\x06proto3"
 
 var (
 	file_api_proto_common_yagpcc_session_proto_rawDescOnce sync.Once

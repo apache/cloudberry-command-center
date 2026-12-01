@@ -27,10 +27,10 @@ import (
 	"github.com/stretchr/testify/require"
 	"google.golang.org/protobuf/types/known/timestamppb"
 
-	pb "github.com/open-gpdb/yagpcc/api/proto/agent_segment"
-	pbc "github.com/open-gpdb/yagpcc/api/proto/common"
-	"github.com/open-gpdb/yagpcc/internal/grpc"
-	"github.com/open-gpdb/yagpcc/internal/utils"
+	pb "github.com/apache/cloudberry-command-center/api/proto/agent_segment"
+	pbc "github.com/apache/cloudberry-command-center/api/proto/common"
+	"github.com/apache/cloudberry-command-center/internal/grpc"
+	"github.com/apache/cloudberry-command-center/internal/utils"
 )
 
 func TestFilterMessages(t *testing.T) {

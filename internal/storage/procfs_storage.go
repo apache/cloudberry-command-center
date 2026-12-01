@@ -25,9 +25,9 @@ import (
 	"sync"
 	"time"
 
-	pbc "github.com/open-gpdb/yagpcc/api/proto/common"
-	"github.com/open-gpdb/yagpcc/internal/metrics"
-	"github.com/open-gpdb/yagpcc/internal/utils"
+	pbc "github.com/apache/cloudberry-command-center/api/proto/common"
+	"github.com/apache/cloudberry-command-center/internal/metrics"
+	"github.com/apache/cloudberry-command-center/internal/utils"
 )
 
 type (

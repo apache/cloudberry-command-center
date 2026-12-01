@@ -22,7 +22,7 @@ import (
 	"strconv"
 	"strings"
 
-	pbm "github.com/open-gpdb/yagpcc/api/proto/agent_master"
+	pbm "github.com/apache/cloudberry-command-center/api/proto/agent_master"
 )
 
 // handleGetHostsRunningQueries handles GET /api/hosts/running-queries

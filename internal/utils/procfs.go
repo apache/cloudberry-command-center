@@ -28,7 +28,7 @@ import (
 	"github.com/prometheus/procfs"
 	"go.uber.org/zap"
 
-	pb "github.com/open-gpdb/yagpcc/api/proto/common"
+	pb "github.com/apache/cloudberry-command-center/api/proto/common"
 )
 
 // ErrProcessNotFound is returned by GetPidProcInfo when the target PID does

@@ -25,10 +25,10 @@ import (
 
 	"google.golang.org/protobuf/encoding/protojson"
 
-	pbm "github.com/open-gpdb/yagpcc/api/proto/agent_master"
-	"github.com/open-gpdb/yagpcc/internal/config"
-	"github.com/open-gpdb/yagpcc/internal/gp"
-	"github.com/open-gpdb/yagpcc/internal/interfaces"
+	pbm "github.com/apache/cloudberry-command-center/api/proto/agent_master"
+	"github.com/apache/cloudberry-command-center/internal/config"
+	"github.com/apache/cloudberry-command-center/internal/gp"
+	"github.com/apache/cloudberry-command-center/internal/interfaces"
 	"go.uber.org/zap"
 )
 

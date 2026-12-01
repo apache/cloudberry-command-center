@@ -27,13 +27,13 @@ import (
 	"go.uber.org/mock/gomock"
 	"google.golang.org/protobuf/types/known/timestamppb"
 
-	pbm "github.com/open-gpdb/yagpcc/api/proto/agent_master"
-	pb "github.com/open-gpdb/yagpcc/api/proto/agent_segment"
-	pbc "github.com/open-gpdb/yagpcc/api/proto/common"
-	"github.com/open-gpdb/yagpcc/internal/gp"
-	"github.com/open-gpdb/yagpcc/internal/grpc"
-	"github.com/open-gpdb/yagpcc/internal/storage"
-	"github.com/open-gpdb/yagpcc/internal/utils"
+	pbm "github.com/apache/cloudberry-command-center/api/proto/agent_master"
+	pb "github.com/apache/cloudberry-command-center/api/proto/agent_segment"
+	pbc "github.com/apache/cloudberry-command-center/api/proto/common"
+	"github.com/apache/cloudberry-command-center/internal/gp"
+	"github.com/apache/cloudberry-command-center/internal/grpc"
+	"github.com/apache/cloudberry-command-center/internal/storage"
+	"github.com/apache/cloudberry-command-center/internal/utils"
 )
 
 func TestFilterOut(t *testing.T) {

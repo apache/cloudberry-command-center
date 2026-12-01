@@ -225,11 +225,11 @@ Note that `/proc/<pid>/io` counters (`read_bytes`, `write_bytes`,
 surfaced through the `SystemStat` portion of the hook-collected
 `GPMetrics` documented in
 [API.md → SystemStat (procfs)](./API.md#systemstat-procfs). That path
-delivers data only when the `yagp-hooks-collector` extension is loaded
+delivers data only when the `gp_stats_collector` extension is loaded
 in Greenplum and only for queries it can hook. `GetPidProcStat` is the
 authoritative path for per-tick procfs sampling and works for every
 backend in `pg_stat_activity` (including system processes that
-`yagp-hooks-collector` never sees).
+`gp_stats_collector` never sees).
 
 ### 1.5 Master aggregation (snapshot-pair diffing, per session)
 

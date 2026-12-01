@@ -29,7 +29,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/open-gpdb/yagpcc/internal/config"
+	"github.com/apache/cloudberry-command-center/internal/config"
 )
 
 func TestBuildTLSConfig_Disabled(t *testing.T) {

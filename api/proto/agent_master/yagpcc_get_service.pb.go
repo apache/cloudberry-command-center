@@ -23,7 +23,7 @@
 package greenplum
 
 import (
-	common "github.com/open-gpdb/yagpcc/api/proto/common"
+	common "github.com/apache/cloudberry-command-center/api/proto/common"
 	protoreflect "google.golang.org/protobuf/reflect/protoreflect"
 	protoimpl "google.golang.org/protobuf/runtime/protoimpl"
 	timestamppb "google.golang.org/protobuf/types/known/timestamppb"
@@ -4052,7 +4052,7 @@ const file_api_proto_agent_master_yagpcc_get_service_proto_rawDesc = "" +
 	"\x18GetGPQueryRunningMatrics\x12#.yagpcc.GetGPQueryRunningMatricsReq\x1a(.yagpcc.GetGPQueryRunningMatricsResponse\"\x00\x12k\n" +
 	"\x18GetGPHostsRunningQueries\x12#.yagpcc.GetGPHostsRunningQueriesReq\x1a(.yagpcc.GetGPHostsRunningQueriesResponse\"\x00\x12h\n" +
 	"\x17GetGPHostRunningQueries\x12\".yagpcc.GetGPHostRunningQueriesReq\x1a'.yagpcc.GetGPHostRunningQueriesResponse\"\x00\x12P\n" +
-	"\x10GetGpPidProcInfo\x12\x1b.yagpcc.GetGpPidProcInfoReq\x1a\x1d.yagpcc.GpPidProcInfoResponse\"\x00BNB\x0eMasterYAGPCCAGZ<github.com/open-gpdb/yagpcc/api/proto/agent_master;greenplumb\x06proto3"
+	"\x10GetGpPidProcInfo\x12\x1b.yagpcc.GetGpPidProcInfoReq\x1a\x1d.yagpcc.GpPidProcInfoResponse\"\x00B^B\x0eMasterYAGPCCAGZLgithub.com/apache/cloudberry-command-center/api/proto/agent_master;greenplumb\x06proto3"
 
 var (
 	file_api_proto_agent_master_yagpcc_get_service_proto_rawDescOnce sync.Once

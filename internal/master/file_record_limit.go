@@ -22,7 +22,7 @@ import (
 	"fmt"
 	"unicode/utf8"
 
-	"github.com/open-gpdb/yagpcc/internal/metrics"
+	"github.com/apache/cloudberry-command-center/internal/metrics"
 )
 
 const truncationMarker = "...[truncated]"

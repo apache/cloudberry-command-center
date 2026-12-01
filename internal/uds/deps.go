@@ -21,7 +21,7 @@ import (
 	"context"
 	"time"
 
-	pb "github.com/open-gpdb/yagpcc/api/proto/agent_segment"
+	pb "github.com/apache/cloudberry-command-center/api/proto/agent_segment"
 )
 
 type connection interface {

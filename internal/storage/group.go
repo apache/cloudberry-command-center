@@ -23,7 +23,7 @@ import (
 	"google.golang.org/protobuf/proto"
 	"google.golang.org/protobuf/types/known/timestamppb"
 
-	pbc "github.com/open-gpdb/yagpcc/api/proto/common"
+	pbc "github.com/apache/cloudberry-command-center/api/proto/common"
 )
 
 type (

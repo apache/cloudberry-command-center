@@ -27,7 +27,7 @@ This document describes the **services**, **interfaces**, and **data flows** of 
 | Component | Description |
 |-----------|--------------|
 | **Greenplum** | The database cluster: one Master node and multiple Segment nodes. Queries are sent to the Master and executed in parallel on Segments. |
-| **yagp-hooks-collector** | A Greenplum extension that runs inside each Master and Segment process. It uses query execution hooks to capture telemetry (metrics, plan info, timing) and sends it to the local yagpcc agent. |
+| **gp_stats_collector** | A Greenplum extension that runs inside each Master and Segment process. It uses query execution hooks to capture telemetry (metrics, plan info, timing) and sends it to the local yagpcc agent. |
 | **yagpcc** | This project. A Go service that runs in two **roles**: **segment** (on each Segment host) and **master** (on the Master host). It receives telemetry, stores it, and (in master role) aggregates it and exposes it to consumers. |
 
 ---
@@ -39,7 +39,7 @@ This document describes the **services**, **interfaces**, and **data flows** of 
 - **Where:** One instance per **Segment host** (shared by all Segment processes on that host).
 - **Config:** `role: segment` in `yagpcc.yaml`. Example: `cmd/server/yagpcc_segment.yaml`.
 - **Responsibilities:**
-  - Listen on a **Unix Domain Socket (UDS)** for gRPC calls from **yagp-hooks-collector** (same host).
+  - Listen on a **Unix Domain Socket (UDS)** for gRPC calls from **gp_stats_collector** (same host).
   - Accept telemetry via **SetQueryInfo.SetMetricQuery** and store it in memory.
   - Listen on a **TCP port** (e.g. `listen_port: 1432`) for gRPC calls from the **master** yagpcc.
   - Serve **GetQueryInfo.GetMetricQueries** so the master can pull query/metric data.
@@ -59,7 +59,7 @@ This document describes the **services**, **interfaces**, and **data flows** of 
 
 ## Interfaces
 
-### 1. yagp-hooks-collector → local yagpcc (UDS, gRPC)
+### 1. gp_stats_collector → local yagpcc (UDS, gRPC)
 
 | Aspect | Detail |
 |--------|--------|
@@ -130,7 +130,7 @@ See [API description — CSV HTTP API](API.md#csv-http-api) for endpoints, query
 
 ```
 Greenplum (Master + Segments)
-    → [hooks] → yagp-hooks-collector
+    → [hooks] → gp_stats_collector
                     → [UDS gRPC SetQueryInfo] → local yagpcc (segment or master)
 
 Master-host yagpcc
@@ -154,8 +154,8 @@ The table below lists all network listeners that yagpcc opens, their default por
 | Listener | Protocol | Default | Config key | Bind address | Role(s) | Purpose |
 |----------|----------|---------|------------|--------------|---------|---------|
 | **gRPC (TCP)** | gRPC over TCP | `1432` | `listen_port` | `:<port>` (all interfaces) | master, segment | Main gRPC API: GetGPInfo, ActionService (master); GetQueryInfo, SetQueryInfo, AgentControl (both). Segment-host yagpcc instances also serve GetPidProcStat here. |
-| **gRPC (UDS)** | gRPC over Unix socket | `/tmp/yagpcc_agent.sock` | `socket_file` | Unix socket path | master, segment | Same gRPC services as TCP, but over a local Unix Domain Socket. Used by yagp-hooks-collector on the same host. |
-| **UDS reader** | Custom protobuf over Unix socket | `/tmp/yagpcc_agent_uds.sock` | `uds_file` | Unix socket path | master, segment | Alternative low-level UDS interface for receiving telemetry from yagp-hooks-collector. |
+| **gRPC (UDS)** | gRPC over Unix socket | `/tmp/yagpcc_agent.sock` | `socket_file` | Unix socket path | master, segment | Same gRPC services as TCP, but over a local Unix Domain Socket. Used by gp_stats_collector on the same host. |
+| **UDS reader** | Custom protobuf over Unix socket | `/tmp/yagpcc_agent_uds.sock` | `uds_file` | Unix socket path | master, segment | Alternative low-level UDS interface for receiving telemetry from gp_stats_collector. |
 | **Ping (HTTP)** | HTTP/1.1 | `1435` | `ping_port` | `[::1]:<port>` | master | Health-check endpoint: `GET /ping`. Returns status based on background storage health. |
 | **CSV (HTTP)** | HTTP/1.1 | `1440` | `csv_port` | `[::1]:<port>` | master | CSV export of GetGPInfo data: `GET /csv/sessions`, `/csv/session`, `/csv/queries`, `/csv/query`, `/csv/total_sessions_stat`. See [CSV HTTP API](API.md#csv-http-api). |
 | **Debug (HTTP)** | HTTP/1.1 (pprof) | none | `debug_port` | `[::1]:<port>` | master, segment | Go pprof debug server. Activated on-demand via `SIGUSR2`; runs for `debug_minutes` then shuts down. |

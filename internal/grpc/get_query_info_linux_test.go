@@ -24,7 +24,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	pb "github.com/open-gpdb/yagpcc/api/proto/agent_segment"
+	pb "github.com/apache/cloudberry-command-center/api/proto/agent_segment"
 )
 
 func TestGpPidProcInfo_CurrentProcess(t *testing.T) {

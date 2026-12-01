@@ -25,12 +25,12 @@ import (
 	"github.com/prometheus/procfs"
 	"google.golang.org/protobuf/proto"
 
-	pb "github.com/open-gpdb/yagpcc/api/proto/agent_segment"
-	pbc "github.com/open-gpdb/yagpcc/api/proto/common"
-	"github.com/open-gpdb/yagpcc/internal/gp"
-	"github.com/open-gpdb/yagpcc/internal/metrics"
-	"github.com/open-gpdb/yagpcc/internal/storage"
-	"github.com/open-gpdb/yagpcc/internal/utils"
+	pb "github.com/apache/cloudberry-command-center/api/proto/agent_segment"
+	pbc "github.com/apache/cloudberry-command-center/api/proto/common"
+	"github.com/apache/cloudberry-command-center/internal/gp"
+	"github.com/apache/cloudberry-command-center/internal/metrics"
+	"github.com/apache/cloudberry-command-center/internal/storage"
+	"github.com/apache/cloudberry-command-center/internal/utils"
 	"go.uber.org/zap"
 )
 
