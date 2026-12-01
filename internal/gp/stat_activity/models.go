@@ -19,6 +19,7 @@ package stat_activity
 import "time"
 
 type Session struct {
+	BackendType      string
 	DatID            int
 	Datname          string
 	Pid              int
