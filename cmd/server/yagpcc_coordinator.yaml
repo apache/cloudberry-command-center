@@ -29,7 +29,8 @@ coordinator_connection:
     - iva-imbdpsgenmk30i4g.db.yandex.net:6432
     - iva-7jmm4pfpu4grrbrk.db.yandex.net:6432
   sslmode: allow
-  sslrootcert: allCAs.pem
+  # Optional: path to the CA certificate supplied by your cluster operator.
+  # sslrootcert: /path/to/cluster-ca.pem
   password: place_here
 app:
   logging:
