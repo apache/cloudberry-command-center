@@ -155,7 +155,7 @@ The table below lists all network listeners that yagpcc opens, their default por
 |----------|----------|---------|------------|--------------|---------|---------|
 | **gRPC (TCP)** | gRPC over TCP | `1432` | `listen_port` | `:<port>` (all interfaces) | coordinator, segment | Main gRPC API: GetGPInfo, ActionService (coordinator); GetQueryInfo, SetQueryInfo, AgentControl (both). Segment-host yagpcc instances also serve GetPidProcStat here. |
 | **gRPC (UDS)** | gRPC over Unix socket | `/tmp/yagpcc_agent.sock` | `socket_file` | Unix socket path | coordinator, segment | Same gRPC services as TCP, but over a local Unix Domain Socket. Used by gp_stats_collector on the same host. |
-| **UDS reader** | Custom protobuf over Unix socket | `/tmp/yagpcc_agent_uds.sock` | `uds_file` | Unix socket path | coordinator, segment | Alternative low-level UDS interface for receiving telemetry from gp_stats_collector. |
+| **UDS reader** | Custom protobuf over Unix socket | `/tmp/gpsc_agent.sock` | `uds_file` | Unix socket path | coordinator, segment | Alternative low-level UDS interface for receiving telemetry from gp_stats_collector. |
 | **Ping (HTTP)** | HTTP/1.1 | `1435` | `ping_port` | `[::1]:<port>` | coordinator | Health-check endpoint: `GET /ping`. Returns status based on background storage health. |
 | **CSV (HTTP)** | HTTP/1.1 | `1440` | `csv_port` | `[::1]:<port>` | coordinator | CSV export of GetGPInfo data: `GET /csv/sessions`, `/csv/session`, `/csv/queries`, `/csv/query`, `/csv/total_sessions_stat`. See [CSV HTTP API](API.md#csv-http-api). |
 | **Debug (HTTP)** | HTTP/1.1 (pprof) | none | `debug_port` | `[::1]:<port>` | coordinator, segment | Go pprof debug server. Activated on-demand via `SIGUSR2`; runs for `debug_minutes` then shuts down. |
@@ -168,7 +168,7 @@ Port 1435  — HTTP ping                  [coordinator only]
 Port 1440  — HTTP CSV export            [coordinator only]
 Port 1441  — HTTP JSON / Web UI         [coordinator only, disabled by default]
 UDS /tmp/yagpcc_agent.sock      — gRPC  [coordinator + segment]
-UDS /tmp/yagpcc_agent_uds.sock  — UDS   [coordinator + segment]
+UDS /tmp/gpsc_agent.sock        — UDS   [coordinator + segment]
 ```
 
 ---

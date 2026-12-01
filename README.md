@@ -110,6 +110,22 @@ app:
 
 Adjust `listen_port`, logging, and other options as needed (see `internal/config/config.go` for full options).
 
+### Collector socket
+
+The agent's `uds_file` defaults to `/tmp/gpsc_agent.sock`, matching the default
+`gpsc.uds_path` in Cloudberry's **gp_stats_collector** extension. Both paths must
+match on each host for query telemetry to reach the agent.
+
+If you customize the collector's `gpsc.uds_path`, set `uds_file` to the same path
+in the local agent's `yagpcc.yaml`:
+
+```yaml
+uds_file: /path/to/collector.sock
+```
+
+When upgrading an existing deployment, check for an explicit `uds_file` setting:
+it overrides the default and must still match `gpsc.uds_path`.
+
 ### Web UI
 
 To enable the web UI, add `ui_port` to the **coordinator** config:
