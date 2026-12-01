@@ -650,3 +650,7 @@ export function getHostRunningQueries(
 export interface TerminateResponses {
   terminateResponse: TerminateResponse[];
 }
+
+export function getResourceManager() {
+  return get<{ resourceManager: string }>("/api/resource-manager");
+}

@@ -16,6 +16,8 @@
  * permissions and limitations under the License.
  */
 
+import { useResourceManager } from "../hooks/useResourceManager";
+import ResourceManagerNotice from "../components/ResourceManagerNotice";
 import { useState, useCallback, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import {
@@ -51,6 +53,8 @@ const { Title } = Typography;
 const { Search } = Input;
 
 export default function SessionsPage() {
+  const resourceManager = useResourceManager();
+  const { usesResourceGroups } = resourceManager;
   const { mode } = useTheme();
   const themeColors = getColors(mode);
   const navigate = useNavigate();
@@ -224,8 +228,10 @@ export default function SessionsPage() {
       render: (v: boolean) => (v ? "Yes" : "No"),
     },
     { title: "Waiting Reason", dataIndex: "waitingReason", width: 140, ellipsis: true },
-    { title: "RSG Name", dataIndex: "rsgName", width: 130, ellipsis: true },
-    { title: "RSG Queue Duration", dataIndex: "rsgQueueDuration", width: 150, ellipsis: true },
+    ...(usesResourceGroups ? [
+      { title: "RSG Name", dataIndex: "rsgName", width: 130, ellipsis: true },
+      { title: "RSG Queue Duration", dataIndex: "rsgQueueDuration", width: 150, ellipsis: true },
+    ] : []),
     { title: "Backend Start", dataIndex: "backendStart", width: 180, ellipsis: true },
     { title: "Xact Start", dataIndex: "xactStart", width: 180, ellipsis: true },
     { title: "Query Start", dataIndex: "queryStart", width: 180, ellipsis: true },
@@ -289,6 +295,7 @@ export default function SessionsPage() {
 
   return (
     <div>
+      <ResourceManagerNotice mode={resourceManager.data?.resourceManager} error={resourceManager.error} />
       <Title level={3}>Sessions</Title>
       <ErrorAlert error={error} />
 

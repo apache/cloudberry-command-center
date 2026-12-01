@@ -16,6 +16,8 @@
  * permissions and limitations under the License.
  */
 
+import { useResourceManager } from "../hooks/useResourceManager";
+import ResourceManagerNotice from "../components/ResourceManagerNotice";
 import { useState, useCallback, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import { Table, Card, Typography, Button, Space, Input, Modal, message } from "antd";
@@ -34,6 +36,8 @@ const { Title } = Typography;
 const { Search } = Input;
 
 export default function QueriesPage() {
+  const resourceManager = useResourceManager();
+  const { usesResourceGroups } = resourceManager;
   const navigate = useNavigate();
   const [params, setParams] = useState<GetQueriesParams>({
     pageSize: 50,
@@ -130,7 +134,9 @@ export default function QueriesPage() {
       sorter: (a: QueryInfo, b: QueryInfo) =>
         (a.queryDurationSeconds ?? 0) - (b.queryDurationSeconds ?? 0),
     },
-    { title: "Resource Group", dataIndex: "rsgName", width: 140, ellipsis: true },
+    ...(usesResourceGroups ? [
+      { title: "Resource Group", dataIndex: "rsgName", width: 140, ellipsis: true },
+    ] : []),
     { title: "Host", dataIndex: "host", width: 140, ellipsis: true },
     { title: "PID", dataIndex: "pid", width: 80 },
     { title: "Session State", dataIndex: "state", width: 120, ellipsis: true },
@@ -174,6 +180,7 @@ export default function QueriesPage() {
 
   return (
     <div>
+      <ResourceManagerNotice mode={resourceManager.data?.resourceManager} error={resourceManager.error} />
       <Title level={3}>Queries</Title>
       <ErrorAlert error={error} />
 
