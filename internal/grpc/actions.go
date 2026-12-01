@@ -18,10 +18,13 @@ package grpc
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"strings"
 	"time"
 
+	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/status"
 	"google.golang.org/protobuf/types/known/emptypb"
 
 	pbm "github.com/apache/cloudberry-command-center/api/proto/agent_coordinator"
@@ -93,6 +96,9 @@ func (s *ActionsServer) TerminateQuery(ctx context.Context, in *pbm.TerminateQue
 	}
 	err = gp.CancelQuery(ctx, int(in.GetQueryKey().Ssid), false)
 	if err != nil {
+		if errors.Is(err, gp.ErrSessionNotFound) {
+			return nil, status.Error(codes.NotFound, err.Error())
+		}
 		s.Logger.Infof("fail to cancel query %v", err)
 		response.StatusCode = pbm.TerminateResponseStatusCode_TERMINATE_RESPONSE_STATUS_CODE_ERROR
 		response.StatusText = "fail to cancel query"
@@ -137,6 +143,9 @@ func (s *ActionsServer) TerminateSession(ctx context.Context, in *pbm.TerminateS
 	}
 	err = gp.CancelQuery(ctx, int(sessID), true)
 	if err != nil {
+		if errors.Is(err, gp.ErrSessionNotFound) {
+			return nil, status.Error(codes.NotFound, err.Error())
+		}
 		s.Logger.Infof("fail to terminate session %v", err)
 		response.StatusCode = pbm.TerminateResponseStatusCode_TERMINATE_RESPONSE_STATUS_CODE_ERROR
 		response.StatusText = "fail to terminate session"
@@ -206,12 +215,16 @@ func (s *ActionsServer) TerminateSessions(ctx context.Context, in *pbm.Terminate
 		if err != nil {
 			s.Logger.Infof("fail to terminate session %v", err)
 			terminateResponse.StatusCode = pbm.TerminateResponseStatusCode_TERMINATE_RESPONSE_STATUS_CODE_ERROR
-			terminateResponse.StatusText = fmt.Sprintf("fail to terminate session %d", session.SessionKey.SessId)
+			terminateResponse.StatusText = fmt.Sprintf("fail to terminate session %d: %v", session.SessionKey.SessId, err)
 		} else {
 			terminateResponse.StatusText = fmt.Sprintf("terminate session %d took %v", session.SessionKey.SessId, time.Since(startS))
 		}
 		response.TerminateResponse = append(response.TerminateResponse, &terminateResponse)
 		s.Logger.Debugf("terminate session %d took %v\n", session.SessionKey.SessId, time.Since(startS))
+	}
+
+	if len(response.TerminateResponse) == 0 {
+		return nil, status.Error(codes.NotFound, "no matching sessions found")
 	}
 
 	s.Logger.Debugf("terminate all sessions took %v\n", time.Since(start))

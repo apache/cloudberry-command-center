@@ -25,6 +25,8 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"go.uber.org/zap"
+	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/status"
 
 	pbm "github.com/apache/cloudberry-command-center/api/proto/agent_coordinator"
 	pbc "github.com/apache/cloudberry-command-center/api/proto/common"
@@ -185,16 +187,16 @@ func TestTerminateSessions_RequiresFilter(t *testing.T) {
 	assert.Contains(t, err.Error(), "should specify")
 }
 
-func TestTerminateSessions_NoMatchingSessions_ReturnsEmptyResponses(t *testing.T) {
+func TestTerminateSessions_NoMatchingSessions_ReturnsNotFound(t *testing.T) {
 	srv := newTestActionsServer(t)
 	ctx := context.Background()
 
 	resp, err := srv.TerminateSessions(ctx, &pbm.TerminateSessionsRequest{
 		Database: "nonexistent_db",
 	})
-	require.NoError(t, err)
-	require.NotNil(t, resp)
-	assert.Empty(t, resp.TerminateResponse)
+	require.Nil(t, resp)
+	require.Equal(t, codes.NotFound, status.Code(err))
+	require.Contains(t, err.Error(), "no matching sessions found")
 }
 
 func TestTerminateSessions_NilBackgroundStorage_ReturnsError(t *testing.T) {

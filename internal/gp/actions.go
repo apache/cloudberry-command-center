@@ -18,6 +18,7 @@ package gp
 
 import (
 	"context"
+	"errors"
 	"fmt"
 )
 
@@ -50,10 +51,19 @@ const (
 	`
 )
 
+var ErrSessionNotFound = errors.New("session not found")
+
+type cancelResult struct {
+	Result bool `db:"Result"`
+}
+
+type cancelResultRows interface {
+	Next() bool
+	StructScan(interface{}) error
+	Err() error
+}
+
 func CancelQuery(ctx context.Context, ssid int, kill bool) error {
-	type cancelResult struct {
-		Result bool `db:"Result"`
-	}
 	if db == nil {
 		return fmt.Errorf("fail to connecto to database - not initialized")
 	}
@@ -68,26 +78,33 @@ func CancelQuery(ctx context.Context, ssid int, kill bool) error {
 	if err != nil {
 		return err
 	}
-	for rows.Next() {
-		p := &cancelResult{}
-		err = rows.StructScan(p)
-		if err != nil {
-			return err
-		}
-		if !p.Result {
-			if kill {
-				return fmt.Errorf("fail to terminate session %d after waiting 30 seconds", ssid)
-			} else {
-				return fmt.Errorf("try to cancel queries for session %d but failed", ssid)
-			}
-		}
-	}
-	err = rows.Close()
-	if err != nil {
+	defer rows.Close()
+	if err := readCancelResults(rows, ssid, kill); err != nil {
 		return err
 	}
-	if rows.Err() != nil {
-		return rows.Err()
+	return rows.Close()
+}
+
+func readCancelResults(rows cancelResultRows, ssid int, kill bool) error {
+	found := false
+	for rows.Next() {
+		var result cancelResult
+		if err := rows.StructScan(&result); err != nil {
+			return err
+		}
+		found = true
+		if !result.Result {
+			if kill {
+				return fmt.Errorf("fail to terminate session %d after waiting 30 seconds", ssid)
+			}
+			return fmt.Errorf("try to cancel queries for session %d but failed", ssid)
+		}
+	}
+	if err := rows.Err(); err != nil {
+		return err
+	}
+	if !found {
+		return fmt.Errorf("%w: %d", ErrSessionNotFound, ssid)
 	}
 	return nil
 }
