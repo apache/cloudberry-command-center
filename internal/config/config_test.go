@@ -222,6 +222,27 @@ func TestValidate_ExtendedProcfsStatDisabledByDefault(t *testing.T) {
 	assert.False(t, cfg.ExtendedProcfsStat)
 }
 
+func TestReadFromFile_UDSFile(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		yaml string
+		want string
+	}{
+		{name: "collector default", yaml: "{}\n", want: "/tmp/gpsc_agent.sock"},
+		{name: "custom path", yaml: "uds_file: /tmp/custom-collector.sock\n", want: "/tmp/custom-collector.sock"},
+		{name: "disabled", yaml: "uds_file: \"\"\n", want: ""},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			configPath := filepath.Join(t.TempDir(), "yagpcc.yaml")
+			require.NoError(t, os.WriteFile(configPath, []byte(tc.yaml), 0o600))
+
+			cfg, err := ReadFromFile(configPath)
+			require.NoError(t, err)
+			assert.Equal(t, tc.want, cfg.UDSFile)
+		})
+	}
+}
+
 func TestReadFromFile_ExtendedProcfsStat(t *testing.T) {
 	configPath := filepath.Join(t.TempDir(), "yagpcc.yaml")
 	content := []byte(`extended_procfs_stat: true

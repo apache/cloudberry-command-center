@@ -274,7 +274,7 @@ func DefaultConfig() (*Config, error) {
 	config := Config{
 		App:                             DefaultBaseConfig(),
 		SocketFile:                      "/tmp/yagpcc_agent.sock",
-		UDSFile:                         "/tmp/yagpcc_agent_uds.sock",
+		UDSFile:                         "/tmp/gpsc_agent.sock",
 		UDSBuffer:                       4 * 1024,
 		ListenPort:                      1432,
 		PingPort:                        1435,
