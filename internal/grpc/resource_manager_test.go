@@ -105,3 +105,17 @@ func TestResourceManagerRPCCancellation(t *testing.T) {
 		t.Fatal("lookup did not stop after cancellation")
 	}
 }
+
+func TestResourceManagerRPCDeadline(t *testing.T) {
+	server := &GetCoordinatorInfoServer{
+		logger: zap.NewNop().Sugar(),
+		resourceManager: func(ctx context.Context) (string, error) {
+			<-ctx.Done()
+			return "", ctx.Err()
+		},
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Millisecond)
+	defer cancel()
+	_, err := server.GetResourceManager(ctx, &pbm.GetResourceManagerReq{})
+	require.Equal(t, codes.DeadlineExceeded, status.Code(err))
+}

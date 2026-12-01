@@ -29,7 +29,7 @@ func GetResourceManager(ctx context.Context) (string, error) {
 	var rows []struct {
 		Mode string `db:"mode"`
 	}
-	if err := db.ExecQuery(ctx, "SELECT current_setting('gp_resource_manager') AS mode", &rows); err != nil {
+	if err := db.ExecQueryNoRetry(ctx, "SELECT current_setting('gp_resource_manager') AS mode", &rows); err != nil {
 		return "", err
 	}
 	if len(rows) != 1 {
