@@ -27,6 +27,9 @@ go.sum
 # License file itself
 LICENSE
 
+# ASF incubator disclaimer (plain text, no license header by design)
+DISCLAIMER
+
 # Markdown documentation
 *.md
 
