@@ -115,6 +115,10 @@ func (s *Server) handleTerminateSession(w http.ResponseWriter, r *http.Request) 
 	resp, err := s.actionServer.TerminateSession(r.Context(), req)
 	if err != nil {
 		s.logger.Errorf("UI TerminateSession error: %v", err)
+		if status.Code(err) == codes.NotFound {
+			writeJSONError(w, http.StatusNotFound, status.Convert(err).Message())
+			return
+		}
 		writeJSONError(w, http.StatusInternalServerError, fmt.Sprintf("error: %v", err))
 		return
 	}
@@ -155,6 +159,10 @@ func (s *Server) handleTerminateQuery(w http.ResponseWriter, r *http.Request) {
 	resp, err := s.actionServer.TerminateQuery(r.Context(), req)
 	if err != nil {
 		s.logger.Errorf("UI TerminateQuery error: %v", err)
+		if status.Code(err) == codes.NotFound {
+			writeJSONError(w, http.StatusNotFound, status.Convert(err).Message())
+			return
+		}
 		writeJSONError(w, http.StatusInternalServerError, fmt.Sprintf("error: %v", err))
 		return
 	}
@@ -189,6 +197,10 @@ func (s *Server) handleTerminateSessions(w http.ResponseWriter, r *http.Request)
 	resp, err := s.actionServer.TerminateSessions(r.Context(), req)
 	if err != nil {
 		s.logger.Errorf("UI TerminateSessions error: %v", err)
+		if status.Code(err) == codes.NotFound {
+			writeJSONError(w, http.StatusNotFound, status.Convert(err).Message())
+			return
+		}
 		writeJSONError(w, http.StatusInternalServerError, fmt.Sprintf("error: %v", err))
 		return
 	}

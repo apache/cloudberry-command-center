@@ -394,8 +394,8 @@ func TestLister_List_Positive(t *testing.T) {
 			ExecQuery(gomock.Any(), gomock.AssignableToTypeOf(""), gomock.AssignableToTypeOf(&[]stat_activity.Session{})).
 			DoAndReturn(func(_ context.Context, _ string, destination *[]stat_activity.Session) error {
 				*destination = []stat_activity.Session{
-					{SessID: 1, DatID: 2, Datname: "db3", Pid: 4, TmID: 5, UsesysID: 6, Usename: "user7"},
-					{SessID: 2, DatID: 3, Datname: "db4", Pid: 5, TmID: 6, UsesysID: 7, Usename: "user8"},
+					{SessID: 1, DatID: 2, Datname: "db3", Pid: 4, TmID: 5, UsesysID: 6, Usename: "user7", BackendType: "client backend"},
+					{SessID: 2, DatID: 3, Datname: "db4", Pid: 5, TmID: 6, UsesysID: 7, Usename: "user8", BackendType: "dtx recovery process"},
 				}
 
 				return nil
@@ -426,22 +426,24 @@ func TestLister_List_Positive(t *testing.T) {
 			t,
 			[]*gp.GpStatActivity{
 				{
-					SessID:   1,
-					DatID:    2,
-					Datname:  "db3",
-					Pid:      4,
-					TmID:     5,
-					UsesysID: 6,
-					Usename:  "user7",
+					SessID:      1,
+					DatID:       2,
+					Datname:     "db3",
+					Pid:         4,
+					TmID:        5,
+					UsesysID:    6,
+					Usename:     "user7",
+					BackendType: "client backend",
 				},
 				{
-					SessID:   2,
-					DatID:    3,
-					Datname:  "db4",
-					Pid:      5,
-					TmID:     6,
-					UsesysID: 7,
-					Usename:  "user8",
+					SessID:      2,
+					DatID:       3,
+					Datname:     "db4",
+					Pid:         5,
+					TmID:        6,
+					UsesysID:    7,
+					Usename:     "user8",
+					BackendType: "dtx recovery process",
 				},
 			},
 			actual,

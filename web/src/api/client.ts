@@ -17,7 +17,7 @@
  */
 
 /**
- * API client for the yagpcc JSON REST API.
+ * API client for the Apache Cloudberry Command Center JSON REST API.
  *
  * All endpoints are relative to the current origin (same-origin requests).
  * During development, Vite proxies /api/* to the Go backend.

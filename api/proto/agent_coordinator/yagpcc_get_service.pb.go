@@ -3364,14 +3364,16 @@ func (x *ListDatabasesResponse) GetDatabases() []*DatabaseInfo {
 }
 
 type Extension struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Name          string                 `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
-	Owner         string                 `protobuf:"bytes,2,opt,name=owner,proto3" json:"owner,omitempty"`
-	Namespace     string                 `protobuf:"bytes,3,opt,name=namespace,proto3" json:"namespace,omitempty"`
-	Relocatable   bool                   `protobuf:"varint,4,opt,name=relocatable,proto3" json:"relocatable,omitempty"`
-	Version       string                 `protobuf:"bytes,5,opt,name=version,proto3" json:"version,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	state          protoimpl.MessageState `protogen:"open.v1"`
+	Name           string                 `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
+	Owner          string                 `protobuf:"bytes,2,opt,name=owner,proto3" json:"owner,omitempty"`
+	Namespace      string                 `protobuf:"bytes,3,opt,name=namespace,proto3" json:"namespace,omitempty"`
+	Relocatable    bool                   `protobuf:"varint,4,opt,name=relocatable,proto3" json:"relocatable,omitempty"`
+	Version        string                 `protobuf:"bytes,5,opt,name=version,proto3" json:"version,omitempty"`
+	DefaultVersion string                 `protobuf:"bytes,6,opt,name=default_version,json=defaultVersion,proto3" json:"default_version,omitempty"`
+	Comment        string                 `protobuf:"bytes,7,opt,name=comment,proto3" json:"comment,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
 }
 
 func (x *Extension) Reset() {
@@ -3435,6 +3437,20 @@ func (x *Extension) GetRelocatable() bool {
 func (x *Extension) GetVersion() string {
 	if x != nil {
 		return x.Version
+	}
+	return ""
+}
+
+func (x *Extension) GetDefaultVersion() string {
+	if x != nil {
+		return x.DefaultVersion
+	}
+	return ""
+}
+
+func (x *Extension) GetComment() string {
+	if x != nil {
+		return x.Comment
 	}
 	return ""
 }
@@ -3842,13 +3858,15 @@ const file_api_proto_agent_coordinator_yagpcc_get_service_proto_rawDesc = "" +
 	"\fDatabaseInfo\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\"K\n" +
 	"\x15ListDatabasesResponse\x122\n" +
-	"\tdatabases\x18\x01 \x03(\v2\x14.yagpcc.DatabaseInfoR\tdatabases\"\x8f\x01\n" +
+	"\tdatabases\x18\x01 \x03(\v2\x14.yagpcc.DatabaseInfoR\tdatabases\"\xd2\x01\n" +
 	"\tExtension\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12\x14\n" +
 	"\x05owner\x18\x02 \x01(\tR\x05owner\x12\x1c\n" +
 	"\tnamespace\x18\x03 \x01(\tR\tnamespace\x12 \n" +
 	"\vrelocatable\x18\x04 \x01(\bR\vrelocatable\x12\x18\n" +
-	"\aversion\x18\x05 \x01(\tR\aversion\"\x86\x01\n" +
+	"\aversion\x18\x05 \x01(\tR\aversion\x12'\n" +
+	"\x0fdefault_version\x18\x06 \x01(\tR\x0edefaultVersion\x12\x18\n" +
+	"\acomment\x18\a \x01(\tR\acomment\"\x86\x01\n" +
 	"\x16DatabaseExtensionsInfo\x12#\n" +
 	"\rdatabase_name\x18\x01 \x01(\tR\fdatabaseName\x121\n" +
 	"\n" +

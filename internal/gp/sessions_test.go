@@ -23,6 +23,7 @@ import (
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	"go.uber.org/zap"
 	"google.golang.org/protobuf/types/known/timestamppb"
 
 	pbm "github.com/apache/cloudberry-command-center/api/proto/agent_coordinator"
@@ -876,4 +877,108 @@ func TestRecalculateProcfsUsage_OverwritesPreviousMetrics(t *testing.T) {
 	assert.Equal(t, float64(300), valS.SessionData.LongRunningGPMetrics.SystemStat.UserTimeSeconds)
 	assert.Equal(t, uint64(1500), valS.SessionData.LongRunningGPMetrics.SystemStat.ReadBytes)
 	valS.SessionLock.RUnlock()
+}
+
+func TestBackgroundSessions(t *testing.T) {
+	emptyState, activeState := "", "active"
+	s := NewSessionsStorage(zap.NewNop().Sugar(), nil, nil)
+	require.NoError(t, s.RefreshSessionList([]*GpStatActivity{
+		{SessID: -1, Pid: 100, Usename: "system", BackendType: "checkpointer"},
+		{SessID: 1, Pid: 101, Usename: "system", BackendType: "autovacuum launcher", State: &emptyState},
+		{SessID: 2, Pid: 102, Usename: "database-owner", BackendType: "dtx recovery process"},
+		{SessID: 3, Pid: 103, Usename: "database-owner", BackendType: "autovacuum worker", State: &activeState},
+		{SessID: 4, Pid: 104, Usename: "system", BackendType: "client backend", State: &activeState},
+		{SessID: 5, Pid: 105, Usename: "legacy-user", State: &activeState},
+	}, true))
+
+	visible, err := s.GetAllSessions(false, pbm.RunningQueryType_RQT_TOP)
+	require.NoError(t, err)
+	require.Len(t, visible.SessionsState, 2)
+	for _, session := range visible.SessionsState {
+		assert.Contains(t, []int64{4, 5}, session.SessionKey.SessId)
+		assert.Equal(t, "active", session.SessionInfo.State)
+	}
+
+	all, err := s.GetAllSessions(true, pbm.RunningQueryType_RQT_TOP)
+	require.NoError(t, err)
+	require.Len(t, all.SessionsState, 6)
+	for _, session := range all.SessionsState {
+		if session.SessionKey.SessId == -100 || session.SessionKey.SessId == 1 || session.SessionKey.SessId == 2 {
+			assert.Equal(t, "background", session.SessionInfo.State)
+		} else {
+			assert.Equal(t, "active", session.SessionInfo.State)
+		}
+	}
+	// Dashboard statistics read the stored state, rather than SessionInfo.
+	for _, info := range s.GetSessions() {
+		require.NotNil(t, info.SessionData.GpStatInfo.State)
+		assert.NotEmpty(t, *info.SessionData.GpStatInfo.State)
+	}
+}
+
+func TestSessionDescriptionsUseCoordinatorHost(t *testing.T) {
+	clearSegmentMap()
+	t.Cleanup(clearSegmentMap)
+	rqStorage := storage.NewRunningQueriesStorage()
+	s := NewSessionsStorage(zap.NewNop().Sugar(), rqStorage, nil)
+	clientHost := "client.example"
+	require.NoError(t, s.RefreshSessionList([]*GpStatActivity{
+		{SessID: 42, Usename: "test-user", ClientHostname: &clientHost},
+	}, true))
+
+	qKey := storage.QueryKey{Ssid: 42, Ccnt: 1}
+	_, err := rqStorage.StoreInfoInStorage(
+		&storage.NodeKey{QKey: qKey, SKey: storage.SegmentKey{Segindex: -1}, SliceID: -1},
+		int32(pbc.QueryStatus_QUERY_STATUS_START), storage.MeasuredQueryTimes{},
+		&pbc.QueryInfo{QueryText: "SELECT 1"}, nil, nil,
+	)
+	require.NoError(t, err)
+
+	for _, host := range []string{"coordinator.example", "promoted-coordinator.example"} {
+		populateHostnameMap(GpSegmentsConfiguration{
+			{Content: -1, Role: "p", Hostname: host},
+			{Content: -1, Role: "m", Hostname: "standby.example"},
+			{Content: 0, Role: "p", Hostname: "segment.example"},
+		})
+
+		list, err := s.GetAllSessions(false, pbm.RunningQueryType_RQT_TOP)
+		require.NoError(t, err)
+		require.Len(t, list.SessionsState, 1)
+		assert.Equal(t, host, list.SessionsState[0].Hostname)
+		assert.Equal(t, clientHost, list.SessionsState[0].SessionInfo.ClientHostname)
+
+		session, ok := s.GetSession(SessionKey{SessID: 42})
+		require.True(t, ok)
+		detail, err := s.GetSessionDesc(SessionKey{SessID: 42}, session, false, pbm.RunningQueryType_RQT_TOP, -1)
+		require.NoError(t, err)
+		assert.Equal(t, host, detail.Hostname)
+
+		query, err := s.GetQueryDesc(&qKey, false)
+		require.NoError(t, err)
+		assert.Equal(t, host, query.Hostname)
+	}
+}
+
+func TestGetStatusFromWaitingReason(t *testing.T) {
+	blocker := 7
+	for _, tc := range []struct {
+		name    string
+		blocker *int
+		waiting bool
+		reason  string
+		want    string
+	}{
+		{name: "blocked by session", blocker: &blocker, want: "blocked"},
+		{name: "lock wait", waiting: true, reason: "lock", want: "blocked"},
+		{name: "resource group wait", waiting: true, reason: "resgroup", want: "waiting"},
+		{name: "resource queue wait", waiting: true, reason: "resqueue", want: "waiting"},
+		{name: "replication wait", waiting: true, reason: "replication", want: "waiting"},
+		{name: "idle client", reason: "", want: ""},
+		{name: "reason without waiting", reason: "lock", want: ""},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			waiting, reason := tc.waiting, tc.reason
+			assert.Equal(t, tc.want, GetStatus(tc.blocker, &waiting, &reason))
+		})
+	}
 }

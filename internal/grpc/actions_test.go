@@ -18,6 +18,7 @@ package grpc
 
 import (
 	"context"
+	"fmt"
 	"strings"
 	"testing"
 	"time"
@@ -187,16 +188,16 @@ func TestTerminateSessions_RequiresFilter(t *testing.T) {
 	assert.Contains(t, err.Error(), "should specify")
 }
 
-func TestTerminateSessions_NoMatchingSessions_ReturnsEmptyResponses(t *testing.T) {
+func TestTerminateSessions_NoMatchingSessions_ReturnsNotFound(t *testing.T) {
 	srv := newTestActionsServer(t)
 	ctx := context.Background()
 
 	resp, err := srv.TerminateSessions(ctx, &pbm.TerminateSessionsRequest{
 		Database: "nonexistent_db",
 	})
-	require.NoError(t, err)
-	require.NotNil(t, resp)
-	assert.Empty(t, resp.TerminateResponse)
+	require.Nil(t, resp)
+	require.Equal(t, codes.NotFound, status.Code(err))
+	require.Contains(t, err.Error(), "no matching sessions found")
 }
 
 func TestTerminateSessions_NilBackgroundStorage_ReturnsError(t *testing.T) {
@@ -479,6 +480,29 @@ func TestTerminateSession_Gpadmin_ReturnsForbiddenStatus(t *testing.T) {
 	require.NotNil(t, resp)
 	assert.Equal(t, pbm.TerminateResponseStatusCode_TERMINATE_RESPONSE_STATUS_CODE_ERROR, resp.StatusCode)
 	assert.Equal(t, "terminating gpadmin session is forbidden", resp.StatusText)
+}
+
+func TestSingleTermination_MissingSession_ReturnsNotFound(t *testing.T) {
+	srv := &ActionsServer{
+		Logger:  zap.NewNop().Sugar(),
+		Timeout: time.Second,
+		CancelBackend: func(_ context.Context, ssid int, _ bool) error {
+			return fmt.Errorf("%w: %d", gp.ErrSessionNotFound, ssid)
+		},
+	}
+	ctx := context.Background()
+
+	queryResp, err := srv.TerminateQuery(ctx, &pbm.TerminateQueryRequest{
+		QueryKey: &pbc.QueryKey{Ssid: 999999, Ccnt: 1},
+	})
+	assert.Nil(t, queryResp)
+	assert.Equal(t, codes.NotFound, status.Code(err))
+
+	sessionResp, err := srv.TerminateSession(ctx, &pbm.TerminateSessionRequest{
+		SessionKey: &pbc.SessionKey{SessId: 999999},
+	})
+	assert.Nil(t, sessionResp)
+	assert.Equal(t, codes.NotFound, status.Code(err))
 }
 
 func TestMoveQueryToResourceGroup_ResourceQueueMode_ReturnsFailedPrecondition(t *testing.T) {

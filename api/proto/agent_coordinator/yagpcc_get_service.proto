@@ -574,6 +574,8 @@ message Extension {
     string namespace   = 3;
     bool   relocatable = 4;
     string version     = 5;
+    string default_version = 6;
+    string comment         = 7;
 }
 
 message DatabaseExtensionsInfo {

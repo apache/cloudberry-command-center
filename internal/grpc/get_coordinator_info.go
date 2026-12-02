@@ -746,11 +746,13 @@ func (s *GetCoordinatorInfoServer) GetGPExtensions(ctx context.Context, in *pbm.
 		extensions := make([]*pbm.Extension, 0, len(dbExtensions.Extensions))
 		for _, ext := range dbExtensions.Extensions {
 			extensions = append(extensions, &pbm.Extension{
-				Name:        ext.ExtName,
-				Owner:       ext.ExtOwner,
-				Namespace:   ext.ExtNamespace,
-				Relocatable: ext.ExtRelocatable,
-				Version:     ext.ExtVersion,
+				Name:           ext.ExtName,
+				Owner:          ext.ExtOwner,
+				Namespace:      ext.ExtNamespace,
+				Relocatable:    ext.ExtRelocatable,
+				Version:        ext.ExtVersion,
+				DefaultVersion: ext.DefaultVersion,
+				Comment:        ext.Comment,
 			})
 		}
 		dbInfo.Extensions = extensions

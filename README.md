@@ -1,6 +1,6 @@
-# yagpcc
+# Apache Cloudberry (Incubating) Command Center
 
-**yagpcc** (Yet Another Greenplum Command Center) is a diagnostic and monitoring agent for [Greenplum](https://greenplum.org/) clusters. It collects query and session telemetry from the database (via the **gp_stats_collector** extension), aggregates it across Coordinator and Segment hosts, and exposes it over gRPC for real-time and historical use.
+**Apache Cloudberry Command Center** is a diagnostic and monitoring agent for [Apache Cloudberry](https://cloudberry.apache.org/) clusters. It collects query and session telemetry from the database (via the **gp_stats_collector** extension), aggregates it across Coordinator and Segment hosts, and exposes it over gRPC for real-time and historical use.
 
 ## Features
 
@@ -19,6 +19,7 @@
 | [Architecture overview](docs/architecture.md) | High-level design and system diagram (with Mermaid). |
 | [API description](docs/API.md) | gRPC API reference (GetGPInfo, ActionService), CSV HTTP API, messages, and metrics. |
 | [Per-process resource statistics](docs/proc-stats-flow.md) | Procfs (`GetPidProcStat`) data flow per running query and proposed coordinator-only 5/15/30-minute top-style averages (per-session and cluster-wide rollup). |
+| [Troubleshooting](docs/troubleshooting.md) | Lockfile location, permissions, and configuration. |
 | [**Performance tuning**](docs/performance-tuning.md) | Memory limits (`GOMEMLIMIT`), config knobs (procfs, segment pull, stored queries, aggregation), Prometheus metrics reference, and pprof profiling guide. |
 | [Historical stats flow](docs/historical-stats-flow.md) | Archive writer pipeline: file and ClickHouse fan-out targets, `writers.targets` config, and the ClickHouse schema/DDL. |
 
@@ -59,6 +60,8 @@ go build -o devbin/yagpcc ./cmd/server
 ```
 
 The binary is produced at `devbin/yagpcc`.
+The executable, `yagpcc.yaml` configuration filename, and existing `YAGPCC_*`
+environment variables retain their current names.
 
 ## Configuration
 
@@ -66,7 +69,7 @@ The application reads **`yagpcc.yaml`** from the current working directory by de
 
 Config files differ by role:
 
-- **Coordinator** — runs on the Greenplum coordinator host: connects to the cluster, pulls data from segments, and exposes the aggregated gRPC API. Requires `role: coordinator` and `coordinator_connection` (and typically `segment_pull_rate_sec`, `segment_pull_threads`).
+- **Coordinator** — runs on the Apache Cloudberry coordinator host: connects to the cluster, pulls data from segments, and exposes the aggregated gRPC API. Requires `role: coordinator` and `coordinator_connection` (and typically `segment_pull_rate_sec`, `segment_pull_threads`).
 - **Segment** — runs on each segment host: collects local metrics and serves them to the coordinator. Requires `role: segment` and `listen_port`.
 
 Example configs are in **`cmd/server/`**:
@@ -75,6 +78,10 @@ Example configs are in **`cmd/server/`**:
 |------|------|--------|
 | `cmd/server/yagpcc_coordinator.yaml` | coordinator | Template for coordinator node: set `coordinator_connection.addrs`, `coordinator_connection.password`, and optionally `sslrootcert`. |
 | `cmd/server/yagpcc_segment.yaml` | segment | Template for segment nodes. |
+
+No CA bundle is shipped with the source. If your coordinator TLS configuration
+requires a custom CA certificate, set `coordinator_connection.sslrootcert` to the
+CA file supplied by your cluster operator.
 
 Copy or adapt the right file to `yagpcc.yaml` in the directory from which you will run the binary, or use `--config-path` to point to its location (see [Running](#running)).
 
@@ -109,6 +116,22 @@ app:
 ```
 
 Adjust `listen_port`, logging, and other options as needed (see `internal/config/config.go` for full options).
+
+### Collector socket
+
+The agent's `uds_file` defaults to `/tmp/gpsc_agent.sock`, matching the default
+`gpsc.uds_path` in Cloudberry's **gp_stats_collector** extension. Both paths must
+match on each host for query telemetry to reach the agent.
+
+If you customize the collector's `gpsc.uds_path`, set `uds_file` to the same path
+in the local agent's `yagpcc.yaml`:
+
+```yaml
+uds_file: /path/to/collector.sock
+```
+
+When upgrading an existing deployment, check for an explicit `uds_file` setting:
+it overrides the default and must still match `gpsc.uds_path`.
 
 ### Web UI
 

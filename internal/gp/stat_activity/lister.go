@@ -59,6 +59,7 @@ const (
 				state_change AS StateChange,
 				waiting,
 				state,
+				'' AS BackendType,
 				backend_xid AS BackendXid,
 				backend_xmin AS backendXmin,
 				query,
@@ -106,12 +107,27 @@ from
                                 xact_start AS XactStart,
                                 query_start AS QueryStart,
                                 state_change AS StateChange,
-                                false as waiting,
+                                -- Only lock, resource management and synchronous
+                                -- replication waits count. Idle clients (Client) and
+                                -- background processes (Activity) always report a wait
+                                -- event and must not show up as waiting.
+                                (wait_event_type IN ('Lock', 'ResourceGroup', 'ResourceQueue', 'Replication')
+                                    OR (wait_event_type = 'IPC' AND wait_event = 'SyncRep')) AS waiting,
                                 state,
+                                backend_type AS BackendType,
                                 backend_xid AS BackendXid,
                                 backend_xmin AS backendXmin,
                                 query,
-                                '' as WaitingReason,
+                                -- Same vocabulary as waiting_reason on GP6.
+                                CASE
+                                    WHEN wait_event_type = 'ResourceQueue'
+                                        OR (wait_event_type = 'Lock' AND wait_event = 'resource queue') THEN 'resqueue'
+                                    WHEN wait_event_type = 'Lock' THEN 'lock'
+                                    WHEN wait_event_type = 'ResourceGroup' THEN 'resgroup'
+                                    WHEN wait_event_type = 'Replication'
+                                        OR (wait_event_type = 'IPC' AND wait_event = 'SyncRep') THEN 'replication'
+                                    ELSE ''
+                                END AS WaitingReason,
                                 rsgid,
                                 rsgname,
                                 0 as rsgqueueduration,
@@ -489,6 +505,7 @@ func (l *Lister) leftJoin(sessions []Session, locks []SessionLock) []*gp.GpStatA
 	statActivity := make([]*gp.GpStatActivity, 0, len(sessions))
 	for _, s := range sessions {
 		sa := &gp.GpStatActivity{
+			BackendType:      s.BackendType,
 			DatID:            s.DatID,
 			Datname:          s.Datname,
 			Pid:              s.Pid,

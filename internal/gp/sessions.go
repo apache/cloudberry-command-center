@@ -229,7 +229,7 @@ func GetStatus(blockSessID *int, waiting *bool, reason *string) string {
 		return "blocked"
 	}
 	if reason != nil {
-		if waiting != nil && *waiting && *reason == "resgroup" {
+		if waiting != nil && *waiting && (*reason == "resgroup" || *reason == "resqueue") {
 			return "waiting"
 		}
 		if waiting != nil && *waiting && *reason == "replication" {
@@ -303,8 +303,12 @@ func getSessInfo(gpStatInfo *GpStatActivity) *pbc.SessionInfo {
 	}
 }
 
+func isBackgroundSession(info *GpStatActivity) bool {
+	return info != nil && info.BackendType != "" && info.BackendType != "client backend"
+}
+
 func NotSystemSession(sessInfo *SessionInfo) bool {
-	if sessInfo.SessionData.GpStatInfo == nil {
+	if sessInfo.SessionData.GpStatInfo == nil || isBackgroundSession(sessInfo.SessionData.GpStatInfo) {
 		return false
 	}
 	_, ok := SystemUserName[sessInfo.SessionData.GpStatInfo.Usename]
@@ -427,6 +431,7 @@ func (s *SessionsStorage) GetQueryDesc(qKey *storage.QueryKey, showStack bool) (
 	s.mx.RUnlock()
 
 	sessState := pbc.SessionState{
+		Hostname:            storage.GetHostnameForSegindex(-1),
 		Time:                utils.GetTimestampFromTime(now),
 		SessionKey:          &pbc.SessionKey{SessId: int64(qKey.Ssid), TmId: DiscoveredTmID},
 		SessionInfo:         &pbc.SessionInfo{},
@@ -490,6 +495,7 @@ func (s *SessionsStorage) GetSessionDesc(
 		aggMetrics = proto.Clone(valS.SessionData.AggregatedMetrics).(*pbc.AggregatedMetrics)
 	}
 	sessState := pbc.SessionState{
+		Hostname:           storage.GetHostnameForSegindex(-1),
 		Time:               utils.GetTimestampFromTime(now),
 		SessionKey:         &pbc.SessionKey{SessId: int64(keyS.SessID), TmId: DiscoveredTmID},
 		SessionInfo:        getSessInfo(valS.SessionData.GpStatInfo),
@@ -660,6 +666,12 @@ func (s *SessionsStorage) RefreshSessionList(newList []*GpStatActivity, clearDel
 	s.l.Debug("Refreshing session list")
 	refreshedSessID := make(map[SessionKey]bool, 0)
 	for _, valN := range newList {
+		// Background processes have no pg_stat_activity state. Give them a
+		// label shared by the session responses and Dashboard statistics.
+		if isBackgroundSession(valN) && (valN.State == nil || *valN.State == "") {
+			state := "background"
+			valN.State = &state
+		}
 		// rewrite state for blocked sessions
 		status := GetStatus(valN.BlockedBySessID, valN.Waiting, valN.WaitingReason)
 		if status != "" {

@@ -17,7 +17,7 @@
  */
 
 /**
- * Turbo Vision–inspired theme for YAGPCC.
+ * Turbo Vision–inspired theme for Apache Cloudberry Command Center.
  *
  * Two modes: **dark** (the original soft Turbo Vision) and **light**
  * (a warm light variant that keeps the retro monospace feel).

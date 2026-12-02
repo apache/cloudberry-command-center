@@ -33,6 +33,8 @@ type PgExtension struct {
 	ExtNamespace   string `db:"extnamespace"` // resolved to schema name via JOIN
 	ExtRelocatable bool   `db:"extrelocatable"`
 	ExtVersion     string `db:"extversion"`
+	DefaultVersion string `db:"default_version"`
+	Comment        string `db:"comment"`
 }
 
 // DatabaseExtensions holds extensions for a single database
@@ -54,10 +56,13 @@ SELECT e.extname,
        r.rolname AS extowner,
        n.nspname AS extnamespace,
        e.extrelocatable,
-       e.extversion
+       e.extversion,
+       COALESCE(a.default_version, '') AS default_version,
+       COALESCE(a.comment, '') AS comment
 FROM pg_extension e
 JOIN pg_roles r ON r.oid = e.extowner
 JOIN pg_namespace n ON n.oid = e.extnamespace
+LEFT JOIN pg_available_extensions a ON a.name = e.extname
 ORDER BY e.extname`
 )
 
