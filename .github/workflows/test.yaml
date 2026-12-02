@@ -110,3 +110,61 @@ jobs:
         env:
           YAGPCC_CH_ADDR: 127.0.0.1:9000
         run: go test -tags=integration -v -count=1 -timeout=10m ./internal/sink/clickhouse/...
+
+  cloudberry-integration:
+    runs-on: ubuntu-latest
+    needs: tests
+    timeout-minutes: 90
+    container:
+      image: apache/incubator-cloudberry:cbdb-build-rocky9-latest
+      options: --privileged --user root --hostname cdw --shm-size=2gb
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v5
+      - name: Checkout Cloudberry main
+        uses: actions/checkout@v5
+        with:
+          repository: apache/cloudberry
+          ref: main
+          path: cloudberry
+          submodules: true
+      - uses: actions/setup-go@v6
+        with:
+          go-version: '1.25'
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '22'
+      - name: Build Command Center with UI
+        run: |
+          make build-ui
+          go build -o devbin/yagpcc ./cmd/server
+      # Follow apache/cloudberry's CI environment, build and demo steps.
+      # Keep the checkout named cloudberry: the upstream demo script uses it.
+      - name: Initialize Cloudberry environment
+        run: |
+          su - gpadmin -c /tmp/init_system.sh
+          echo "SRC_DIR=${GITHUB_WORKSPACE}/cloudberry" >> "$GITHUB_ENV"
+          chown -R gpadmin:gpadmin "$GITHUB_WORKSPACE"
+      - name: Configure and build Cloudberry
+        run: |
+          su - gpadmin -c "cd '${SRC_DIR}' && SRC_DIR='${SRC_DIR}' devops/build/automation/cloudberry/scripts/configure-cloudberry.sh"
+          su - gpadmin -c "cd '${SRC_DIR}' && SRC_DIR='${SRC_DIR}' devops/build/automation/cloudberry/scripts/build-cloudberry.sh"
+      - name: Create Cloudberry demo cluster
+        run: |
+          su - gpadmin -c "cd '${SRC_DIR}' && SRC_DIR='${SRC_DIR}' WITH_MIRRORS=false BLDWRAP_POSTGRES_CONF_ADDONS='shared_preload_libraries=gp_stats_collector|gpsc.enable=on' devops/build/automation/cloudberry/scripts/create-cloudberry-demo-cluster.sh"
+      - name: Launch Command Center and check database API
+        run: |
+          su - gpadmin -c "cd '${GITHUB_WORKSPACE}' && source /usr/local/cloudberry-db/cloudberry-env.sh && source '${SRC_DIR}/gpAux/gpdemo/gpdemo-env.sh' && bash .github/scripts/cloudberry-smoke.sh"
+      - name: Show integration logs
+        if: always()
+        run: |
+          cat ci-smoke/agent.log 2>/dev/null || true
+          tail -n 100 cloudberry/build-logs/cluster.log 2>/dev/null || true
+      - name: Stop demo cluster
+        if: always()
+        run: |
+          if [[ -f cloudberry/gpAux/gpdemo/gpdemo-env.sh ]]; then
+            su - gpadmin -c "source /usr/local/cloudberry-db/cloudberry-env.sh && source '${GITHUB_WORKSPACE}/cloudberry/gpAux/gpdemo/gpdemo-env.sh' && gpstop -a"
+          fi
