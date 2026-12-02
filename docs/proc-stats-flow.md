@@ -46,7 +46,7 @@ Apache Cloudberry coordinator.
 | Item | Location |
 |------|----------|
 | Cloudberry/GP6 query text | `cloudberryAllSessionsQuery` / `gp6AllSessionsQuery` in [internal/gp/stat_activity/lister.go](../internal/gp/stat_activity/lister.go) |
-| Polling cadence | `WithBackgroundAllSessionsCollectionInterval` (default `60s`, see `newBackgroundAllSessions` in [internal/gp/stat_activity/lister.go](../internal/gp/stat_activity/lister.go)) |
+| Polling cadence | The running agent sets `WithBackgroundAllSessionsCollectionInterval` from `procfs_refresh_interval` (default `60s`; standalone lister default also `60s`, see `newBackgroundAllSessions` in [internal/gp/stat_activity/lister.go](../internal/gp/stat_activity/lister.go)) |
 | Cache TTL | `WithBackgroundAllSessionsCacheTTL` (default `600s`) |
 | Row type | `SessionPid{GpSegmentId, Pid, SessId, BackendType}` in [internal/gp/stat_activity/models.go](../internal/gp/stat_activity/models.go) |
 | Read accessor | `Lister.ListAllSessions(ctx)` |

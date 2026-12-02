@@ -182,6 +182,9 @@ func getProcInfoWithMode(logger *zap.SugaredLogger, proc procfs.Proc, pid, gpSeg
 		if ccnt, ok := ParseCmdLineCommandCount(info.Cmdline); ok {
 			info.Ccnt = ccnt
 			info.SliceId = ProcfsQuerySegmentSliceID
+			if gpSegmentID == -1 {
+				info.SliceId = 0
+			}
 		}
 		if sliceID, ok := ParseCmdLineSliceID(info.Cmdline); ok {
 			info.SliceId = sliceID

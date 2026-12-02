@@ -498,7 +498,11 @@ func Run(ctx context.Context, configFile string) error {
 	coordinatorConnection := gp.NewConnection(baseApp.L(), &cfg.CoordinatorConnection, nil)
 
 	coordinatorSentinel := coordinator_sentinel.NewSentinel(baseApp.L(), coordinatorConnection)
-	statActivityLister := stat_activity.NewLister(baseApp.L(), coordinatorConnection)
+	var activityOptions []stat_activity.Option
+	if cfg.ProcfsEnabled {
+		activityOptions = append(activityOptions, stat_activity.WithBackgroundAllSessionsCollectionInterval(cfg.ProcfsRefreshInterval))
+	}
+	statActivityLister := stat_activity.NewLister(baseApp.L(), coordinatorConnection, activityOptions...)
 	workFileLister := workfile_usage.NewLister(baseApp.L(), coordinatorConnection)
 	backgroundStorage := coordinator.NewBackgroundStorage(logger, sessionsStorage, rqStorage, aggStorage, procfsStorage, statActivityLister, workFileLister)
 

@@ -25,6 +25,7 @@ import { useState, useEffect, useCallback, useRef } from "react";
 export function useApi<T>(
   fetcher: () => Promise<T>,
   deps: unknown[] = [],
+  pollIntervalMs = 0,
 ) {
   const [data, setData] = useState<T | null>(null);
   const [loading, setLoading] = useState(true);
@@ -57,6 +58,12 @@ export function useApi<T>(
   useEffect(() => {
     refresh();
   }, [refresh]);
+
+  useEffect(() => {
+    if (pollIntervalMs <= 0 || loading) return;
+    const timer = window.setTimeout(refresh, pollIntervalMs);
+    return () => window.clearTimeout(timer);
+  }, [pollIntervalMs, loading, refresh]);
 
   return { data, loading, error, refresh };
 }

@@ -888,6 +888,7 @@ func (bs *BackgroundStorage) RefreshProcfs(ctx context.Context, procfsRefreshInt
 			go func() {
 				hostStatsCh <- procfsGatherer.GatherHostStatForHosts(ctx, nPullers, portn, procfsRefreshInterval, msgSize, storage.GetConfiguredHostnames())
 			}()
+			identityBefore := snapshotCoordinatorProcfsIdentity(bs.SessionStorage)
 			result, err := procfsGatherer.GatherProcfsStat(ctx, nPullers, portn, procfsRefreshInterval, msgSize, !extendedProcfsStat)
 			hostStats := <-hostStatsCh
 			if err != nil {
@@ -908,6 +909,7 @@ func (bs *BackgroundStorage) RefreshProcfs(ctx context.Context, procfsRefreshInt
 				enrichWithWorkfileUsage(result, usageEntries)
 			}
 
+			correlateCoordinatorProcfs(result, bs.SessionStorage, identityBefore)
 			bs.procfsStorage.RegisterProcfsStatWithHostStat(currTime, result, hostStats, procfsGatherer.LastHostsExpected(), procfsGatherer.LastHostsResponded())
 			// measure only successful latencies
 			if metrics.YagpccMetrics != nil {
