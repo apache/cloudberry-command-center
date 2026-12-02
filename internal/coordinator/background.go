@@ -908,6 +908,7 @@ func (bs *BackgroundStorage) RefreshProcfs(ctx context.Context, procfsRefreshInt
 				enrichWithWorkfileUsage(result, usageEntries)
 			}
 
+			correlateCoordinatorProcfs(result, bs.SessionStorage)
 			bs.procfsStorage.RegisterProcfsStatWithHostStat(currTime, result, hostStats, procfsGatherer.LastHostsExpected(), procfsGatherer.LastHostsResponded())
 			// measure only successful latencies
 			if metrics.YagpccMetrics != nil {

@@ -35,7 +35,7 @@ import {
   Empty,
 } from "antd";
 import { ArrowLeftOutlined, StopOutlined, SwapOutlined } from "@ant-design/icons";
-import { Fragment, useState } from "react";
+import { Fragment, useEffect, useState } from "react";
 import { useApi } from "../hooks/useApi";
 import {
   getQuery,
@@ -82,13 +82,14 @@ function runtimeCellColor(metrics: RuntimeMetrics | null | undefined, maxCPU: nu
   return "#d7edca";
 }
 
-function RuntimeMetricsMatrix({ ssid, ccnt }: { ssid: number; ccnt: number }) {
+function RuntimeMetricsMatrix({ ssid, ccnt, completed }: { ssid: number; ccnt: number; completed: boolean }) {
   const { mode } = useTheme();
   const colors = getColors(mode);
-  const [selectedCell, setSelectedCell] = useState<RuntimeMetricsCell | null>(null);
+  const [selectedCellKey, setSelectedCell] = useState<{ sliceId: number; segindex: number } | null>(null);
   const { data, loading, error } = useApi(
     () => getQueryRunningMetrics(ssid, ccnt),
     [ssid, ccnt],
+    completed ? 0 : 5000,
   );
 
   const response = data as QueryRunningMetricsResponse | null;
@@ -101,6 +102,7 @@ function RuntimeMetricsMatrix({ ssid, ccnt }: { ssid: number; ccnt: number }) {
   const segindexes = Array.from(new Set(response?.segindex ?? [])).sort((a, b) => a - b);
   const sliceIds = Array.from(new Set(response?.sliceId ?? [])).sort((a, b) => a - b);
 
+  const selectedCell = selectedCellKey ? cellMap.get(`${selectedCellKey.sliceId}:${selectedCellKey.segindex}`) : null;
   const selectedMetrics = selectedCell?.runtimeMetrics ?? null;
   const maxCPUBySlice = new Map<number, number>();
   for (const cell of cells) {
@@ -151,7 +153,7 @@ function RuntimeMetricsMatrix({ ssid, ccnt }: { ssid: number; ccnt: number }) {
                           key={`${sliceId}-${segindex}`}
                           type="button"
                           disabled={!cell}
-                          onClick={() => cell && setSelectedCell(cell)}
+                          onClick={() => cell && setSelectedCell({ sliceId: cell.sliceId, segindex: cell.segindex })}
                           style={{
                             height: 56,
                             borderRadius: 6,
@@ -264,6 +266,12 @@ export default function QueryDetailPage() {
 
   const query = data?.query;
 
+  useEffect(() => {
+    if (!query || query.completed || loading) return;
+    const timer = window.setTimeout(refresh, 5000);
+    return () => window.clearTimeout(timer);
+  }, [query, loading, refresh]);
+
   const handleTerminate = () => {
     Modal.confirm({
       title: "Terminate Query",
@@ -316,7 +324,7 @@ export default function QueryDetailPage() {
       <Spin spinning={loading}>
         {query && (
           <>
-            <RuntimeMetricsMatrix ssid={Number(ssid)} ccnt={Number(ccnt)} />
+            <RuntimeMetricsMatrix key={`${ssid}/${ccnt}`} ssid={Number(ssid)} ccnt={Number(ccnt)} completed={query.completed} />
 
             <Card
               title="Query Info"

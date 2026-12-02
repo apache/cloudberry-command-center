@@ -470,7 +470,7 @@ Process-level information collected from `/proc` filesystem for each Apache Clou
 | `proc_status` | `ProcStatus` | Contents of `/proc/pid/status`. |
 | `proc_io` | `ProcIO` | Contents of `/proc/pid/io`. |
 | `proc_spill` | `ProcSpill` | Spill file information. |
-| `ccnt` | `int32` | Apache Cloudberry command count parsed from cmdline (-1 if not available). |
+| `ccnt` | `int32` | Apache Cloudberry command count, normally parsed from cmdline (-1 if unavailable). Active coordinator samples can be reconciled with collector query identity when the title lags by one. |
 | `slice_id` | `int64` | Apache Cloudberry slice ID parsed from cmdline (-1 if not available). |
 
 ### RuntimeMetrics

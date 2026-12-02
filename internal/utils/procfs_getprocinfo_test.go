@@ -478,3 +478,22 @@ func TestGetProcInfo_MultiWordCmdline(t *testing.T) {
 	// Not a session cmdline, so state should be empty.
 	assert.Empty(t, info.State)
 }
+
+func TestCoordinatorDefaultSlice(t *testing.T) {
+	for _, tc := range []struct {
+		cmdline string
+		want    int64
+	}{
+		{"postgres: con21 cmd2 SELECT", 0},
+		{"postgres: con21 cmd2 slice3 SELECT", 3},
+	} {
+		fake := newFakeProcDir(t, 42)
+		fake.writeFile(t, "cmdline", tc.cmdline)
+		fake.writeFile(t, "stat", sampleStat(42))
+		fake.writeFile(t, "status", sampleStatus(42))
+		fake.writeFile(t, "io", sampleIO())
+		info, err := getProcInfo(zap.NewNop().Sugar(), fake.proc(t), 42, -1, 21)
+		require.NoError(t, err)
+		require.Equal(t, tc.want, info.SliceId)
+	}
+}
