@@ -24,10 +24,36 @@ import (
 	"github.com/apache/cloudberry-command-center/internal/gp"
 )
 
+// Keep the session object as well as PID/command identity: a replaced session
+// must not inherit a sample collected for an earlier backend.
+type coordinatorProcfsIdentity struct {
+	session *gp.SessionInfo
+	pid     int64
+	ccnt    int32
+}
+
+func snapshotCoordinatorProcfsIdentity(sessions *gp.SessionsStorage) map[gp.SessionKey]coordinatorProcfsIdentity {
+	snapshot := make(map[gp.SessionKey]coordinatorProcfsIdentity)
+	if sessions == nil {
+		return snapshot
+	}
+	for key, info := range sessions.GetSessions() {
+		info.SessionLock.RLock()
+		activity := info.SessionData.GpStatInfo
+		ccnt := gp.GetRunningCcnt(&info.SessionData, pbm.RunningQueryType_RQT_TOP)
+		if activity != nil && len(info.SessionData.RunningQueries.Ccnts) > 0 && ccnt > 0 {
+			snapshot[key] = coordinatorProcfsIdentity{session: info, pid: int64(activity.Pid), ccnt: ccnt}
+		}
+		info.SessionLock.RUnlock()
+	}
+	return snapshot
+}
+
 // A simple-protocol QD title can precede CreateQueryDesc's command increment.
 // Correct only that one-step lag when collector state identifies a running
-// query on the same backend. Never change QE, idle, unknown or unrelated rows.
-func correlateCoordinatorProcfs(procs []*pbc.GpPidProcInfo, sessions *gp.SessionsStorage) {
+// query on the same backend before and after collection. Never change QE,
+// idle, unknown, unrelated or concurrently changed rows.
+func correlateCoordinatorProcfs(procs []*pbc.GpPidProcInfo, sessions *gp.SessionsStorage, before map[gp.SessionKey]coordinatorProcfsIdentity) {
 	if sessions == nil {
 		return
 	}
@@ -35,14 +61,19 @@ func correlateCoordinatorProcfs(procs []*pbc.GpPidProcInfo, sessions *gp.Session
 		if proc == nil || proc.GpSegmentId != -1 || proc.Ccnt < 0 || proc.State == "" || strings.HasPrefix(strings.ToLower(proc.State), "idle") {
 			continue
 		}
-		info, ok := sessions.GetSession(gp.SessionKey{SessID: int(proc.SessId)})
+		key := gp.SessionKey{SessID: int(proc.SessId)}
+		previous, captured := before[key]
+		if !captured {
+			continue
+		}
+		info, ok := sessions.GetSession(key)
 		if !ok {
 			continue
 		}
 		info.SessionLock.RLock()
 		activity := info.SessionData.GpStatInfo
 		ccnt := gp.GetRunningCcnt(&info.SessionData, pbm.RunningQueryType_RQT_TOP)
-		if activity != nil && int64(activity.Pid) == proc.Pid && len(info.SessionData.RunningQueries.Ccnts) > 0 && ccnt > 0 && proc.Ccnt == ccnt-1 {
+		if previous.session == info && previous.pid == proc.Pid && previous.ccnt == ccnt && activity != nil && int64(activity.Pid) == proc.Pid && len(info.SessionData.RunningQueries.Ccnts) > 0 && ccnt > 0 && proc.Ccnt == ccnt-1 {
 			proc.Ccnt = ccnt
 		}
 		info.SessionLock.RUnlock()

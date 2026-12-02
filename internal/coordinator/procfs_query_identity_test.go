@@ -53,8 +53,36 @@ func TestCoordinatorProcfsIdentity(t *testing.T) {
 				info.SessionData.RunningQueries.SetCurrentQuery(2, 0)
 			}
 			proc := &pbc.GpPidProcInfo{GpSegmentId: tc.segment, SessId: 10, Pid: tc.pid, Ccnt: tc.ccnt, State: tc.state}
-			correlateCoordinatorProcfs([]*pbc.GpPidProcInfo{proc}, s)
+			correlateCoordinatorProcfs([]*pbc.GpPidProcInfo{proc}, s, snapshotCoordinatorProcfsIdentity(s))
 			require.Equal(t, tc.want, proc.Ccnt)
+		})
+	}
+}
+
+func TestCoordinatorProcfsIdentityChangesDuringCollection(t *testing.T) {
+	for _, change := range []string{"next command", "completed", "backend changed", "started during collection"} {
+		t.Run(change, func(t *testing.T) {
+			s := gp.NewSessionsStorage(zap.NewNop().Sugar(), nil, nil)
+			require.NoError(t, s.RefreshSessionList([]*gp.GpStatActivity{{SessID: 10, Pid: 42, Usename: "test"}}, true))
+			info, ok := s.GetSession(gp.SessionKey{SessID: 10})
+			require.True(t, ok)
+			if change != "started during collection" {
+				info.SessionData.RunningQueries.SetCurrentQuery(2, 0)
+			}
+			before := snapshotCoordinatorProcfsIdentity(s)
+			proc := &pbc.GpPidProcInfo{GpSegmentId: -1, SessId: 10, Pid: 42, Ccnt: 2, State: "SELECT"}
+			info.SessionLock.Lock()
+			switch change {
+			case "next command", "started during collection":
+				info.SessionData.RunningQueries.SetCurrentQuery(3, 0)
+			case "completed":
+				info.SessionData.RunningQueries.Ccnts = nil
+			case "backend changed":
+				info.SessionData.GpStatInfo.Pid = 43
+			}
+			info.SessionLock.Unlock()
+			correlateCoordinatorProcfs([]*pbc.GpPidProcInfo{proc}, s, before)
+			require.Equal(t, int32(2), proc.Ccnt)
 		})
 	}
 }

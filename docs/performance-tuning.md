@@ -162,7 +162,7 @@ When enabled, the coordinator periodically queries each segment host for `/proc/
 - The cluster has many segment hosts and the extra gRPC calls add noticeable load.
 - You are running on a non-Linux platform where `/proc` is unavailable.
 
-The process inventory is refreshed at the same cadence as procfs samples. The query runtime matrix polls every five seconds while the query is running, but it can only display processes discovered by these samples. Queries shorter than the configured sampling interval may not appear. Coordinator command counts are reconciled only against an active collector query on the same backend when the process title lags by one.
+The process inventory is refreshed at the same cadence as procfs samples. The query runtime matrix polls every five seconds while the query is running, but it can only display processes discovered by these samples. Queries shorter than the configured sampling interval may not appear. Coordinator command counts are reconciled only against an active collector query on the same backend when the process title lags by one. The backend and command identity must remain unchanged from before collection through reconciliation; otherwise the original sample identity is retained. When the query is reported complete, the matrix fetches its data once more before stopping polling.
 
 **Adjust the interval** to balance freshness vs. load. A shorter interval gives more responsive EMA values but increases gRPC traffic to segment hosts.
 

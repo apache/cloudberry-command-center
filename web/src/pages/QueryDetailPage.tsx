@@ -88,7 +88,7 @@ function RuntimeMetricsMatrix({ ssid, ccnt, completed }: { ssid: number; ccnt: n
   const [selectedCellKey, setSelectedCell] = useState<{ sliceId: number; segindex: number } | null>(null);
   const { data, loading, error } = useApi(
     () => getQueryRunningMetrics(ssid, ccnt),
-    [ssid, ccnt],
+    [ssid, ccnt, completed],
     completed ? 0 : 5000,
   );
 
