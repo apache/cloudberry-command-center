@@ -18,7 +18,7 @@
 
 # Service architecture
 
-This document describes the **services**, **interfaces**, and **data flows** of the yagpcc (Yet Another Greenplum Command Center) system. For a high-level overview and diagram, see [Architecture overview](architecture.md). For the gRPC API reference, see [API description](API.md).
+This document describes the **services**, **interfaces**, and **data flows** of the Apache Cloudberry Command Center system. For a high-level overview and diagram, see [Architecture overview](architecture.md). For the gRPC API reference, see [API description](API.md).
 
 ---
 
@@ -26,32 +26,32 @@ This document describes the **services**, **interfaces**, and **data flows** of 
 
 | Component | Description |
 |-----------|--------------|
-| **Greenplum** | The database cluster: one Coordinator node and multiple Segment nodes. Queries are sent to the Coordinator and executed in parallel on Segments. |
-| **gp_stats_collector** | A Greenplum extension that runs inside each Coordinator and Segment process. It uses query execution hooks to capture telemetry (metrics, plan info, timing) and sends it to the local yagpcc agent. |
-| **yagpcc** | This project. A Go service that runs in two **roles**: **segment** (on each Segment host) and **coordinator** (on the Coordinator host). It receives telemetry, stores it, and (in coordinator role) aggregates it and exposes it to consumers. |
+| **Apache Cloudberry** | The database cluster: one Coordinator node and multiple Segment nodes. Queries are sent to the Coordinator and executed in parallel on Segments. |
+| **gp_stats_collector** | An Apache Cloudberry extension that runs inside each Coordinator and Segment process. It uses query execution hooks to capture telemetry (metrics, plan info, timing) and sends it to the local Command Center agent. |
+| **Command Center** | This project. A Go service that runs in two **roles**: **segment** (on each Segment host) and **coordinator** (on the Coordinator host). It receives telemetry, stores it, and (in coordinator role) aggregates it and exposes it to consumers. |
 
 ---
 
 ## Roles and deployment
 
-### yagpcc in segment role
+### Command Center in segment role
 
 - **Where:** One instance per **Segment host** (shared by all Segment processes on that host).
 - **Config:** `role: segment` in `yagpcc.yaml`. Example: `cmd/server/yagpcc_segment.yaml`.
 - **Responsibilities:**
   - Listen on a **Unix Domain Socket (UDS)** for gRPC calls from **gp_stats_collector** (same host).
   - Accept telemetry via **SetQueryInfo.SetMetricQuery** and store it in memory.
-  - Listen on a **TCP port** (e.g. `listen_port: 1432`) for gRPC calls from the **coordinator** yagpcc.
+  - Listen on a **TCP port** (e.g. `listen_port: 1432`) for gRPC calls from the **coordinator** Command Center.
   - Serve **GetQueryInfo.GetMetricQueries** so the coordinator can pull query/metric data.
 
-### yagpcc in coordinator role
+### Command Center in coordinator role
 
 - **Where:** One instance on the **Coordinator host**.
 - **Config:** `role: coordinator` in `yagpcc.yaml`, plus `coordinator_connection` and segment-pull settings. Example: `cmd/server/yagpcc_coordinator.yaml`.
 - **Responsibilities:**
   - Same as segment for **local** telemetry: UDS + **SetQueryInfo.SetMetricQuery**, store in memory.
-  - Connect to the Greenplum **Coordinator** via **libpq** to get cluster topology (Segment hosts and ports).
-  - Periodically **pull** from each Segment host’s yagpcc over TCP gRPC (**GetQueryInfo.GetMetricQueries**).
+  - Connect to the Apache Cloudberry **Coordinator** via **libpq** to get cluster topology (Segment hosts and ports).
+  - Periodically **pull** from each Segment host’s Command Center over TCP gRPC (**GetQueryInfo.GetMetricQueries**).
   - **Merge** segment data with local Coordinator data, build aggregates (sessions, queries, metrics).
   - Expose **GetGPInfo** and **ActionService** (sessions, queries, terminate, move to resource group) to external consumers over TCP gRPC.
 
@@ -59,7 +59,7 @@ This document describes the **services**, **interfaces**, and **data flows** of 
 
 ## Interfaces
 
-### 1. gp_stats_collector → local yagpcc (UDS, gRPC)
+### 1. gp_stats_collector → local Command Center (UDS, gRPC)
 
 | Aspect | Detail |
 |--------|--------|
@@ -67,12 +67,12 @@ This document describes the **services**, **interfaces**, and **data flows** of 
 | **Protocol** | gRPC. |
 | **Service** | **SetQueryInfo** (segment proto: `api/proto/agent_segment/yagpcc_set_service.proto`). |
 | **RPC** | **SetMetricQuery**: sends query status, keys, segment key, metrics (e.g. `SetQueryReq`). |
-| **Direction** | Collector (inside Greenplum) → yagpcc (same host). |
-| **Used by** | Both segment and coordinator yagpcc (for local Greenplum processes). |
+| **Direction** | Collector (inside Apache Cloudberry) → Command Center (same host). |
+| **Used by** | Both segment and coordinator Command Center (for local Apache Cloudberry processes). |
 
-Statistics are pushed as the query runs and when it finishes. If yagpcc is down or slow, the hook may drop data or timeout so that user queries are not blocked.
+Statistics are pushed as the query runs and when it finishes. If Command Center is down or slow, the hook may drop data or timeout so that user queries are not blocked.
 
-### 2. Coordinator yagpcc → Greenplum Coordinator (libpq)
+### 2. Coordinator Command Center → Apache Cloudberry Coordinator (libpq)
 
 | Aspect | Detail |
 |--------|--------|
@@ -82,7 +82,7 @@ Statistics are pushed as the query runs and when it finishes. If yagpcc is down 
 
 Used to discover where to pull segment data from.
 
-### 3. Coordinator yagpcc → Segment-host yagpcc (TCP, gRPC)
+### 3. Coordinator Command Center → Segment-host Command Center (TCP, gRPC)
 
 | Aspect | Detail |
 |--------|--------|
@@ -90,14 +90,14 @@ Used to discover where to pull segment data from.
 | **Protocol** | gRPC. |
 | **Service** | **GetQueryInfo** (segment proto: `api/proto/agent_segment/yagpcc_get_service.proto`). |
 | **RPC** | **GetMetricQueries**: coordinator sends optional filters (query keys, time range); segment returns **GetQueriesInfoResponse** (e.g. `QueryData` with metrics). |
-| **Direction** | Coordinator yagpcc → segment yagpcc (pull). |
+| **Direction** | Coordinator Command Center → segment Command Center (pull). |
 | **Frequency** | Configured by `segment_pull_rate_sec` and `segment_pull_threads` on the coordinator. |
-| **RPC** | **GetPidProcStat**: coordinator sends a `GetPidProcInfoReq` listing `(gp_segment_id, sess_id, pid)` triples discovered via `gp_dist_random('pg_stat_activity')` on the Greenplum coordinator; segment-host yagpcc reads `/proc/<pid>/{stat,status,io,cmdline}` and returns `GetPidProcInfoResponse` containing `GpPidProcInfo` per live process. Stateless on the segment. |
+| **RPC** | **GetPidProcStat**: coordinator sends a `GetPidProcInfoReq` listing `(gp_segment_id, sess_id, pid)` triples discovered via `gp_dist_random('pg_stat_activity')` on the Apache Cloudberry coordinator; segment-host Command Center reads `/proc/<pid>/{stat,status,io,cmdline}` and returns `GetPidProcInfoResponse` containing `GpPidProcInfo` per live process. Stateless on the segment. |
 | **Aggregation** | Coordinator sums deltas across segments per running query (cluster-wide CPU/RSS/IO right now) and feeds 5/15/30-minute EMAs per session and a single cluster-wide rollup. See [Per-process resource statistics](./proc-stats-flow.md). |
 
 Coordinator aggregates this with its own stored data to form a cluster-wide view.
 
-### 4. External consumers → Coordinator yagpcc (TCP, gRPC)
+### 4. External consumers → Coordinator Command Center (TCP, gRPC)
 
 | Aspect | Detail |
 |--------|--------|
@@ -105,11 +105,11 @@ Coordinator aggregates this with its own stored data to form a cluster-wide view
 | **Protocol** | gRPC. |
 | **Services** | **GetGPInfo** (sessions, queries, totals), **ActionService** (terminate query/session, move query to resource group). |
 | **Proto** | `api/proto/agent_coordinator/yagpcc_get_service.proto`, `api/proto/agent_coordinator/yagpcc_action_service.proto`. |
-| **Direction** | External clients → coordinator yagpcc. |
+| **Direction** | External clients → coordinator Command Center. |
 
 See [API description](API.md) for full request/response and metrics.
 
-### 5. External consumers → Coordinator yagpcc (HTTP, CSV)
+### 5. External consumers → Coordinator Command Center (HTTP, CSV)
 
 | Aspect | Detail |
 |--------|--------|
@@ -117,7 +117,7 @@ See [API description](API.md) for full request/response and metrics.
 | **Protocol** | HTTP/1.1. |
 | **Content-Type** | `text/csv; charset=utf-8`. |
 | **Endpoints** | `GET /csv/sessions`, `GET /csv/session`, `GET /csv/queries`, `GET /csv/query`, `GET /csv/total_sessions_stat`. |
-| **Direction** | External clients → coordinator yagpcc. |
+| **Direction** | External clients → coordinator Command Center. |
 | **Implementation** | `internal/httpcsv/handler.go` — constructs protobuf requests and delegates to the same `GetCoordinatorInfoServer` used by gRPC. No business logic duplication. |
 
 This HTTP service mirrors the gRPC **GetGPInfo** service but returns data in CSV format. It is useful for quick data export, spreadsheet integration, and scripting with `curl` or similar tools. Available only on the **coordinator** role when `csv_port > 0`.
@@ -129,31 +129,31 @@ See [API description — CSV HTTP API](API.md#csv-http-api) for endpoints, query
 ## Data flow summary
 
 ```
-Greenplum (Coordinator + Segments)
+Apache Cloudberry (Coordinator + Segments)
     → [hooks] → gp_stats_collector
-                    → [UDS gRPC SetQueryInfo] → local yagpcc (segment or coordinator)
+                    → [UDS gRPC SetQueryInfo] → local Command Center (segment or coordinator)
 
-Coordinator-host yagpcc
-    ← [libpq] Greenplum Coordinator (topology + gp_dist_random pg_stat_activity for PIDs)
-    ← [TCP gRPC GetQueryInfo.GetMetricQueries] Segment-host yagpcc instances
-    ← [TCP gRPC GetQueryInfo.GetPidProcStat] Segment-host yagpcc instances (procfs per PID)
+Coordinator-host Command Center
+    ← [libpq] Apache Cloudberry Coordinator (topology + gp_dist_random pg_stat_activity for PIDs)
+    ← [TCP gRPC GetQueryInfo.GetMetricQueries] Segment-host Command Center instances
+    ← [TCP gRPC GetQueryInfo.GetPidProcStat] Segment-host Command Center instances (procfs per PID)
     → [in-memory merge, EMA 5/15/30-min, aggregate]
     → [TCP gRPC GetGPInfo / ActionService] External consumers
     → [HTTP CSV /csv/*]                    External consumers (CSV export)
 ```
 
-- **Segment hosts:** Each segment-host yagpcc only has **local** data (its Segments). Data is **partial** per query.
-- **Coordinator host:** Coordinator yagpcc has **local** data (Coordinator process) plus **pulled** data from all Segment hosts. It **aggregates** (e.g. sum metrics, join by query/session keys) and serves the **full** view to consumers via gRPC and HTTP CSV.
+- **Segment hosts:** Each segment-host Command Center only has **local** data (its Segments). Data is **partial** per query.
+- **Coordinator host:** Coordinator Command Center has **local** data (Coordinator process) plus **pulled** data from all Segment hosts. It **aggregates** (e.g. sum metrics, join by query/session keys) and serves the **full** view to consumers via gRPC and HTTP CSV.
 
 ---
 
 ## Default listen ports and sockets
 
-The table below lists all network listeners that yagpcc opens, their default ports/paths, the config key to change them, and which roles use them. All TCP listeners bind to `[::1]` (IPv6 localhost) unless noted otherwise. Set a port to `0` to disable the corresponding listener.
+The table below lists all network listeners that Command Center opens, their default ports/paths, the config key to change them, and which roles use them. All TCP listeners bind to `[::1]` (IPv6 localhost) unless noted otherwise. Set a port to `0` to disable the corresponding listener.
 
 | Listener | Protocol | Default | Config key | Bind address | Role(s) | Purpose |
 |----------|----------|---------|------------|--------------|---------|---------|
-| **gRPC (TCP)** | gRPC over TCP | `1432` | `listen_port` | `:<port>` (all interfaces) | coordinator, segment | Main gRPC API: GetGPInfo, ActionService (coordinator); GetQueryInfo, SetQueryInfo, AgentControl (both). Segment-host yagpcc instances also serve GetPidProcStat here. |
+| **gRPC (TCP)** | gRPC over TCP | `1432` | `listen_port` | `:<port>` (all interfaces) | coordinator, segment | Main gRPC API: GetGPInfo, ActionService (coordinator); GetQueryInfo, SetQueryInfo, AgentControl (both). Segment-host Command Center instances also serve GetPidProcStat here. |
 | **gRPC (UDS)** | gRPC over Unix socket | `/tmp/yagpcc_agent.sock` | `socket_file` | Unix socket path | coordinator, segment | Same gRPC services as TCP, but over a local Unix Domain Socket. Used by gp_stats_collector on the same host. |
 | **UDS reader** | Custom protobuf over Unix socket | `/tmp/gpsc_agent.sock` | `uds_file` | Unix socket path | coordinator, segment | Alternative low-level UDS interface for receiving telemetry from gp_stats_collector. |
 | **Ping (HTTP)** | HTTP/1.1 | `1435` | `ping_port` | `[::1]:<port>` | coordinator | Health-check endpoint: `GET /ping`. Returns status based on background storage health. |
@@ -175,8 +175,8 @@ UDS /tmp/gpsc_agent.sock        — UDS   [coordinator + segment]
 
 ## Storage and lifecycle
 
-- **Segment yagpcc:** Keeps received metrics in **memory** (and may support clearing after send via GetMetricQueries options). No persistent database in this project.
-- **Coordinator yagpcc:** Keeps aggregated sessions, queries, and metrics in **memory**. External systems (e.g. dashboards, historical store) consume via GetGPInfo (gRPC or CSV) and may persist data themselves.
+- **Segment Command Center:** Keeps received metrics in **memory** (and may support clearing after send via GetMetricQueries options). No persistent database in this project.
+- **Coordinator Command Center:** Keeps aggregated sessions, queries, and metrics in **memory**. External systems (e.g. dashboards, historical store) consume via GetGPInfo (gRPC or CSV) and may persist data themselves.
 
 ### Query completion and archival
 

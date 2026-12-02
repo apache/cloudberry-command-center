@@ -98,7 +98,12 @@ export default function Layout() {
               letterSpacing: collapsed ? 0 : 1,
             }}
           >
-            {collapsed ? "🐘" : "🐘 YAGPCC"}
+            {collapsed ? "🐘" : (
+              <>
+                <span style={{ display: "block" }}>Apache Cloudberry</span>
+                <span style={{ display: "block", fontSize: 12, letterSpacing: 0 }}>Command Center</span>
+              </>
+            )}
           </span>
         </div>
 
@@ -184,7 +189,7 @@ export default function Layout() {
             borderTop: `1px solid ${c.border}`,
           }}
         >
-          YAGPCC — Yet Another Greenplum Command Center
+          Apache Cloudberry Command Center
         </Footer>
       </AntLayout>
     </AntLayout>

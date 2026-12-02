@@ -1,6 +1,6 @@
-# yagpcc
+# Apache Cloudberry (Incubating) Command Center
 
-**yagpcc** (Yet Another Greenplum Command Center) is a diagnostic and monitoring agent for [Greenplum](https://greenplum.org/) clusters. It collects query and session telemetry from the database (via the **gp_stats_collector** extension), aggregates it across Coordinator and Segment hosts, and exposes it over gRPC for real-time and historical use.
+**Apache Cloudberry Command Center** is a diagnostic and monitoring agent for [Apache Cloudberry](https://cloudberry.apache.org/) clusters. It collects query and session telemetry from the database (via the **gp_stats_collector** extension), aggregates it across Coordinator and Segment hosts, and exposes it over gRPC for real-time and historical use.
 
 ## Features
 
@@ -60,6 +60,8 @@ go build -o devbin/yagpcc ./cmd/server
 ```
 
 The binary is produced at `devbin/yagpcc`.
+The executable, `yagpcc.yaml` configuration filename, and existing `YAGPCC_*`
+environment variables retain their current names.
 
 ## Configuration
 
@@ -67,7 +69,7 @@ The application reads **`yagpcc.yaml`** from the current working directory by de
 
 Config files differ by role:
 
-- **Coordinator** — runs on the Greenplum coordinator host: connects to the cluster, pulls data from segments, and exposes the aggregated gRPC API. Requires `role: coordinator` and `coordinator_connection` (and typically `segment_pull_rate_sec`, `segment_pull_threads`).
+- **Coordinator** — runs on the Apache Cloudberry coordinator host: connects to the cluster, pulls data from segments, and exposes the aggregated gRPC API. Requires `role: coordinator` and `coordinator_connection` (and typically `segment_pull_rate_sec`, `segment_pull_threads`).
 - **Segment** — runs on each segment host: collects local metrics and serves them to the coordinator. Requires `role: segment` and `listen_port`.
 
 Example configs are in **`cmd/server/`**:
