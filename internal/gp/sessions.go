@@ -229,7 +229,7 @@ func GetStatus(blockSessID *int, waiting *bool, reason *string) string {
 		return "blocked"
 	}
 	if reason != nil {
-		if waiting != nil && *waiting && *reason == "resgroup" {
+		if waiting != nil && *waiting && (*reason == "resgroup" || *reason == "resqueue") {
 			return "waiting"
 		}
 		if waiting != nil && *waiting && *reason == "replication" {

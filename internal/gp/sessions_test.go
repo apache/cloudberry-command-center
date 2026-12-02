@@ -958,3 +958,27 @@ func TestSessionDescriptionsUseCoordinatorHost(t *testing.T) {
 		assert.Equal(t, host, query.Hostname)
 	}
 }
+
+func TestGetStatusFromWaitingReason(t *testing.T) {
+	blocker := 7
+	for _, tc := range []struct {
+		name    string
+		blocker *int
+		waiting bool
+		reason  string
+		want    string
+	}{
+		{name: "blocked by session", blocker: &blocker, want: "blocked"},
+		{name: "lock wait", waiting: true, reason: "lock", want: "blocked"},
+		{name: "resource group wait", waiting: true, reason: "resgroup", want: "waiting"},
+		{name: "resource queue wait", waiting: true, reason: "resqueue", want: "waiting"},
+		{name: "replication wait", waiting: true, reason: "replication", want: "waiting"},
+		{name: "idle client", reason: "", want: ""},
+		{name: "reason without waiting", reason: "lock", want: ""},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			waiting, reason := tc.waiting, tc.reason
+			assert.Equal(t, tc.want, GetStatus(tc.blocker, &waiting, &reason))
+		})
+	}
+}
