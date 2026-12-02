@@ -794,6 +794,11 @@ serialized using `protojson` with camelCase field names and zero-value fields in
 | `POST` | `/api/action/terminate-sessions` | `{"database": "mydb", "username": "user", "query_id": 0}` | Bulk terminate sessions |
 | `POST` | `/api/action/move-query-rsg` | `{"ssid": 42, "ccnt": 1, "resource_group_name": "rg1"}` | Move query to resource group |
 
+Single-session termination and query cancellation return gRPC `NotFound` (HTTP 404)
+when the database lookup finds no session. Bulk termination also returns `NotFound`
+when no sessions match the filters. A session that disappears after bulk selection
+is reported as a per-session error, alongside the other bulk results.
+
 ### Static Assets
 
 All non-API paths serve the embedded SPA frontend. Unknown paths fall back to `index.html`
