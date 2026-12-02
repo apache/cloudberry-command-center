@@ -27,7 +27,7 @@ This document describes the **services**, **interfaces**, and **data flows** of 
 | Component | Description |
 |-----------|--------------|
 | **Apache Cloudberry** | The database cluster: one Coordinator node and multiple Segment nodes. Queries are sent to the Coordinator and executed in parallel on Segments. |
-| **gp_stats_collector** | A Apache Cloudberry extension that runs inside each Coordinator and Segment process. It uses query execution hooks to capture telemetry (metrics, plan info, timing) and sends it to the local Command Center agent. |
+| **gp_stats_collector** | An Apache Cloudberry extension that runs inside each Coordinator and Segment process. It uses query execution hooks to capture telemetry (metrics, plan info, timing) and sends it to the local Command Center agent. |
 | **Command Center** | This project. A Go service that runs in two **roles**: **segment** (on each Segment host) and **coordinator** (on the Coordinator host). It receives telemetry, stores it, and (in coordinator role) aggregates it and exposes it to consumers. |
 
 ---
