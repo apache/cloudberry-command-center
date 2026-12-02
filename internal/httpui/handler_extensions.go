@@ -47,7 +47,7 @@ func (s *Server) handleGetExtensions(w http.ResponseWriter, r *http.Request) {
 	}
 
 	// Convert to the format expected by the frontend.
-	// Proto Extension has: name, owner, namespace, relocatable, version
+	// Proto Extension includes installed and default versions and a comment.
 	// Frontend PgExtensionInfo expects: name, defaultVersion, installedVersion, comment
 	databases := make([]map[string]interface{}, 0, len(resp.GetDatabases()))
 	for _, db := range resp.GetDatabases() {
@@ -55,9 +55,9 @@ func (s *Server) handleGetExtensions(w http.ResponseWriter, r *http.Request) {
 		for _, ext := range db.GetExtensions() {
 			extensions = append(extensions, map[string]interface{}{
 				"name":             ext.GetName(),
-				"defaultVersion":   "",
+				"defaultVersion":   ext.GetDefaultVersion(),
 				"installedVersion": ext.GetVersion(),
-				"comment":          "",
+				"comment":          ext.GetComment(),
 			})
 		}
 		databases = append(databases, map[string]interface{}{

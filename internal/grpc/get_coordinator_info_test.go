@@ -108,6 +108,8 @@ func TestGetGPExtensionsWithoutDatabaseName(t *testing.T) {
 						ExtNamespace:   "public",
 						ExtRelocatable: true,
 						ExtVersion:     "1.0",
+						DefaultVersion: "1.2",
+						Comment:        "extension description",
 					},
 				},
 			},
@@ -141,6 +143,15 @@ func TestGetGPExtensionsWithoutDatabaseName(t *testing.T) {
 	databaseNames := make([]string, 0, len(response.Databases))
 	for _, db := range response.Databases {
 		databaseNames = append(databaseNames, db.DatabaseName)
+		require.Len(t, db.Extensions, 1)
+		if db.DatabaseName == "db1" {
+			assert.Equal(t, "1.0", db.Extensions[0].GetVersion())
+			assert.Equal(t, "1.2", db.Extensions[0].GetDefaultVersion())
+			assert.Equal(t, "extension description", db.Extensions[0].GetComment())
+		} else {
+			assert.Empty(t, db.Extensions[0].GetDefaultVersion())
+			assert.Empty(t, db.Extensions[0].GetComment())
+		}
 	}
 	slices.Sort(databaseNames)
 	assert.Equal(t, []string{"db1", "db2"}, databaseNames)
