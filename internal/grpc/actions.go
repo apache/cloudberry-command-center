@@ -45,6 +45,10 @@ type ActionsServer struct {
 	// CancelBackend cancels the queries of a session, or terminates it when
 	// kill is true. Nil means gp.CancelQuery; tests replace it.
 	CancelBackend func(ctx context.Context, ssid int, kill bool) error
+
+	// ResourceManager returns the cluster's gp_resource_manager mode. Nil
+	// means gp.GetResourceManager; tests replace it.
+	ResourceManager func(ctx context.Context) (string, error)
 }
 
 func (s *ActionsServer) cancelBackend(ctx context.Context, ssid int, kill bool) error {
@@ -52,6 +56,13 @@ func (s *ActionsServer) cancelBackend(ctx context.Context, ssid int, kill bool) 
 		return s.CancelBackend(ctx, ssid, kill)
 	}
 	return gp.CancelQuery(ctx, ssid, kill)
+}
+
+func (s *ActionsServer) resourceManager(ctx context.Context) (string, error) {
+	if s.ResourceManager != nil {
+		return s.ResourceManager(ctx)
+	}
+	return gp.GetResourceManager(ctx)
 }
 
 // terminateSessionForbiddenReason returns a non-empty message if the session must not be terminated.
@@ -81,6 +92,12 @@ func (s *ActionsServer) MoveQueryToResourceGroup(ctx context.Context, in *pbm.Mo
 	}
 	if in.GetResourceGroupName() == "" {
 		return nil, fmt.Errorf("cannot move query to empty resource group")
+	}
+	// Moving a query only works with resource groups. When the mode cannot
+	// be read, let the move itself report the database error.
+	if mode, rmErr := s.resourceManager(ctx); rmErr == nil && !gp.UsesResourceGroups(mode) {
+		return nil, status.Errorf(codes.FailedPrecondition,
+			"cannot move query to a resource group: cluster uses gp_resource_manager=%s", mode)
 	}
 	start := time.Now()
 	err = gp.MoveQueryToResourceGroup(ctx, int(in.GetQueryKey().Ssid), in.GetResourceGroupName())

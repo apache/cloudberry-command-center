@@ -16,6 +16,8 @@
  * permissions and limitations under the License.
  */
 
+import { useResourceManager } from "../hooks/useResourceManager";
+import ResourceManagerNotice from "../components/ResourceManagerNotice";
 import { useParams, useNavigate } from "react-router-dom";
 import {
   Card,
@@ -245,6 +247,8 @@ function RuntimeMetricsMatrix({ ssid, ccnt }: { ssid: number; ccnt: number }) {
 }
 
 export default function QueryDetailPage() {
+  const resourceManager = useResourceManager();
+  const { usesResourceGroups } = resourceManager;
   const { ssid, ccnt } = useParams<{ ssid: string; ccnt: string }>();
   const { mode } = useTheme();
   const cbStyle = getCodeBlockStyle(mode);
@@ -279,6 +283,7 @@ export default function QueryDetailPage() {
   };
 
   const handleMoveRsg = async () => {
+    if (!usesResourceGroups) return;
     if (!rsgName.trim()) {
       message.warning("Please enter a resource group name");
       return;
@@ -296,6 +301,7 @@ export default function QueryDetailPage() {
 
   return (
     <div>
+      <ResourceManagerNotice mode={resourceManager.data?.resourceManager} error={resourceManager.error} />
       <Space style={{ marginBottom: 16 }}>
         <Button icon={<ArrowLeftOutlined />} onClick={() => navigate("/queries")}>
           Back to Queries
@@ -317,6 +323,7 @@ export default function QueryDetailPage() {
               extra={
                 <Space>
                   <Button
+                    disabled={!usesResourceGroups}
                     icon={<SwapOutlined />}
                     onClick={() => setMoveRsgVisible(true)}
                   >
@@ -341,9 +348,9 @@ export default function QueryDetailPage() {
                 </Descriptions.Item>
                 <Descriptions.Item label="User">{query.user}</Descriptions.Item>
                 <Descriptions.Item label="Database">{query.database}</Descriptions.Item>
-                <Descriptions.Item label="Resource Group">
+                {usesResourceGroups && (<Descriptions.Item label="Resource Group">
                   {query.rsgName}
-                </Descriptions.Item>
+                </Descriptions.Item>)}
                 <Descriptions.Item label="Host">{query.host}</Descriptions.Item>
                 <Descriptions.Item label="Cluster ID">{query.clusterId}</Descriptions.Item>
                 <Descriptions.Item label="Session ID">
@@ -431,9 +438,9 @@ export default function QueryDetailPage() {
                   <Descriptions.Item label="Database">
                     {query.queryInfo.databaseName}
                   </Descriptions.Item>
-                  <Descriptions.Item label="Resource Group">
+                  {usesResourceGroups && (<Descriptions.Item label="Resource Group">
                     {query.queryInfo.rsgname}
-                  </Descriptions.Item>
+                  </Descriptions.Item>)}
                   <Descriptions.Item label="Submit Time">
                     {query.queryInfo.submitTime}
                   </Descriptions.Item>

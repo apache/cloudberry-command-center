@@ -50,6 +50,7 @@ Service for querying Apache Cloudberry sessions, queries, and aggregate statisti
 | **GetGPQuery** | `GetGPQueryReq` | `GetGPQueryResponse` | Get full query data (query stat + per-segment metrics) by query key. |
 | **GetGPSession** | `GetGPSessionReq` | `GetGPSessionResponse` | Get a single session by session key. |
 | **GetTotalSessionsStat** | `GetTotalSessionsReq` | `GetTotalSessionsResponse` | Get aggregate session count by state. |
+| **GetResourceManager** | `GetResourceManagerReq` | `GetResourceManagerResponse` | Get active `gp_resource_manager` (`queue`, `group`, or `group-v2`). |
 | **GetGPExtensions** | `GetGPExtensionsReq` | `GetGPExtensionsResponse` | Get installed extensions for all databases. |
 | **ListDatabases** | `ListDatabasesReq` | `ListDatabasesResponse` | List available databases. |
 | **GetGPQueryRunningMatrics** | `GetGPQueryRunningMatricsReq` | `GetGPQueryRunningMatricsResponse` | Get procfs runtime metrics matrix (slice × segment) for a running query. |
@@ -99,6 +100,18 @@ Service for querying Apache Cloudberry sessions, queries, and aggregate statisti
 
 - **GetTotalSessionsReq**: empty.
 - **GetTotalSessionsResponse**: `sessions_stat` — `repeated SessionStat` (each has `state` string and `count` double).
+
+#### GetResourceManagerReq / GetResourceManagerResponse
+
+The request is empty. The response's `resource_manager` string contains the active
+coordinator setting. The lookup has a five-second timeout; database failures return
+`Unavailable`, while cancellation and deadlines retain their gRPC status codes.
+The HTTP `/api/resource-manager` endpoint delegates to this service and keeps its
+existing `resourceManager` JSON field.
+
+The lookup result is cached for one minute. `ActionService.MoveQueryToResourceGroup`
+uses it to reject requests with `FailedPrecondition` (HTTP 409 for
+`/api/action/move-query-rsg`) when the cluster does not use resource groups.
 
 #### GetGPExtensionsReq / GetGPExtensionsResponse
 
@@ -773,6 +786,7 @@ serialized using `protojson` with camelCase field names and zero-value fields in
 
 | Method | Path | Description |
 |--------|------|-------------|
+| `GET` | `/api/resource-manager` | Read `gp_resource_manager` from the active coordinator. Returns `{ "resourceManager": "queue" }`, `group`, or `group-v2`; returns HTTP 503 when detection fails. |
 | `GET` | `/api/sessions` | List sessions (same query params as CSV: `show_system`, `show_query_type`, `hide_empty_queries`, `page_size`, `page_token`, `sort`, `filter_*`) |
 | `GET` | `/api/session/{sess_id}` | Get a single session by session ID |
 | `GET` | `/api/queries` | List queries (query params: `page_size`, `page_token`, `sort`, `filter_*`) |

@@ -16,6 +16,8 @@
  * permissions and limitations under the License.
  */
 
+import { useResourceManager } from "../hooks/useResourceManager";
+import ResourceManagerNotice from "../components/ResourceManagerNotice";
 import { useParams, useNavigate } from "react-router-dom";
 import {
   Card,
@@ -46,6 +48,8 @@ import { getCodeBlockStyle } from "../theme";
 const { Title } = Typography;
 
 export default function SessionDetailPage() {
+  const resourceManager = useResourceManager();
+  const { usesResourceGroups } = resourceManager;
   const { sessId } = useParams<{ sessId: string }>();
   const { mode } = useTheme();
   const cbStyle = getCodeBlockStyle(mode);
@@ -96,6 +100,7 @@ export default function SessionDetailPage() {
 
   return (
     <div>
+      <ResourceManagerNotice mode={resourceManager.data?.resourceManager} error={resourceManager.error} />
       <Space style={{ marginBottom: 16 }}>
         <Button icon={<ArrowLeftOutlined />} onClick={() => navigate("/sessions")}>
           Back to Sessions
@@ -147,15 +152,15 @@ export default function SessionDetailPage() {
                 <Descriptions.Item label="Client Port">
                   {session.clientPort}
                 </Descriptions.Item>
-                <Descriptions.Item label="Resource Group">
+                {usesResourceGroups && (<Descriptions.Item label="Resource Group">
                   {session.rsgName}
-                </Descriptions.Item>
-                <Descriptions.Item label="Resource Group ID">
+                </Descriptions.Item>)}
+                {usesResourceGroups && (<Descriptions.Item label="Resource Group ID">
                   {session.rsgId || ""}
-                </Descriptions.Item>
-                <Descriptions.Item label="RSG Queue Duration">
+                </Descriptions.Item>)}
+                {usesResourceGroups && (<Descriptions.Item label="RSG Queue Duration">
                   {session.rsgQueueDuration}
-                </Descriptions.Item>
+                </Descriptions.Item>)}
                 <Descriptions.Item label="Wait Event Type">
                   {session.waitEventType}
                 </Descriptions.Item>
@@ -255,9 +260,9 @@ export default function SessionDetailPage() {
                   <Descriptions.Item label="Database">
                     {session.runningQueryInfo.databaseName}
                   </Descriptions.Item>
-                  <Descriptions.Item label="Resource Group">
+                  {usesResourceGroups && (<Descriptions.Item label="Resource Group">
                     {session.runningQueryInfo.rsgname}
-                  </Descriptions.Item>
+                  </Descriptions.Item>)}
                   <Descriptions.Item label="Submit Time">
                     {session.runningQueryInfo.submitTime}
                   </Descriptions.Item>

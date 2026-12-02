@@ -3559,6 +3559,87 @@ func (x *GetGPExtensionsResponse) GetDatabases() []*DatabaseExtensionsInfo {
 	return nil
 }
 
+type GetResourceManagerReq struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetResourceManagerReq) Reset() {
+	*x = GetResourceManagerReq{}
+	mi := &file_api_proto_agent_coordinator_yagpcc_get_service_proto_msgTypes[36]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetResourceManagerReq) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetResourceManagerReq) ProtoMessage() {}
+
+func (x *GetResourceManagerReq) ProtoReflect() protoreflect.Message {
+	mi := &file_api_proto_agent_coordinator_yagpcc_get_service_proto_msgTypes[36]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetResourceManagerReq.ProtoReflect.Descriptor instead.
+func (*GetResourceManagerReq) Descriptor() ([]byte, []int) {
+	return file_api_proto_agent_coordinator_yagpcc_get_service_proto_rawDescGZIP(), []int{36}
+}
+
+type GetResourceManagerResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Active gp_resource_manager setting: queue, group, or group-v2.
+	ResourceManager string `protobuf:"bytes,1,opt,name=resource_manager,json=resourceManager,proto3" json:"resource_manager,omitempty"`
+	unknownFields   protoimpl.UnknownFields
+	sizeCache       protoimpl.SizeCache
+}
+
+func (x *GetResourceManagerResponse) Reset() {
+	*x = GetResourceManagerResponse{}
+	mi := &file_api_proto_agent_coordinator_yagpcc_get_service_proto_msgTypes[37]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetResourceManagerResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetResourceManagerResponse) ProtoMessage() {}
+
+func (x *GetResourceManagerResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_api_proto_agent_coordinator_yagpcc_get_service_proto_msgTypes[37]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetResourceManagerResponse.ProtoReflect.Descriptor instead.
+func (*GetResourceManagerResponse) Descriptor() ([]byte, []int) {
+	return file_api_proto_agent_coordinator_yagpcc_get_service_proto_rawDescGZIP(), []int{37}
+}
+
+func (x *GetResourceManagerResponse) GetResourceManager() string {
+	if x != nil {
+		return x.ResourceManager
+	}
+	return ""
+}
+
 var File_api_proto_agent_coordinator_yagpcc_get_service_proto protoreflect.FileDescriptor
 
 const file_api_proto_agent_coordinator_yagpcc_get_service_proto_rawDesc = "" +
@@ -3793,7 +3874,10 @@ const file_api_proto_agent_coordinator_yagpcc_get_service_proto_rawDesc = "" +
 	"extensions\x12\x14\n" +
 	"\x05error\x18\x03 \x01(\tR\x05error\"W\n" +
 	"\x17GetGPExtensionsResponse\x12<\n" +
-	"\tdatabases\x18\x01 \x03(\v2\x1e.yagpcc.DatabaseExtensionsInfoR\tdatabases*\xbf\x02\n" +
+	"\tdatabases\x18\x01 \x03(\v2\x1e.yagpcc.DatabaseExtensionsInfoR\tdatabases\"\x17\n" +
+	"\x15GetResourceManagerReq\"G\n" +
+	"\x1aGetResourceManagerResponse\x12)\n" +
+	"\x10resource_manager\x18\x01 \x01(\tR\x0fresourceManager*\xbf\x02\n" +
 	"\x11ProcInfoFieldEnum\x12\x1f\n" +
 	"\x1bPROC_INFO_FIELD_UNSPECIFIED\x10\x00\x12\x17\n" +
 	"\x13PROC_INFO_FIELD_CPU\x10\x01\x12\x1e\n" +
@@ -4059,7 +4143,7 @@ const file_api_proto_agent_coordinator_yagpcc_get_service_proto_rawDesc = "" +
 	"\x14SESSION_FILTER_STATE\x10\x06\x12\x1a\n" +
 	"\x16SESSION_FILTER_RSGNAME\x10\a\x12\x1a\n" +
 	"\x16SESSION_FILTER_SESS_ID\x10\b\x12\x18\n" +
-	"\x14SESSION_FILTER_TM_ID\x10\t2\xba\a\n" +
+	"\x14SESSION_FILTER_TM_ID\x10\t2\x95\b\n" +
 	"\tGetGPInfo\x12J\n" +
 	"\rGetGPSessions\x12\x18.yagpcc.GetGPSessionsReq\x1a\x1d.yagpcc.GetGPSessionsResponse\"\x00\x12G\n" +
 	"\fGetGPSession\x12\x17.yagpcc.GetGPSessionReq\x1a\x1c.yagpcc.GetGPSessionResponse\"\x00\x12A\n" +
@@ -4072,7 +4156,8 @@ const file_api_proto_agent_coordinator_yagpcc_get_service_proto_rawDesc = "" +
 	"\x18GetGPQueryRunningMatrics\x12#.yagpcc.GetGPQueryRunningMatricsReq\x1a(.yagpcc.GetGPQueryRunningMatricsResponse\"\x00\x12k\n" +
 	"\x18GetGPHostsRunningQueries\x12#.yagpcc.GetGPHostsRunningQueriesReq\x1a(.yagpcc.GetGPHostsRunningQueriesResponse\"\x00\x12h\n" +
 	"\x17GetGPHostRunningQueries\x12\".yagpcc.GetGPHostRunningQueriesReq\x1a'.yagpcc.GetGPHostRunningQueriesResponse\"\x00\x12P\n" +
-	"\x10GetGpPidProcInfo\x12\x1b.yagpcc.GetGpPidProcInfoReq\x1a\x1d.yagpcc.GpPidProcInfoResponse\"\x00BoB\x13CoordinatorYAGPCCAGZXgithub.com/apache/cloudberry-command-center/api/proto/agent_coordinator;agentcoordinatorb\x06proto3"
+	"\x10GetGpPidProcInfo\x12\x1b.yagpcc.GetGpPidProcInfoReq\x1a\x1d.yagpcc.GpPidProcInfoResponse\"\x00\x12Y\n" +
+	"\x12GetResourceManager\x12\x1d.yagpcc.GetResourceManagerReq\x1a\".yagpcc.GetResourceManagerResponse\"\x00BoB\x13CoordinatorYAGPCCAGZXgithub.com/apache/cloudberry-command-center/api/proto/agent_coordinator;agentcoordinatorb\x06proto3"
 
 var (
 	file_api_proto_agent_coordinator_yagpcc_get_service_proto_rawDescOnce sync.Once
@@ -4087,7 +4172,7 @@ func file_api_proto_agent_coordinator_yagpcc_get_service_proto_rawDescGZIP() []b
 }
 
 var file_api_proto_agent_coordinator_yagpcc_get_service_proto_enumTypes = make([]protoimpl.EnumInfo, 6)
-var file_api_proto_agent_coordinator_yagpcc_get_service_proto_msgTypes = make([]protoimpl.MessageInfo, 36)
+var file_api_proto_agent_coordinator_yagpcc_get_service_proto_msgTypes = make([]protoimpl.MessageInfo, 38)
 var file_api_proto_agent_coordinator_yagpcc_get_service_proto_goTypes = []any{
 	(ProcInfoFieldEnum)(0),                   // 0: yagpcc.ProcInfoFieldEnum
 	(RunningQueryType)(0),                    // 1: yagpcc.RunningQueryType
@@ -4131,84 +4216,86 @@ var file_api_proto_agent_coordinator_yagpcc_get_service_proto_goTypes = []any{
 	(*Extension)(nil),                        // 39: yagpcc.Extension
 	(*DatabaseExtensionsInfo)(nil),           // 40: yagpcc.DatabaseExtensionsInfo
 	(*GetGPExtensionsResponse)(nil),          // 41: yagpcc.GetGPExtensionsResponse
-	(*common.QueryKey)(nil),                  // 42: yagpcc.QueryKey
-	(*common.GpPidProcInfo)(nil),             // 43: yagpcc.GpPidProcInfo
-	(*common.RuntimeMetrics)(nil),            // 44: yagpcc.RuntimeMetrics
-	(*common.Skew)(nil),                      // 45: yagpcc.Skew
-	(*common.DataQuality)(nil),               // 46: yagpcc.DataQuality
-	(*common.SessionState)(nil),              // 47: yagpcc.SessionState
-	(*common.SessionKey)(nil),                // 48: yagpcc.SessionKey
-	(*timestamppb.Timestamp)(nil),            // 49: google.protobuf.Timestamp
-	(*common.QueryInfo)(nil),                 // 50: yagpcc.QueryInfo
-	(common.QueryStatus)(0),                  // 51: yagpcc.QueryStatus
-	(*common.GPMetrics)(nil),                 // 52: yagpcc.GPMetrics
-	(*common.AggregatedMetrics)(nil),         // 53: yagpcc.AggregatedMetrics
-	(*common.SegmentKey)(nil),                // 54: yagpcc.SegmentKey
+	(*GetResourceManagerReq)(nil),            // 42: yagpcc.GetResourceManagerReq
+	(*GetResourceManagerResponse)(nil),       // 43: yagpcc.GetResourceManagerResponse
+	(*common.QueryKey)(nil),                  // 44: yagpcc.QueryKey
+	(*common.GpPidProcInfo)(nil),             // 45: yagpcc.GpPidProcInfo
+	(*common.RuntimeMetrics)(nil),            // 46: yagpcc.RuntimeMetrics
+	(*common.Skew)(nil),                      // 47: yagpcc.Skew
+	(*common.DataQuality)(nil),               // 48: yagpcc.DataQuality
+	(*common.SessionState)(nil),              // 49: yagpcc.SessionState
+	(*common.SessionKey)(nil),                // 50: yagpcc.SessionKey
+	(*timestamppb.Timestamp)(nil),            // 51: google.protobuf.Timestamp
+	(*common.QueryInfo)(nil),                 // 52: yagpcc.QueryInfo
+	(common.QueryStatus)(0),                  // 53: yagpcc.QueryStatus
+	(*common.GPMetrics)(nil),                 // 54: yagpcc.GPMetrics
+	(*common.AggregatedMetrics)(nil),         // 55: yagpcc.AggregatedMetrics
+	(*common.SegmentKey)(nil),                // 56: yagpcc.SegmentKey
 }
 var file_api_proto_agent_coordinator_yagpcc_get_service_proto_depIdxs = []int32{
 	0,  // 0: yagpcc.ProcInfoFieldWrapper.field:type_name -> yagpcc.ProcInfoFieldEnum
 	3,  // 1: yagpcc.ProcInfoFieldWrapper.order:type_name -> yagpcc.SortOrder
-	42, // 2: yagpcc.GetGpPidProcInfoReq.query_key:type_name -> yagpcc.QueryKey
+	44, // 2: yagpcc.GetGpPidProcInfoReq.query_key:type_name -> yagpcc.QueryKey
 	6,  // 3: yagpcc.GetGpPidProcInfoReq.field:type_name -> yagpcc.ProcInfoFieldWrapper
-	43, // 4: yagpcc.GpPidProcInfoResponse.pid_proc_data:type_name -> yagpcc.GpPidProcInfo
-	42, // 5: yagpcc.GetGPQueryRunningMatricsReq.query_key:type_name -> yagpcc.QueryKey
-	44, // 6: yagpcc.CellMetrics.runtime_metrics:type_name -> yagpcc.RuntimeMetrics
+	45, // 4: yagpcc.GpPidProcInfoResponse.pid_proc_data:type_name -> yagpcc.GpPidProcInfo
+	44, // 5: yagpcc.GetGPQueryRunningMatricsReq.query_key:type_name -> yagpcc.QueryKey
+	46, // 6: yagpcc.CellMetrics.runtime_metrics:type_name -> yagpcc.RuntimeMetrics
 	10, // 7: yagpcc.GetGPQueryRunningMatricsResponse.cell_metrics:type_name -> yagpcc.CellMetrics
-	45, // 8: yagpcc.GetGPQueryRunningMatricsResponse.skew:type_name -> yagpcc.Skew
-	46, // 9: yagpcc.GetGPQueryRunningMatricsResponse.data_quality:type_name -> yagpcc.DataQuality
-	45, // 10: yagpcc.RunningHostInfo.skew:type_name -> yagpcc.Skew
-	46, // 11: yagpcc.RunningHostInfo.data_quality:type_name -> yagpcc.DataQuality
+	47, // 8: yagpcc.GetGPQueryRunningMatricsResponse.skew:type_name -> yagpcc.Skew
+	48, // 9: yagpcc.GetGPQueryRunningMatricsResponse.data_quality:type_name -> yagpcc.DataQuality
+	47, // 10: yagpcc.RunningHostInfo.skew:type_name -> yagpcc.Skew
+	48, // 11: yagpcc.RunningHostInfo.data_quality:type_name -> yagpcc.DataQuality
 	13, // 12: yagpcc.GetGPHostsRunningQueriesResponse.hosts:type_name -> yagpcc.RunningHostInfo
-	42, // 13: yagpcc.RunningQueryInfo.query_key:type_name -> yagpcc.QueryKey
-	44, // 14: yagpcc.RunningQueryInfo.runtime_metrics:type_name -> yagpcc.RuntimeMetrics
-	45, // 15: yagpcc.RunningQueryInfo.skew:type_name -> yagpcc.Skew
-	46, // 16: yagpcc.RunningQueryInfo.data_quality:type_name -> yagpcc.DataQuality
+	44, // 13: yagpcc.RunningQueryInfo.query_key:type_name -> yagpcc.QueryKey
+	46, // 14: yagpcc.RunningQueryInfo.runtime_metrics:type_name -> yagpcc.RuntimeMetrics
+	47, // 15: yagpcc.RunningQueryInfo.skew:type_name -> yagpcc.Skew
+	48, // 16: yagpcc.RunningQueryInfo.data_quality:type_name -> yagpcc.DataQuality
 	16, // 17: yagpcc.GetGPHostRunningQueriesResponse.queries:type_name -> yagpcc.RunningQueryInfo
-	46, // 18: yagpcc.GetGPHostRunningQueriesResponse.data_quality:type_name -> yagpcc.DataQuality
+	48, // 18: yagpcc.GetGPHostRunningQueriesResponse.data_quality:type_name -> yagpcc.DataQuality
 	33, // 19: yagpcc.GetGPQueriesReq.field:type_name -> yagpcc.SessionFieldWrapper
 	34, // 20: yagpcc.GetGPQueriesReq.filter:type_name -> yagpcc.SessionFilter
 	20, // 21: yagpcc.GetTotalSessionsResponse.sessions_stat:type_name -> yagpcc.SessionStat
 	33, // 22: yagpcc.GetGPSessionsReq.field:type_name -> yagpcc.SessionFieldWrapper
 	34, // 23: yagpcc.GetGPSessionsReq.filter:type_name -> yagpcc.SessionFilter
 	1,  // 24: yagpcc.GetGPSessionsReq.show_query_type:type_name -> yagpcc.RunningQueryType
-	47, // 25: yagpcc.GetGPSessionsResponse.sessions_state:type_name -> yagpcc.SessionState
-	42, // 26: yagpcc.GetGPQueryReq.query_key:type_name -> yagpcc.QueryKey
+	49, // 25: yagpcc.GetGPSessionsResponse.sessions_state:type_name -> yagpcc.SessionState
+	44, // 26: yagpcc.GetGPQueryReq.query_key:type_name -> yagpcc.QueryKey
 	28, // 27: yagpcc.GetGPQueryResponse.queries_data:type_name -> yagpcc.TotalQueryData
-	48, // 28: yagpcc.GetGPSessionReq.session_key:type_name -> yagpcc.SessionKey
-	47, // 29: yagpcc.GetGPSessionResponse.sessions_state:type_name -> yagpcc.SessionState
+	50, // 28: yagpcc.GetGPSessionReq.session_key:type_name -> yagpcc.SessionKey
+	49, // 29: yagpcc.GetGPSessionResponse.sessions_state:type_name -> yagpcc.SessionState
 	29, // 30: yagpcc.TotalQueryData.query_stat:type_name -> yagpcc.QueryStat
 	31, // 31: yagpcc.TotalQueryData.segment_query_metrics:type_name -> yagpcc.SegmentMetrics
-	49, // 32: yagpcc.QueryStat.collect_time:type_name -> google.protobuf.Timestamp
-	42, // 33: yagpcc.QueryStat.query_key:type_name -> yagpcc.QueryKey
-	50, // 34: yagpcc.QueryStat.query_info:type_name -> yagpcc.QueryInfo
+	51, // 32: yagpcc.QueryStat.collect_time:type_name -> google.protobuf.Timestamp
+	44, // 33: yagpcc.QueryStat.query_key:type_name -> yagpcc.QueryKey
+	52, // 34: yagpcc.QueryStat.query_info:type_name -> yagpcc.QueryInfo
 	2,  // 35: yagpcc.QueryStat.stat_kind:type_name -> yagpcc.StatKind
-	51, // 36: yagpcc.QueryStat.query_status:type_name -> yagpcc.QueryStatus
-	49, // 37: yagpcc.QueryStat.start_time:type_name -> google.protobuf.Timestamp
-	49, // 38: yagpcc.QueryStat.end_time:type_name -> google.protobuf.Timestamp
-	52, // 39: yagpcc.QueryStat.total_query_metrics:type_name -> yagpcc.GPMetrics
-	53, // 40: yagpcc.QueryStat.aggregated_metrics:type_name -> yagpcc.AggregatedMetrics
-	45, // 41: yagpcc.QueryStat.skew:type_name -> yagpcc.Skew
-	46, // 42: yagpcc.QueryStat.data_quality:type_name -> yagpcc.DataQuality
-	42, // 43: yagpcc.QueryStatWrite.query_key:type_name -> yagpcc.QueryKey
-	50, // 44: yagpcc.QueryStatWrite.query_info:type_name -> yagpcc.QueryInfo
+	53, // 36: yagpcc.QueryStat.query_status:type_name -> yagpcc.QueryStatus
+	51, // 37: yagpcc.QueryStat.start_time:type_name -> google.protobuf.Timestamp
+	51, // 38: yagpcc.QueryStat.end_time:type_name -> google.protobuf.Timestamp
+	54, // 39: yagpcc.QueryStat.total_query_metrics:type_name -> yagpcc.GPMetrics
+	55, // 40: yagpcc.QueryStat.aggregated_metrics:type_name -> yagpcc.AggregatedMetrics
+	47, // 41: yagpcc.QueryStat.skew:type_name -> yagpcc.Skew
+	48, // 42: yagpcc.QueryStat.data_quality:type_name -> yagpcc.DataQuality
+	44, // 43: yagpcc.QueryStatWrite.query_key:type_name -> yagpcc.QueryKey
+	52, // 44: yagpcc.QueryStatWrite.query_info:type_name -> yagpcc.QueryInfo
 	2,  // 45: yagpcc.QueryStatWrite.stat_kind:type_name -> yagpcc.StatKind
-	51, // 46: yagpcc.QueryStatWrite.query_status:type_name -> yagpcc.QueryStatus
-	52, // 47: yagpcc.QueryStatWrite.total_query_metrics:type_name -> yagpcc.GPMetrics
-	53, // 48: yagpcc.QueryStatWrite.aggregated_metrics:type_name -> yagpcc.AggregatedMetrics
-	49, // 49: yagpcc.SegmentMetrics.collect_time:type_name -> google.protobuf.Timestamp
-	54, // 50: yagpcc.SegmentMetrics.segment_key:type_name -> yagpcc.SegmentKey
-	51, // 51: yagpcc.SegmentMetrics.query_status:type_name -> yagpcc.QueryStatus
-	49, // 52: yagpcc.SegmentMetrics.start_time:type_name -> google.protobuf.Timestamp
-	49, // 53: yagpcc.SegmentMetrics.end_time:type_name -> google.protobuf.Timestamp
-	52, // 54: yagpcc.SegmentMetrics.segment_metrics:type_name -> yagpcc.GPMetrics
-	42, // 55: yagpcc.SegmentMetrics.query_key:type_name -> yagpcc.QueryKey
-	50, // 56: yagpcc.SegmentMetrics.query_info:type_name -> yagpcc.QueryInfo
-	45, // 57: yagpcc.SegmentMetrics.skew:type_name -> yagpcc.Skew
-	54, // 58: yagpcc.SegmentMetricsWrite.segment_key:type_name -> yagpcc.SegmentKey
-	51, // 59: yagpcc.SegmentMetricsWrite.query_status:type_name -> yagpcc.QueryStatus
-	52, // 60: yagpcc.SegmentMetricsWrite.segment_metrics:type_name -> yagpcc.GPMetrics
-	42, // 61: yagpcc.SegmentMetricsWrite.query_key:type_name -> yagpcc.QueryKey
-	50, // 62: yagpcc.SegmentMetricsWrite.query_info:type_name -> yagpcc.QueryInfo
+	53, // 46: yagpcc.QueryStatWrite.query_status:type_name -> yagpcc.QueryStatus
+	54, // 47: yagpcc.QueryStatWrite.total_query_metrics:type_name -> yagpcc.GPMetrics
+	55, // 48: yagpcc.QueryStatWrite.aggregated_metrics:type_name -> yagpcc.AggregatedMetrics
+	51, // 49: yagpcc.SegmentMetrics.collect_time:type_name -> google.protobuf.Timestamp
+	56, // 50: yagpcc.SegmentMetrics.segment_key:type_name -> yagpcc.SegmentKey
+	53, // 51: yagpcc.SegmentMetrics.query_status:type_name -> yagpcc.QueryStatus
+	51, // 52: yagpcc.SegmentMetrics.start_time:type_name -> google.protobuf.Timestamp
+	51, // 53: yagpcc.SegmentMetrics.end_time:type_name -> google.protobuf.Timestamp
+	54, // 54: yagpcc.SegmentMetrics.segment_metrics:type_name -> yagpcc.GPMetrics
+	44, // 55: yagpcc.SegmentMetrics.query_key:type_name -> yagpcc.QueryKey
+	52, // 56: yagpcc.SegmentMetrics.query_info:type_name -> yagpcc.QueryInfo
+	47, // 57: yagpcc.SegmentMetrics.skew:type_name -> yagpcc.Skew
+	56, // 58: yagpcc.SegmentMetricsWrite.segment_key:type_name -> yagpcc.SegmentKey
+	53, // 59: yagpcc.SegmentMetricsWrite.query_status:type_name -> yagpcc.QueryStatus
+	54, // 60: yagpcc.SegmentMetricsWrite.segment_metrics:type_name -> yagpcc.GPMetrics
+	44, // 61: yagpcc.SegmentMetricsWrite.query_key:type_name -> yagpcc.QueryKey
+	52, // 62: yagpcc.SegmentMetricsWrite.query_info:type_name -> yagpcc.QueryInfo
 	4,  // 63: yagpcc.SessionFieldWrapper.field_name:type_name -> yagpcc.SessionField
 	3,  // 64: yagpcc.SessionFieldWrapper.order:type_name -> yagpcc.SortOrder
 	5,  // 65: yagpcc.SessionFilter.field_name:type_name -> yagpcc.SessionFilterEnum
@@ -4226,19 +4313,21 @@ var file_api_proto_agent_coordinator_yagpcc_get_service_proto_depIdxs = []int32{
 	12, // 77: yagpcc.GetGPInfo.GetGPHostsRunningQueries:input_type -> yagpcc.GetGPHostsRunningQueriesReq
 	15, // 78: yagpcc.GetGPInfo.GetGPHostRunningQueries:input_type -> yagpcc.GetGPHostRunningQueriesReq
 	7,  // 79: yagpcc.GetGPInfo.GetGpPidProcInfo:input_type -> yagpcc.GetGpPidProcInfoReq
-	23, // 80: yagpcc.GetGPInfo.GetGPSessions:output_type -> yagpcc.GetGPSessionsResponse
-	27, // 81: yagpcc.GetGPInfo.GetGPSession:output_type -> yagpcc.GetGPSessionResponse
-	25, // 82: yagpcc.GetGPInfo.GetGPQuery:output_type -> yagpcc.GetGPQueryResponse
-	23, // 83: yagpcc.GetGPInfo.GetGPQueries:output_type -> yagpcc.GetGPSessionsResponse
-	21, // 84: yagpcc.GetGPInfo.GetTotalSessionsStat:output_type -> yagpcc.GetTotalSessionsResponse
-	41, // 85: yagpcc.GetGPInfo.GetGPExtensions:output_type -> yagpcc.GetGPExtensionsResponse
-	38, // 86: yagpcc.GetGPInfo.ListDatabases:output_type -> yagpcc.ListDatabasesResponse
-	11, // 87: yagpcc.GetGPInfo.GetGPQueryRunningMatrics:output_type -> yagpcc.GetGPQueryRunningMatricsResponse
-	14, // 88: yagpcc.GetGPInfo.GetGPHostsRunningQueries:output_type -> yagpcc.GetGPHostsRunningQueriesResponse
-	17, // 89: yagpcc.GetGPInfo.GetGPHostRunningQueries:output_type -> yagpcc.GetGPHostRunningQueriesResponse
-	8,  // 90: yagpcc.GetGPInfo.GetGpPidProcInfo:output_type -> yagpcc.GpPidProcInfoResponse
-	80, // [80:91] is the sub-list for method output_type
-	69, // [69:80] is the sub-list for method input_type
+	42, // 80: yagpcc.GetGPInfo.GetResourceManager:input_type -> yagpcc.GetResourceManagerReq
+	23, // 81: yagpcc.GetGPInfo.GetGPSessions:output_type -> yagpcc.GetGPSessionsResponse
+	27, // 82: yagpcc.GetGPInfo.GetGPSession:output_type -> yagpcc.GetGPSessionResponse
+	25, // 83: yagpcc.GetGPInfo.GetGPQuery:output_type -> yagpcc.GetGPQueryResponse
+	23, // 84: yagpcc.GetGPInfo.GetGPQueries:output_type -> yagpcc.GetGPSessionsResponse
+	21, // 85: yagpcc.GetGPInfo.GetTotalSessionsStat:output_type -> yagpcc.GetTotalSessionsResponse
+	41, // 86: yagpcc.GetGPInfo.GetGPExtensions:output_type -> yagpcc.GetGPExtensionsResponse
+	38, // 87: yagpcc.GetGPInfo.ListDatabases:output_type -> yagpcc.ListDatabasesResponse
+	11, // 88: yagpcc.GetGPInfo.GetGPQueryRunningMatrics:output_type -> yagpcc.GetGPQueryRunningMatricsResponse
+	14, // 89: yagpcc.GetGPInfo.GetGPHostsRunningQueries:output_type -> yagpcc.GetGPHostsRunningQueriesResponse
+	17, // 90: yagpcc.GetGPInfo.GetGPHostRunningQueries:output_type -> yagpcc.GetGPHostRunningQueriesResponse
+	8,  // 91: yagpcc.GetGPInfo.GetGpPidProcInfo:output_type -> yagpcc.GpPidProcInfoResponse
+	43, // 92: yagpcc.GetGPInfo.GetResourceManager:output_type -> yagpcc.GetResourceManagerResponse
+	81, // [81:93] is the sub-list for method output_type
+	69, // [69:81] is the sub-list for method input_type
 	69, // [69:69] is the sub-list for extension type_name
 	69, // [69:69] is the sub-list for extension extendee
 	0,  // [0:69] is the sub-list for field type_name
@@ -4256,7 +4345,7 @@ func file_api_proto_agent_coordinator_yagpcc_get_service_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_api_proto_agent_coordinator_yagpcc_get_service_proto_rawDesc), len(file_api_proto_agent_coordinator_yagpcc_get_service_proto_rawDesc)),
 			NumEnums:      6,
-			NumMessages:   36,
+			NumMessages:   38,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

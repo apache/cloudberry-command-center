@@ -246,6 +246,10 @@ func (s *Server) handleMoveQueryToResourceGroup(w http.ResponseWriter, r *http.R
 	_, err := s.actionServer.MoveQueryToResourceGroup(r.Context(), req)
 	if err != nil {
 		s.logger.Errorf("UI MoveQueryToResourceGroup error: %v", err)
+		if status.Code(err) == codes.FailedPrecondition {
+			writeJSONError(w, http.StatusConflict, status.Convert(err).Message())
+			return
+		}
 		writeJSONError(w, http.StatusInternalServerError, fmt.Sprintf("error: %v", err))
 		return
 	}

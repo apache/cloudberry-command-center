@@ -46,6 +46,7 @@ const (
 	GetGPInfo_GetGPHostsRunningQueries_FullMethodName = "/yagpcc.GetGPInfo/GetGPHostsRunningQueries"
 	GetGPInfo_GetGPHostRunningQueries_FullMethodName  = "/yagpcc.GetGPInfo/GetGPHostRunningQueries"
 	GetGPInfo_GetGpPidProcInfo_FullMethodName         = "/yagpcc.GetGPInfo/GetGpPidProcInfo"
+	GetGPInfo_GetResourceManager_FullMethodName       = "/yagpcc.GetGPInfo/GetResourceManager"
 )
 
 // GetGPInfoClient is the client API for GetGPInfo service.
@@ -63,6 +64,7 @@ type GetGPInfoClient interface {
 	GetGPHostsRunningQueries(ctx context.Context, in *GetGPHostsRunningQueriesReq, opts ...grpc.CallOption) (*GetGPHostsRunningQueriesResponse, error)
 	GetGPHostRunningQueries(ctx context.Context, in *GetGPHostRunningQueriesReq, opts ...grpc.CallOption) (*GetGPHostRunningQueriesResponse, error)
 	GetGpPidProcInfo(ctx context.Context, in *GetGpPidProcInfoReq, opts ...grpc.CallOption) (*GpPidProcInfoResponse, error)
+	GetResourceManager(ctx context.Context, in *GetResourceManagerReq, opts ...grpc.CallOption) (*GetResourceManagerResponse, error)
 }
 
 type getGPInfoClient struct {
@@ -183,6 +185,16 @@ func (c *getGPInfoClient) GetGpPidProcInfo(ctx context.Context, in *GetGpPidProc
 	return out, nil
 }
 
+func (c *getGPInfoClient) GetResourceManager(ctx context.Context, in *GetResourceManagerReq, opts ...grpc.CallOption) (*GetResourceManagerResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(GetResourceManagerResponse)
+	err := c.cc.Invoke(ctx, GetGPInfo_GetResourceManager_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 // GetGPInfoServer is the server API for GetGPInfo service.
 // All implementations must embed UnimplementedGetGPInfoServer
 // for forward compatibility.
@@ -198,6 +210,7 @@ type GetGPInfoServer interface {
 	GetGPHostsRunningQueries(context.Context, *GetGPHostsRunningQueriesReq) (*GetGPHostsRunningQueriesResponse, error)
 	GetGPHostRunningQueries(context.Context, *GetGPHostRunningQueriesReq) (*GetGPHostRunningQueriesResponse, error)
 	GetGpPidProcInfo(context.Context, *GetGpPidProcInfoReq) (*GpPidProcInfoResponse, error)
+	GetResourceManager(context.Context, *GetResourceManagerReq) (*GetResourceManagerResponse, error)
 	mustEmbedUnimplementedGetGPInfoServer()
 }
 
@@ -240,6 +253,9 @@ func (UnimplementedGetGPInfoServer) GetGPHostRunningQueries(context.Context, *Ge
 }
 func (UnimplementedGetGPInfoServer) GetGpPidProcInfo(context.Context, *GetGpPidProcInfoReq) (*GpPidProcInfoResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method GetGpPidProcInfo not implemented")
+}
+func (UnimplementedGetGPInfoServer) GetResourceManager(context.Context, *GetResourceManagerReq) (*GetResourceManagerResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method GetResourceManager not implemented")
 }
 func (UnimplementedGetGPInfoServer) mustEmbedUnimplementedGetGPInfoServer() {}
 func (UnimplementedGetGPInfoServer) testEmbeddedByValue()                   {}
@@ -460,6 +476,24 @@ func _GetGPInfo_GetGpPidProcInfo_Handler(srv interface{}, ctx context.Context, d
 	return interceptor(ctx, in, info, handler)
 }
 
+func _GetGPInfo_GetResourceManager_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(GetResourceManagerReq)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(GetGPInfoServer).GetResourceManager(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: GetGPInfo_GetResourceManager_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(GetGPInfoServer).GetResourceManager(ctx, req.(*GetResourceManagerReq))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 // GetGPInfo_ServiceDesc is the grpc.ServiceDesc for GetGPInfo service.
 // It's only intended for direct use with grpc.RegisterService,
 // and not to be introspected or modified (even as a copy)
@@ -510,6 +544,10 @@ var GetGPInfo_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "GetGpPidProcInfo",
 			Handler:    _GetGPInfo_GetGpPidProcInfo_Handler,
+		},
+		{
+			MethodName: "GetResourceManager",
+			Handler:    _GetGPInfo_GetResourceManager_Handler,
 		},
 	},
 	Streams:  []grpc.StreamDesc{},

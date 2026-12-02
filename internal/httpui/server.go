@@ -26,18 +26,22 @@
 package httpui
 
 import (
+	"context"
+	"fmt"
 	"net/http"
 
+	pbm "github.com/apache/cloudberry-command-center/api/proto/agent_coordinator"
 	ygrpc "github.com/apache/cloudberry-command-center/internal/grpc"
 	"go.uber.org/zap"
 )
 
 // Server serves the web UI and its JSON API.
 type Server struct {
-	logger       *zap.SugaredLogger
-	grpcServer   *ygrpc.GetCoordinatorInfoServer
-	actionServer *ygrpc.ActionsServer
-	clusterID    string
+	logger          *zap.SugaredLogger
+	grpcServer      *ygrpc.GetCoordinatorInfoServer
+	actionServer    *ygrpc.ActionsServer
+	clusterID       string
+	resourceManager func(context.Context) (string, error)
 }
 
 // NewServer creates a new UI server that delegates data retrieval to the given
@@ -53,12 +57,23 @@ func NewServer(
 		grpcServer:   grpcServer,
 		actionServer: actionServer,
 		clusterID:    clusterID,
+		resourceManager: func(ctx context.Context) (string, error) {
+			if grpcServer == nil {
+				return "", fmt.Errorf("coordinator service is not initialized")
+			}
+			response, err := grpcServer.GetResourceManager(ctx, &pbm.GetResourceManagerReq{})
+			if err != nil {
+				return "", err
+			}
+			return response.GetResourceManager(), nil
+		},
 	}
 }
 
 // RegisterRoutes registers all UI and API routes on the given mux.
 func (s *Server) RegisterRoutes(mux *http.ServeMux) {
 	// JSON API — read endpoints
+	mux.HandleFunc("/api/resource-manager", s.handleGetResourceManager)
 	mux.HandleFunc("/api/sessions", s.handleGetSessions)
 	mux.HandleFunc("/api/session/", s.handleGetSession)
 	mux.HandleFunc("/api/queries", s.handleGetQueries)

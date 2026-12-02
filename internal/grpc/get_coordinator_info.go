@@ -42,6 +42,7 @@ type GetCoordinatorInfoServer struct {
 	backgroundStorage  *coordinator.BackgroundStorage
 	extensionsCacheTTL time.Duration
 	extendedProcfsStat bool
+	resourceManager    func(context.Context) (string, error)
 }
 
 func NewGetCoordinatorInfoServer(clusterID string, logger *zap.SugaredLogger, maxMessageSize int, backgroundStorage *coordinator.BackgroundStorage, extensionsCacheTTL time.Duration, extendedProcfsStat bool) *GetCoordinatorInfoServer {
@@ -52,6 +53,7 @@ func NewGetCoordinatorInfoServer(clusterID string, logger *zap.SugaredLogger, ma
 		backgroundStorage:  backgroundStorage,
 		extensionsCacheTTL: extensionsCacheTTL,
 		extendedProcfsStat: extendedProcfsStat,
+		resourceManager:    gp.GetResourceManager,
 	}
 }
 

@@ -504,3 +504,30 @@ func TestSingleTermination_MissingSession_ReturnsNotFound(t *testing.T) {
 	assert.Nil(t, sessionResp)
 	assert.Equal(t, codes.NotFound, status.Code(err))
 }
+
+func TestMoveQueryToResourceGroup_ResourceQueueMode_ReturnsFailedPrecondition(t *testing.T) {
+	srv := actionsServerNoDB(t)
+	srv.ResourceManager = func(context.Context) (string, error) { return "queue", nil }
+
+	_, err := srv.MoveQueryToResourceGroup(context.Background(), &pbm.MoveQueryToResourceGroupRequest{
+		QueryKey:          &pbc.QueryKey{Ssid: 1, Ccnt: 1},
+		ResourceGroupName: "rg1",
+	})
+	require.Error(t, err)
+	assert.Equal(t, codes.FailedPrecondition, status.Code(err))
+	assert.Contains(t, status.Convert(err).Message(), "gp_resource_manager=queue")
+}
+
+func TestMoveQueryToResourceGroup_GroupMode_AttemptsMove(t *testing.T) {
+	srv := actionsServerNoDB(t)
+	srv.ResourceManager = func(context.Context) (string, error) { return "group-v2", nil }
+
+	// The database is not initialized, so the move itself fails.
+	_, err := srv.MoveQueryToResourceGroup(context.Background(), &pbm.MoveQueryToResourceGroupRequest{
+		QueryKey:          &pbc.QueryKey{Ssid: 1, Ccnt: 1},
+		ResourceGroupName: "rg1",
+	})
+	require.Error(t, err)
+	assert.NotEqual(t, codes.FailedPrecondition, status.Code(err))
+	assert.Contains(t, err.Error(), "fail to move query to resource group")
+}
