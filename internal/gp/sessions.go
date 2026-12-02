@@ -431,6 +431,7 @@ func (s *SessionsStorage) GetQueryDesc(qKey *storage.QueryKey, showStack bool) (
 	s.mx.RUnlock()
 
 	sessState := pbc.SessionState{
+		Hostname:            storage.GetHostnameForSegindex(-1),
 		Time:                utils.GetTimestampFromTime(now),
 		SessionKey:          &pbc.SessionKey{SessId: int64(qKey.Ssid), TmId: DiscoveredTmID},
 		SessionInfo:         &pbc.SessionInfo{},
@@ -494,6 +495,7 @@ func (s *SessionsStorage) GetSessionDesc(
 		aggMetrics = proto.Clone(valS.SessionData.AggregatedMetrics).(*pbc.AggregatedMetrics)
 	}
 	sessState := pbc.SessionState{
+		Hostname:           storage.GetHostnameForSegindex(-1),
 		Time:               utils.GetTimestampFromTime(now),
 		SessionKey:         &pbc.SessionKey{SessId: int64(keyS.SessID), TmId: DiscoveredTmID},
 		SessionInfo:        getSessInfo(valS.SessionData.GpStatInfo),

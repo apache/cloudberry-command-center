@@ -915,3 +915,46 @@ func TestBackgroundSessions(t *testing.T) {
 		assert.NotEmpty(t, *info.SessionData.GpStatInfo.State)
 	}
 }
+
+func TestSessionDescriptionsUseCoordinatorHost(t *testing.T) {
+	clearSegmentMap()
+	t.Cleanup(clearSegmentMap)
+	rqStorage := storage.NewRunningQueriesStorage()
+	s := NewSessionsStorage(zap.NewNop().Sugar(), rqStorage, nil)
+	clientHost := "client.example"
+	require.NoError(t, s.RefreshSessionList([]*GpStatActivity{
+		{SessID: 42, Usename: "test-user", ClientHostname: &clientHost},
+	}, true))
+
+	qKey := storage.QueryKey{Ssid: 42, Ccnt: 1}
+	_, err := rqStorage.StoreInfoInStorage(
+		&storage.NodeKey{QKey: qKey, SKey: storage.SegmentKey{Segindex: -1}, SliceID: -1},
+		int32(pbc.QueryStatus_QUERY_STATUS_START), storage.MeasuredQueryTimes{},
+		&pbc.QueryInfo{QueryText: "SELECT 1"}, nil, nil,
+	)
+	require.NoError(t, err)
+
+	for _, host := range []string{"coordinator.example", "promoted-coordinator.example"} {
+		populateHostnameMap(GpSegmentsConfiguration{
+			{Content: -1, Role: "p", Hostname: host},
+			{Content: -1, Role: "m", Hostname: "standby.example"},
+			{Content: 0, Role: "p", Hostname: "segment.example"},
+		})
+
+		list, err := s.GetAllSessions(false, pbm.RunningQueryType_RQT_TOP)
+		require.NoError(t, err)
+		require.Len(t, list.SessionsState, 1)
+		assert.Equal(t, host, list.SessionsState[0].Hostname)
+		assert.Equal(t, clientHost, list.SessionsState[0].SessionInfo.ClientHostname)
+
+		session, ok := s.GetSession(SessionKey{SessID: 42})
+		require.True(t, ok)
+		detail, err := s.GetSessionDesc(SessionKey{SessID: 42}, session, false, pbm.RunningQueryType_RQT_TOP, -1)
+		require.NoError(t, err)
+		assert.Equal(t, host, detail.Hostname)
+
+		query, err := s.GetQueryDesc(&qKey, false)
+		require.NoError(t, err)
+		assert.Equal(t, host, query.Hostname)
+	}
+}
