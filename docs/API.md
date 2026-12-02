@@ -109,6 +109,10 @@ coordinator setting. The lookup has a five-second timeout; database failures ret
 The HTTP `/api/resource-manager` endpoint delegates to this service and keeps its
 existing `resourceManager` JSON field.
 
+The lookup result is cached for one minute. `ActionService.MoveQueryToResourceGroup`
+uses it to reject requests with `FailedPrecondition` (HTTP 409 for
+`/api/action/move-query-rsg`) when the cluster does not use resource groups.
+
 #### GetGPExtensionsReq / GetGPExtensionsResponse
 
 - **GetGPExtensionsReq**: optional `database_name` (empty = all databases).

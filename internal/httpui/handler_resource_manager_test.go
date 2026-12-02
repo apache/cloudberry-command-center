@@ -22,9 +22,13 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
+	"time"
 
+	ygrpc "github.com/apache/cloudberry-command-center/internal/grpc"
 	"github.com/stretchr/testify/require"
+	"go.uber.org/zap"
 )
 
 func TestResourceManager(t *testing.T) {
@@ -66,4 +70,19 @@ func TestResourceManagerMethod(t *testing.T) {
 	w := httptest.NewRecorder()
 	mux.ServeHTTP(w, httptest.NewRequest(http.MethodPost, "/api/resource-manager", nil))
 	require.Equal(t, http.StatusMethodNotAllowed, w.Code)
+}
+
+func TestMoveQueryToResourceGroupRejectedInQueueMode(t *testing.T) {
+	s, mux := newTestMux()
+	s.actionServer = &ygrpc.ActionsServer{
+		Logger: zap.NewNop().Sugar(), Timeout: time.Second,
+		ResourceManager: func(context.Context) (string, error) { return "queue", nil },
+	}
+	r := httptest.NewRequest(http.MethodPost, "/api/action/move-query-rsg",
+		strings.NewReader(`{"ssid": 42, "ccnt": 1, "resource_group_name": "rg1"}`))
+	r.Header.Set("Content-Type", "application/json")
+	w := httptest.NewRecorder()
+	mux.ServeHTTP(w, r)
+	require.Equal(t, http.StatusConflict, w.Code)
+	require.Contains(t, w.Body.String(), "gp_resource_manager=queue")
 }

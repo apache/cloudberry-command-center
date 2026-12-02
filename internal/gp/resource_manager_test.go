@@ -18,6 +18,7 @@ package gp
 
 import (
 	"context"
+	"errors"
 	"testing"
 	"time"
 
@@ -38,9 +39,53 @@ func TestResourceManagerConnectionFailureDoesNotConsumeDeadline(t *testing.T) {
 		dbMutex.Unlock()
 	})
 
+	resetResourceManagerCache()
+	t.Cleanup(resetResourceManagerCache)
+
 	ctx, cancel := context.WithTimeout(context.Background(), time.Second)
 	defer cancel()
 	_, err := GetResourceManager(ctx)
 	require.ErrorContains(t, err, "empty length of addrs")
 	require.NoError(t, ctx.Err(), "database errors must return before the RPC deadline")
+}
+
+func TestResourceManagerIsCached(t *testing.T) {
+	resetResourceManagerCache()
+	oldQuery, oldNow := queryResourceManager, resourceManagerNow
+	t.Cleanup(func() {
+		queryResourceManager, resourceManagerNow = oldQuery, oldNow
+		resetResourceManagerCache()
+	})
+	now := time.Unix(1_700_000_000, 0)
+	resourceManagerNow = func() time.Time { return now }
+	calls, fail := 0, true
+	queryResourceManager = func(context.Context) (string, error) {
+		calls++
+		if fail {
+			return "", errors.New("connection refused")
+		}
+		return "queue", nil
+	}
+
+	_, err := GetResourceManager(context.Background())
+	require.Error(t, err)
+	fail = false
+	for i := 0; i < 3; i++ {
+		mode, err := GetResourceManager(context.Background())
+		require.NoError(t, err)
+		require.Equal(t, "queue", mode)
+	}
+	require.Equal(t, 2, calls, "errors are not cached, successes are")
+
+	now = now.Add(resourceManagerCacheTTL)
+	_, err = GetResourceManager(context.Background())
+	require.NoError(t, err)
+	require.Equal(t, 3, calls, "an expired entry is refreshed")
+}
+
+func TestUsesResourceGroups(t *testing.T) {
+	require.True(t, UsesResourceGroups("group"))
+	require.True(t, UsesResourceGroups("group-v2"))
+	require.False(t, UsesResourceGroups("queue"))
+	require.False(t, UsesResourceGroups(""))
 }

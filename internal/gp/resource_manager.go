@@ -19,10 +19,56 @@ package gp
 import (
 	"context"
 	"fmt"
+	"sync"
+	"time"
 )
 
-// GetResourceManager reads the active coordinator's resource management mode.
+// gp_resource_manager can only change with a cluster restart, so a short
+// cache saves a database round trip on every UI page load while still
+// picking up a change after a restart.
+const resourceManagerCacheTTL = time.Minute
+
+var (
+	resourceManagerCache struct {
+		sync.Mutex
+		mode      string
+		fetchedAt time.Time
+	}
+	queryResourceManager = queryResourceManagerFromDB
+	resourceManagerNow   = time.Now
+)
+
+// GetResourceManager returns the active coordinator's resource management
+// mode: queue, group or group-v2. Successful lookups are cached for
+// resourceManagerCacheTTL; errors are not cached.
 func GetResourceManager(ctx context.Context) (string, error) {
+	resourceManagerCache.Lock()
+	defer resourceManagerCache.Unlock()
+	if resourceManagerCache.mode != "" && resourceManagerNow().Sub(resourceManagerCache.fetchedAt) < resourceManagerCacheTTL {
+		return resourceManagerCache.mode, nil
+	}
+	mode, err := queryResourceManager(ctx)
+	if err != nil {
+		return "", err
+	}
+	resourceManagerCache.mode = mode
+	resourceManagerCache.fetchedAt = resourceManagerNow()
+	return mode, nil
+}
+
+// UsesResourceGroups reports whether mode is a resource group mode.
+func UsesResourceGroups(mode string) bool {
+	return mode == "group" || mode == "group-v2"
+}
+
+func resetResourceManagerCache() {
+	resourceManagerCache.Lock()
+	resourceManagerCache.mode = ""
+	resourceManagerCache.fetchedAt = time.Time{}
+	resourceManagerCache.Unlock()
+}
+
+func queryResourceManagerFromDB(ctx context.Context) (string, error) {
 	if db == nil {
 		return "", fmt.Errorf("internal - DB not initialized")
 	}

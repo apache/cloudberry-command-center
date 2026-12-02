@@ -21,8 +21,13 @@ import { useApi } from "./useApi";
 
 export function useResourceManager() {
   const result = useApi(getResourceManager, []);
+  const mode = result.data?.resourceManager;
   return {
     ...result,
-    usesResourceGroups: ["group", "group-v2"].includes(result.data?.resourceManager ?? ""),
+    // Keep resource group fields while the mode is still loading or could
+    // not be read, so resource group clusters do not flicker and a failed
+    // lookup falls back to the previous view. The server also rejects
+    // moving a query when the cluster does not use resource groups.
+    usesResourceGroups: mode === undefined || ["group", "group-v2"].includes(mode),
   };
 }

@@ -22,6 +22,8 @@ import (
 	"strings"
 	"time"
 
+	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/status"
 	"google.golang.org/protobuf/types/known/emptypb"
 
 	pbm "github.com/apache/cloudberry-command-center/api/proto/agent_coordinator"
@@ -38,6 +40,17 @@ type ActionsServer struct {
 	Timeout   time.Duration
 
 	BackgroundStorage *coordinator.BackgroundStorage
+
+	// ResourceManager returns the cluster's gp_resource_manager mode. Nil
+	// means gp.GetResourceManager; tests replace it.
+	ResourceManager func(ctx context.Context) (string, error)
+}
+
+func (s *ActionsServer) resourceManager(ctx context.Context) (string, error) {
+	if s.ResourceManager != nil {
+		return s.ResourceManager(ctx)
+	}
+	return gp.GetResourceManager(ctx)
 }
 
 // terminateSessionForbiddenReason returns a non-empty message if the session must not be terminated.
@@ -67,6 +80,12 @@ func (s *ActionsServer) MoveQueryToResourceGroup(ctx context.Context, in *pbm.Mo
 	}
 	if in.GetResourceGroupName() == "" {
 		return nil, fmt.Errorf("cannot move query to empty resource group")
+	}
+	// Moving a query only works with resource groups. When the mode cannot
+	// be read, let the move itself report the database error.
+	if mode, rmErr := s.resourceManager(ctx); rmErr == nil && !gp.UsesResourceGroups(mode) {
+		return nil, status.Errorf(codes.FailedPrecondition,
+			"cannot move query to a resource group: cluster uses gp_resource_manager=%s", mode)
 	}
 	start := time.Now()
 	err = gp.MoveQueryToResourceGroup(ctx, int(in.GetQueryKey().Ssid), in.GetResourceGroupName())

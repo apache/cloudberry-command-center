@@ -25,6 +25,8 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"go.uber.org/zap"
+	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/status"
 
 	pbm "github.com/apache/cloudberry-command-center/api/proto/agent_coordinator"
 	pbc "github.com/apache/cloudberry-command-center/api/proto/common"
@@ -477,4 +479,31 @@ func TestTerminateSession_Gpadmin_ReturnsForbiddenStatus(t *testing.T) {
 	require.NotNil(t, resp)
 	assert.Equal(t, pbm.TerminateResponseStatusCode_TERMINATE_RESPONSE_STATUS_CODE_ERROR, resp.StatusCode)
 	assert.Equal(t, "terminating gpadmin session is forbidden", resp.StatusText)
+}
+
+func TestMoveQueryToResourceGroup_ResourceQueueMode_ReturnsFailedPrecondition(t *testing.T) {
+	srv := actionsServerNoDB(t)
+	srv.ResourceManager = func(context.Context) (string, error) { return "queue", nil }
+
+	_, err := srv.MoveQueryToResourceGroup(context.Background(), &pbm.MoveQueryToResourceGroupRequest{
+		QueryKey:          &pbc.QueryKey{Ssid: 1, Ccnt: 1},
+		ResourceGroupName: "rg1",
+	})
+	require.Error(t, err)
+	assert.Equal(t, codes.FailedPrecondition, status.Code(err))
+	assert.Contains(t, status.Convert(err).Message(), "gp_resource_manager=queue")
+}
+
+func TestMoveQueryToResourceGroup_GroupMode_AttemptsMove(t *testing.T) {
+	srv := actionsServerNoDB(t)
+	srv.ResourceManager = func(context.Context) (string, error) { return "group-v2", nil }
+
+	// The database is not initialized, so the move itself fails.
+	_, err := srv.MoveQueryToResourceGroup(context.Background(), &pbm.MoveQueryToResourceGroupRequest{
+		QueryKey:          &pbc.QueryKey{Ssid: 1, Ccnt: 1},
+		ResourceGroupName: "rg1",
+	})
+	require.Error(t, err)
+	assert.NotEqual(t, codes.FailedPrecondition, status.Code(err))
+	assert.Contains(t, err.Error(), "fail to move query to resource group")
 }
