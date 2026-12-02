@@ -41,6 +41,17 @@ type ActionsServer struct {
 	Timeout   time.Duration
 
 	BackgroundStorage *coordinator.BackgroundStorage
+
+	// CancelBackend cancels the queries of a session, or terminates it when
+	// kill is true. Nil means gp.CancelQuery; tests replace it.
+	CancelBackend func(ctx context.Context, ssid int, kill bool) error
+}
+
+func (s *ActionsServer) cancelBackend(ctx context.Context, ssid int, kill bool) error {
+	if s.CancelBackend != nil {
+		return s.CancelBackend(ctx, ssid, kill)
+	}
+	return gp.CancelQuery(ctx, ssid, kill)
 }
 
 // terminateSessionForbiddenReason returns a non-empty message if the session must not be terminated.
@@ -94,7 +105,7 @@ func (s *ActionsServer) TerminateQuery(ctx context.Context, in *pbm.TerminateQue
 		StatusCode: pbm.TerminateResponseStatusCode_TERMINATE_RESPONSE_STATUS_CODE_SUCCESS,
 		StatusText: "",
 	}
-	err = gp.CancelQuery(ctx, int(in.GetQueryKey().Ssid), false)
+	err = s.cancelBackend(ctx, int(in.GetQueryKey().Ssid), false)
 	if err != nil {
 		if errors.Is(err, gp.ErrSessionNotFound) {
 			return nil, status.Error(codes.NotFound, err.Error())
@@ -141,7 +152,7 @@ func (s *ActionsServer) TerminateSession(ctx context.Context, in *pbm.TerminateS
 		StatusCode: pbm.TerminateResponseStatusCode_TERMINATE_RESPONSE_STATUS_CODE_SUCCESS,
 		StatusText: "",
 	}
-	err = gp.CancelQuery(ctx, int(sessID), true)
+	err = s.cancelBackend(ctx, int(sessID), true)
 	if err != nil {
 		if errors.Is(err, gp.ErrSessionNotFound) {
 			return nil, status.Error(codes.NotFound, err.Error())
@@ -211,7 +222,7 @@ func (s *ActionsServer) TerminateSessions(ctx context.Context, in *pbm.Terminate
 		terminateResponse := pbm.TerminateResponse{
 			StatusCode: pbm.TerminateResponseStatusCode_TERMINATE_RESPONSE_STATUS_CODE_SUCCESS,
 		}
-		err = gp.CancelQuery(ctx, int(session.SessionKey.SessId), true)
+		err = s.cancelBackend(ctx, int(session.SessionKey.SessId), true)
 		if err != nil {
 			s.Logger.Infof("fail to terminate session %v", err)
 			terminateResponse.StatusCode = pbm.TerminateResponseStatusCode_TERMINATE_RESPONSE_STATUS_CODE_ERROR

@@ -17,6 +17,8 @@
 package httpui
 
 import (
+	"context"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -43,4 +45,25 @@ func TestBulkTerminationNoMatchesReturns404(t *testing.T) {
 	mux.ServeHTTP(w, r)
 	require.Equal(t, http.StatusNotFound, w.Code)
 	require.Contains(t, w.Body.String(), "no matching sessions found")
+}
+
+func TestSingleTerminationMissingSessionReturns404(t *testing.T) {
+	s, mux := newTestMux()
+	s.actionServer = &ygrpc.ActionsServer{
+		Logger: zap.NewNop().Sugar(), Timeout: time.Second,
+		CancelBackend: func(_ context.Context, ssid int, _ bool) error {
+			return fmt.Errorf("%w: %d", gp.ErrSessionNotFound, ssid)
+		},
+	}
+	for path, body := range map[string]string{
+		"/api/action/terminate-session": `{"sess_id": 999999}`,
+		"/api/action/terminate-query":   `{"ssid": 999999, "ccnt": 1}`,
+	} {
+		r := httptest.NewRequest(http.MethodPost, path, strings.NewReader(body))
+		r.Header.Set("Content-Type", "application/json")
+		w := httptest.NewRecorder()
+		mux.ServeHTTP(w, r)
+		require.Equal(t, http.StatusNotFound, w.Code, path)
+		require.Contains(t, w.Body.String(), "session not found", path)
+	}
 }

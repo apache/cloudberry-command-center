@@ -78,8 +78,8 @@ func CancelQuery(ctx context.Context, ssid int, kill bool) error {
 	if err != nil {
 		return err
 	}
-	defer rows.Close()
 	if err := readCancelResults(rows, ssid, kill); err != nil {
+		_ = rows.Close()
 		return err
 	}
 	return rows.Close()
