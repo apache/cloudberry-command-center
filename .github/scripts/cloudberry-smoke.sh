@@ -1,0 +1,70 @@
+#!/usr/bin/env bash
+# Licensed to the Apache Software Foundation (ASF) under one or more
+# contributor license agreements. See the NOTICE file distributed
+# with this work for additional information regarding copyright
+# ownership. The ASF licenses this file to You under the Apache
+# License, Version 2.0 (the "License"); you may not use this file
+# except in compliance with the License. You may obtain a copy of the
+# License at
+#
+#    http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or
+# implied. See the License for the specific language governing
+# permissions and limitations under the License.
+
+set -euo pipefail
+
+# Requires a running demo cluster and its sourced Cloudberry/gpdemo environment.
+root=$(pwd)
+mkdir -p ci-smoke
+cd ci-smoke
+psql -X -v ON_ERROR_STOP=1 -d postgres -c 'CREATE EXTENSION IF NOT EXISTS gp_stats_collector'
+psql -X -v ON_ERROR_STOP=1 -d postgres -c 'SELECT version(); SELECT * FROM gp_segment_configuration'
+[[ $(psql -X -At -d postgres -c 'SHOW gpsc.enable') == on ]]
+cat > yagpcc.yaml <<EOF
+role: coordinator
+listen_port: 1432
+ping_port: 1435
+csv_port: 1440
+ui_port: 1441
+socket_file: $PWD/agent.sock
+lockfile: $PWD/agent.lock
+uds_file: /tmp/gpsc_agent.sock
+segment_pull_rate_sec: 2
+segment_pull_threads: 2
+coordinator_connection:
+  addrs: ["127.0.0.1:${PGPORT}"]
+  db: postgres
+  user: $(id -un)
+  sslmode: disable
+app:
+  app_name: command-center-ci
+  logging:
+    level: debug
+    file: stdout
+  instrumentation:
+    addr: "127.0.0.1:1433"
+EOF
+"$root/devbin/yagpcc" --config-path "$PWD" > agent.log 2>&1 &
+agent_pid=$!
+trap 'kill "$agent_pid" 2>/dev/null || true; wait "$agent_pid" 2>/dev/null || true' EXIT
+# A successful process start alone does not establish database connectivity.
+# This endpoint goes through the coordinator gRPC service to the real catalog.
+for attempt in {1..60}; do
+  kill -0 "$agent_pid"
+  if curl --noproxy '*' --fail --silent --max-time 5 'http://[::1]:1441/api/databases' > databases.json; then
+    if python3 -c 'import json; assert "postgres" in json.load(open("databases.json"))["databases"]'; then
+      curl --noproxy '*' --fail --silent --max-time 5 'http://[::1]:1441/' > index.html
+      grep -q '<html' index.html
+      cat databases.json
+      echo 'Cloudberry + Command Center smoke test passed'
+      exit 0
+    fi
+  fi
+  sleep 2
+done
+cat agent.log
+exit 1

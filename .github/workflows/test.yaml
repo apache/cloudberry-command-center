@@ -110,3 +110,100 @@ jobs:
         env:
           YAGPCC_CH_ADDR: 127.0.0.1:9000
         run: go test -tags=integration -v -count=1 -timeout=10m ./internal/sink/clickhouse/...
+
+  cloudberry-integration:
+    runs-on: ubuntu-latest
+    env:
+      SRC_DIR: ${{ github.workspace }}/cloudberry
+    needs: tests
+    timeout-minutes: 90
+    container:
+      image: apache/incubator-cloudberry:cbdb-build-rocky9-latest
+      options: --privileged --user root --hostname cdw --shm-size=2gb
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v5
+      - name: Checkout Cloudberry main
+        uses: actions/checkout@v5
+        with:
+          repository: apache/cloudberry
+          ref: main
+          path: cloudberry
+          submodules: true
+      - uses: actions/setup-go@v6
+        with:
+          go-version: '1.25'
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '22'
+      - name: Build Command Center with UI
+        run: |
+          # The mounted checkout can belong to the runner UID while this step
+          # runs as root. Go invokes Git for VCS stamping using this shell's
+          # HOME, rather than checkout's temporary action HOME.
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
+          git status --porcelain > /dev/null
+          make build-ui
+          go build -o devbin/yagpcc ./cmd/server
+      # Copied from apache/cloudberry .github/workflows/sqlancer-cloudberry.yml.
+      # Adapt only the nested source path and Command Center collector settings.
+      - name: Cloudberry Environment Initialization
+        run: |
+          set -eo pipefail
+          if ! su - gpadmin -c "/tmp/init_system.sh"; then
+            echo "::error::Container initialization failed"
+            exit 1
+          fi
+
+          # Cloudberry is a nested checkout here; keep its build logs there.
+          chown -R gpadmin:gpadmin "${GITHUB_WORKSPACE}"
+          cd "${SRC_DIR}"
+          mkdir -p build-logs
+          chown -R gpadmin:gpadmin .
+          chmod -R 755 .
+          chmod 777 build-logs
+
+          df -h /
+          free -h
+
+      - name: Run Apache Cloudberry configure script
+        run: |
+          set -eo pipefail
+          # ENABLE_DEBUG is what turns assertions on.
+          if ! time su - gpadmin -c "cd ${SRC_DIR} && SRC_DIR=${SRC_DIR} ENABLE_DEBUG=true ${SRC_DIR}/devops/build/automation/cloudberry/scripts/configure-cloudberry.sh"; then
+            echo "::error::Configure script failed"
+            exit 1
+          fi
+
+      - name: Run Apache Cloudberry build script
+        run: |
+          set -eo pipefail
+          if ! time su - gpadmin -c "cd ${SRC_DIR} && SRC_DIR=${SRC_DIR} ${SRC_DIR}/devops/build/automation/cloudberry/scripts/build-cloudberry.sh"; then
+            echo "::error::Build script failed"
+            exit 1
+          fi
+
+      - name: Create Apache Cloudberry demo cluster
+        run: |
+          set -eo pipefail
+          if ! time su - gpadmin -c "cd ${SRC_DIR} && WITH_MIRRORS=false BLDWRAP_POSTGRES_CONF_ADDONS='log_statement=none|shared_preload_libraries=gp_stats_collector|gpsc.enable=on' SRC_DIR=${SRC_DIR} ${SRC_DIR}/devops/build/automation/cloudberry/scripts/create-cloudberry-demo-cluster.sh"; then
+            echo "::error::Demo cluster creation failed"
+            exit 1
+          fi
+
+      - name: Launch Command Center and check database API
+        run: |
+          su - gpadmin -c "cd '${GITHUB_WORKSPACE}' && source /usr/local/cloudberry-db/cloudberry-env.sh && source '${SRC_DIR}/gpAux/gpdemo/gpdemo-env.sh' && bash .github/scripts/cloudberry-smoke.sh"
+      - name: Show integration logs
+        if: always()
+        run: |
+          cat ci-smoke/agent.log 2>/dev/null || true
+          tail -n 100 cloudberry/build-logs/cluster.log 2>/dev/null || true
+      - name: Stop demo cluster
+        if: always()
+        run: |
+          if [[ -f cloudberry/gpAux/gpdemo/gpdemo-env.sh ]]; then
+            su - gpadmin -c "source /usr/local/cloudberry-db/cloudberry-env.sh && source '${GITHUB_WORKSPACE}/cloudberry/gpAux/gpdemo/gpdemo-env.sh' && gpstop -a"
+          fi
