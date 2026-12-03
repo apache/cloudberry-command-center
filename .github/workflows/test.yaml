@@ -113,6 +113,8 @@ jobs:
 
   cloudberry-integration:
     runs-on: ubuntu-latest
+    env:
+      SRC_DIR: ${{ github.workspace }}/cloudberry
     needs: tests
     timeout-minutes: 90
     container:
@@ -145,20 +147,52 @@ jobs:
           git status --porcelain > /dev/null
           make build-ui
           go build -o devbin/yagpcc ./cmd/server
-      # Follow apache/cloudberry's CI environment, build and demo steps.
-      # Keep the checkout named cloudberry: the upstream demo script uses it.
-      - name: Initialize Cloudberry environment
+      # Copied from apache/cloudberry .github/workflows/sqlancer-cloudberry.yml.
+      # Adapt only the nested source path and Command Center collector settings.
+      - name: Cloudberry Environment Initialization
         run: |
-          su - gpadmin -c /tmp/init_system.sh
-          echo "SRC_DIR=${GITHUB_WORKSPACE}/cloudberry" >> "$GITHUB_ENV"
-          chown -R gpadmin:gpadmin "$GITHUB_WORKSPACE"
-      - name: Configure and build Cloudberry
+          set -eo pipefail
+          if ! su - gpadmin -c "/tmp/init_system.sh"; then
+            echo "::error::Container initialization failed"
+            exit 1
+          fi
+
+          # Cloudberry is a nested checkout here; keep its build logs there.
+          chown -R gpadmin:gpadmin "${GITHUB_WORKSPACE}"
+          cd "${SRC_DIR}"
+          mkdir -p build-logs
+          chown -R gpadmin:gpadmin .
+          chmod -R 755 .
+          chmod 777 build-logs
+
+          df -h /
+          free -h
+
+      - name: Run Apache Cloudberry configure script
         run: |
-          su - gpadmin -c "cd '${SRC_DIR}' && SRC_DIR='${SRC_DIR}' devops/build/automation/cloudberry/scripts/configure-cloudberry.sh"
-          su - gpadmin -c "cd '${SRC_DIR}' && SRC_DIR='${SRC_DIR}' devops/build/automation/cloudberry/scripts/build-cloudberry.sh"
-      - name: Create Cloudberry demo cluster
+          set -eo pipefail
+          # ENABLE_DEBUG is what turns assertions on.
+          if ! time su - gpadmin -c "cd ${SRC_DIR} && SRC_DIR=${SRC_DIR} ENABLE_DEBUG=true ${SRC_DIR}/devops/build/automation/cloudberry/scripts/configure-cloudberry.sh"; then
+            echo "::error::Configure script failed"
+            exit 1
+          fi
+
+      - name: Run Apache Cloudberry build script
         run: |
-          su - gpadmin -c "cd '${SRC_DIR}' && SRC_DIR='${SRC_DIR}' WITH_MIRRORS=false BLDWRAP_POSTGRES_CONF_ADDONS='shared_preload_libraries=gp_stats_collector|gpsc.enable=on' devops/build/automation/cloudberry/scripts/create-cloudberry-demo-cluster.sh"
+          set -eo pipefail
+          if ! time su - gpadmin -c "cd ${SRC_DIR} && SRC_DIR=${SRC_DIR} ${SRC_DIR}/devops/build/automation/cloudberry/scripts/build-cloudberry.sh"; then
+            echo "::error::Build script failed"
+            exit 1
+          fi
+
+      - name: Create Apache Cloudberry demo cluster
+        run: |
+          set -eo pipefail
+          if ! time su - gpadmin -c "cd ${SRC_DIR} && WITH_MIRRORS=false BLDWRAP_POSTGRES_CONF_ADDONS='log_statement=none|shared_preload_libraries=gp_stats_collector|gpsc.enable=on' SRC_DIR=${SRC_DIR} ${SRC_DIR}/devops/build/automation/cloudberry/scripts/create-cloudberry-demo-cluster.sh"; then
+            echo "::error::Demo cluster creation failed"
+            exit 1
+          fi
+
       - name: Launch Command Center and check database API
         run: |
           su - gpadmin -c "cd '${GITHUB_WORKSPACE}' && source /usr/local/cloudberry-db/cloudberry-env.sh && source '${SRC_DIR}/gpAux/gpdemo/gpdemo-env.sh' && bash .github/scripts/cloudberry-smoke.sh"
