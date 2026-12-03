@@ -138,6 +138,11 @@ jobs:
           node-version: '22'
       - name: Build Command Center with UI
         run: |
+          # The mounted checkout can belong to the runner UID while this step
+          # runs as root. Go invokes Git for VCS stamping using this shell's
+          # HOME, rather than checkout's temporary action HOME.
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
+          git status --porcelain > /dev/null
           make build-ui
           go build -o devbin/yagpcc ./cmd/server
       # Follow apache/cloudberry's CI environment, build and demo steps.
