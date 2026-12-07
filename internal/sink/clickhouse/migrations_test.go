@@ -107,17 +107,17 @@ func renderMigration(t *testing.T, version int, direction string, replicated boo
 func TestRenderEmbeddedPlanJSONMigration_Standalone(t *testing.T) {
 	up := renderMigration(t, 2, "up", false)
 	for _, want := range []string{
-		"ALTER TABLE yagpcc.statements_part\n    ADD COLUMN IF NOT EXISTS `plan_json` Nullable(String) CODEC(ZSTD(3)) AFTER `plan_text`",
-		"ALTER TABLE yagpcc.statements_part\n    ADD COLUMN IF NOT EXISTS `analyze_json` Nullable(String) CODEC(ZSTD(3)) AFTER `plan_json`",
-		"ALTER TABLE yagpcc.segments_part\n    ADD COLUMN IF NOT EXISTS `plan_json` Nullable(String) CODEC(ZSTD(3)) AFTER `plan_text`",
-		"ALTER TABLE yagpcc.segments_part\n    ADD COLUMN IF NOT EXISTS `analyze_json` Nullable(String) CODEC(ZSTD(3)) AFTER `plan_json`",
+		"ALTER TABLE cloudberry_command_center.statements_part\n    ADD COLUMN IF NOT EXISTS `plan_json` Nullable(String) CODEC(ZSTD(3)) AFTER `plan_text`",
+		"ALTER TABLE cloudberry_command_center.statements_part\n    ADD COLUMN IF NOT EXISTS `analyze_json` Nullable(String) CODEC(ZSTD(3)) AFTER `plan_json`",
+		"ALTER TABLE cloudberry_command_center.segments_part\n    ADD COLUMN IF NOT EXISTS `plan_json` Nullable(String) CODEC(ZSTD(3)) AFTER `plan_text`",
+		"ALTER TABLE cloudberry_command_center.segments_part\n    ADD COLUMN IF NOT EXISTS `analyze_json` Nullable(String) CODEC(ZSTD(3)) AFTER `plan_json`",
 	} {
 		if !strings.Contains(up, want) {
 			t.Errorf("standalone 0002 up missing:\n%s\ngot:\n%s", want, up)
 		}
 	}
 	// No clustered constructs, and the Distributed wrappers stay untouched.
-	for _, absent := range []string{"ON CLUSTER", "yagpcc.statements ", "yagpcc.segments ", "{{"} {
+	for _, absent := range []string{"ON CLUSTER", "cloudberry_command_center.statements ", "cloudberry_command_center.segments ", "{{"} {
 		if strings.Contains(up, absent) {
 			t.Errorf("standalone 0002 up should not contain %q", absent)
 		}
@@ -128,14 +128,14 @@ func TestRenderEmbeddedPlanJSONMigration_Standalone(t *testing.T) {
 
 	down := renderMigration(t, 2, "down", false)
 	for _, want := range []string{
-		"ALTER TABLE yagpcc.segments_part\n    DROP COLUMN IF EXISTS `analyze_json`",
-		"ALTER TABLE yagpcc.statements_part\n    DROP COLUMN IF EXISTS `plan_json`",
+		"ALTER TABLE cloudberry_command_center.segments_part\n    DROP COLUMN IF EXISTS `analyze_json`",
+		"ALTER TABLE cloudberry_command_center.statements_part\n    DROP COLUMN IF EXISTS `plan_json`",
 	} {
 		if !strings.Contains(down, want) {
 			t.Errorf("standalone 0002 down missing:\n%s\ngot:\n%s", want, down)
 		}
 	}
-	for _, absent := range []string{"ON CLUSTER", "yagpcc.statements ", "yagpcc.segments ", "{{"} {
+	for _, absent := range []string{"ON CLUSTER", "cloudberry_command_center.statements ", "cloudberry_command_center.segments ", "{{"} {
 		if strings.Contains(down, absent) {
 			t.Errorf("standalone 0002 down should not contain %q", absent)
 		}
@@ -153,10 +153,10 @@ func TestRenderEmbeddedPlanJSONMigration_Standalone(t *testing.T) {
 func TestRenderEmbeddedPlanJSONMigration_Replicated(t *testing.T) {
 	up := renderMigration(t, 2, "up", true)
 	for _, want := range []string{
-		"ALTER TABLE yagpcc.statements_part ON CLUSTER '{cluster}'",
-		"ALTER TABLE yagpcc.segments_part ON CLUSTER '{cluster}'",
-		"ALTER TABLE yagpcc.statements ON CLUSTER '{cluster}'",
-		"ALTER TABLE yagpcc.segments ON CLUSTER '{cluster}'",
+		"ALTER TABLE cloudberry_command_center.statements_part ON CLUSTER '{cluster}'",
+		"ALTER TABLE cloudberry_command_center.segments_part ON CLUSTER '{cluster}'",
+		"ALTER TABLE cloudberry_command_center.statements ON CLUSTER '{cluster}'",
+		"ALTER TABLE cloudberry_command_center.segments ON CLUSTER '{cluster}'",
 	} {
 		if !strings.Contains(up, want) {
 			t.Errorf("replicated 0002 up missing %q", want)
@@ -172,10 +172,10 @@ func TestRenderEmbeddedPlanJSONMigration_Replicated(t *testing.T) {
 
 	down := renderMigration(t, 2, "down", true)
 	for _, want := range []string{
-		"ALTER TABLE yagpcc.segments ON CLUSTER '{cluster}'\n    DROP COLUMN IF EXISTS `analyze_json`",
-		"ALTER TABLE yagpcc.statements ON CLUSTER '{cluster}'\n    DROP COLUMN IF EXISTS `plan_json`",
-		"ALTER TABLE yagpcc.segments_part ON CLUSTER '{cluster}'",
-		"ALTER TABLE yagpcc.statements_part ON CLUSTER '{cluster}'",
+		"ALTER TABLE cloudberry_command_center.segments ON CLUSTER '{cluster}'\n    DROP COLUMN IF EXISTS `analyze_json`",
+		"ALTER TABLE cloudberry_command_center.statements ON CLUSTER '{cluster}'\n    DROP COLUMN IF EXISTS `plan_json`",
+		"ALTER TABLE cloudberry_command_center.segments_part ON CLUSTER '{cluster}'",
+		"ALTER TABLE cloudberry_command_center.statements_part ON CLUSTER '{cluster}'",
 	} {
 		if !strings.Contains(down, want) {
 			t.Errorf("replicated 0002 down missing %q", want)
@@ -188,8 +188,8 @@ func TestRenderEmbeddedPlanJSONMigration_Replicated(t *testing.T) {
 		t.Error("replicated 0002 down still contains template syntax")
 	}
 	// The Distributed drops come first, before the local-table drops.
-	if strings.LastIndex(down, "ALTER TABLE yagpcc.segments ON CLUSTER") >
-		strings.Index(down, "ALTER TABLE yagpcc.segments_part ON CLUSTER") {
+	if strings.LastIndex(down, "ALTER TABLE cloudberry_command_center.segments ON CLUSTER") >
+		strings.Index(down, "ALTER TABLE cloudberry_command_center.segments_part ON CLUSTER") {
 		t.Error("replicated 0002 down should drop Distributed columns first")
 	}
 }
@@ -377,11 +377,11 @@ func TestRenderEmbeddedUpMigration(t *testing.T) {
 		t.Fatalf("RenderTemplate: %v", err)
 	}
 	for _, want := range []string{
-		"CREATE DATABASE IF NOT EXISTS yagpcc",
-		"yagpcc._yagpcc_meta",
-		"yagpcc.sessions_part",
-		"yagpcc.statements_part",
-		"yagpcc.segments_part",
+		"CREATE DATABASE IF NOT EXISTS cloudberry_command_center",
+		"cloudberry_command_center._schema_meta",
+		"cloudberry_command_center.sessions_part",
+		"cloudberry_command_center.statements_part",
+		"cloudberry_command_center.segments_part",
 		"ReplacingMergeTree",
 		"toIntervalDay(60)",
 		"toIntervalDay(180)",

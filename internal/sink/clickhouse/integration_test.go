@@ -44,7 +44,7 @@ import (
 	"github.com/apache/cloudberry-command-center/internal/config"
 )
 
-const integrationDatabase = "yagpcc"
+const integrationDatabase = "cloudberry_command_center"
 
 // openIntegrationConn returns a live driver.Conn or skips the test when
 // CLOUDBERRY_COMMAND_CENTER_CH_ADDR is unset. CI provides the address through a ClickHouse service
@@ -125,10 +125,10 @@ func TestClickHouseIntegration(t *testing.T) {
 	defer conn.Close()
 
 	// Fresh schema for every run so counts are deterministic.
-	if err := conn.Exec(ctx, "DROP DATABASE IF EXISTS yagpcc"); err != nil {
+	if err := conn.Exec(ctx, "DROP DATABASE IF EXISTS cloudberry_command_center"); err != nil {
 		t.Fatalf("drop database: %v", err)
 	}
-	if err := ApplyMigrations(ctx, conn, MigrateOptions{RetentionDays: 60, YagpccVersion: "integration"}); err != nil {
+	if err := ApplyMigrations(ctx, conn, MigrateOptions{RetentionDays: 60, AgentVersion: "integration"}); err != nil {
 		t.Fatalf("apply migrations: %v", err)
 	}
 	if v, err := GetCurrentVersion(ctx, conn); err != nil || v != ExpectedSchemaVersion {
@@ -166,17 +166,17 @@ func TestClickHouseIntegration(t *testing.T) {
 
 	t.Run("row counts and CDC columns", func(t *testing.T) {
 		// Distinct sess_ids: nothing collapses under ReplacingMergeTree, count == fixture size.
-		if got := countRows(ctx, t, conn, "SELECT count() FROM yagpcc.sessions_part"); got != uint64(len(sessions)) {
+		if got := countRows(ctx, t, conn, "SELECT count() FROM cloudberry_command_center.sessions_part"); got != uint64(len(sessions)) {
 			t.Errorf("sessions count = %d, want %d", got, len(sessions))
 		}
-		if got := countRows(ctx, t, conn, "SELECT count() FROM yagpcc.statements_part"); got != uint64(len(statements)) {
+		if got := countRows(ctx, t, conn, "SELECT count() FROM cloudberry_command_center.statements_part"); got != uint64(len(statements)) {
 			t.Errorf("statements count = %d, want %d", got, len(statements))
 		}
-		if got := countRows(ctx, t, conn, "SELECT count() FROM yagpcc.segments_part"); got != uint64(len(segments)) {
+		if got := countRows(ctx, t, conn, "SELECT count() FROM cloudberry_command_center.segments_part"); got != uint64(len(segments)) {
 			t.Errorf("segments count = %d, want %d", got, len(segments))
 		}
 		if got := countRows(ctx, t, conn,
-			"SELECT count() FROM yagpcc.sessions_part WHERE _partition = 'direct' AND _offset = 0"); got != 3 {
+			"SELECT count() FROM cloudberry_command_center.sessions_part WHERE _partition = 'direct' AND _offset = 0"); got != 3 {
 			t.Errorf("sessions with direct CDC meta = %d, want 3", got)
 		}
 	})
@@ -185,7 +185,7 @@ func TestClickHouseIntegration(t *testing.T) {
 		var cluster, host string
 		var sessID uint64
 		if err := conn.QueryRow(ctx,
-			"SELECT cluster_id, hostname, sess_id FROM yagpcc.sessions_part WHERE sess_id = 1001",
+			"SELECT cluster_id, hostname, sess_id FROM cloudberry_command_center.sessions_part WHERE sess_id = 1001",
 		).Scan(&cluster, &host, &sessID); err != nil {
 			t.Fatalf("scan session key: %v", err)
 		}
@@ -196,12 +196,12 @@ func TestClickHouseIntegration(t *testing.T) {
 
 	t.Run("_rest captures unmapped fields", func(t *testing.T) {
 		if got := countRows(ctx, t, conn,
-			"SELECT count() FROM yagpcc.sessions_part WHERE _rest IS NOT NULL"); got != 1 {
+			"SELECT count() FROM cloudberry_command_center.sessions_part WHERE _rest IS NOT NULL"); got != 1 {
 			t.Errorf("sessions with non-null _rest = %d, want 1", got)
 		}
 		var wait string
 		if err := conn.QueryRow(ctx,
-			"SELECT JSONExtractString(_rest, 'GpStatInfo', 'WaitEvent') FROM yagpcc.sessions_part WHERE sess_id = 1003",
+			"SELECT JSONExtractString(_rest, 'GpStatInfo', 'WaitEvent') FROM cloudberry_command_center.sessions_part WHERE sess_id = 1003",
 		).Scan(&wait); err != nil {
 			t.Fatalf("extract _rest WaitEvent: %v", err)
 		}
@@ -210,7 +210,7 @@ func TestClickHouseIntegration(t *testing.T) {
 		}
 		var msg string
 		if err := conn.QueryRow(ctx,
-			"SELECT JSONExtractString(_rest, 'message') FROM yagpcc.statements_part WHERE sess_id = 2002",
+			"SELECT JSONExtractString(_rest, 'message') FROM cloudberry_command_center.statements_part WHERE sess_id = 2002",
 		).Scan(&msg); err != nil {
 			t.Fatalf("extract _rest message: %v", err)
 		}
@@ -222,7 +222,7 @@ func TestClickHouseIntegration(t *testing.T) {
 	t.Run("template texts are preserved", func(t *testing.T) {
 		var tq, tp string
 		if err := conn.QueryRow(ctx,
-			"SELECT template_query_text, template_plan_text FROM yagpcc.statements_part WHERE sess_id = 2001",
+			"SELECT template_query_text, template_plan_text FROM cloudberry_command_center.statements_part WHERE sess_id = 2001",
 		).Scan(&tq, &tp); err != nil {
 			t.Fatalf("scan template texts: %v", err)
 		}
@@ -231,15 +231,15 @@ func TestClickHouseIntegration(t *testing.T) {
 		}
 	})
 
-	t.Run("schema version is recorded in _yagpcc_meta", func(t *testing.T) {
+	t.Run("schema version is recorded in _schema_meta", func(t *testing.T) {
 		var version int32
 		if err := conn.QueryRow(ctx,
-			"SELECT max(version) FROM yagpcc._yagpcc_meta WHERE direction = 'up'",
+			"SELECT max(version) FROM cloudberry_command_center._schema_meta WHERE direction = 'up'",
 		).Scan(&version); err != nil {
 			t.Fatalf("scan meta version: %v", err)
 		}
 		if version != 2 {
-			t.Errorf("_yagpcc_meta version = %d, want 2", version)
+			t.Errorf("_schema_meta version = %d, want 2", version)
 		}
 	})
 
@@ -254,7 +254,7 @@ func TestClickHouseIntegration(t *testing.T) {
 			var planJSON, analyzeJSON string
 			var rest *string
 			if err := conn.QueryRow(ctx, fmt.Sprintf(
-				"SELECT plan_json, analyze_json, _rest FROM yagpcc.%s WHERE sess_id = %d", tc.table, tc.ssid,
+				"SELECT plan_json, analyze_json, _rest FROM cloudberry_command_center.%s WHERE sess_id = %d", tc.table, tc.ssid,
 			)).Scan(&planJSON, &analyzeJSON, &rest); err != nil {
 				t.Fatalf("scan %s plan json: %v", tc.table, err)
 			}
@@ -274,11 +274,11 @@ func TestClickHouseIntegration(t *testing.T) {
 	t.Run("documents without FORMAT JSON payload keys leave NULLs", func(t *testing.T) {
 		// Docs that omit the keys (pre-v2 archives) read back as NULL, not "".
 		if got := countRows(ctx, t, conn,
-			"SELECT count() FROM yagpcc.statements_part WHERE plan_json IS NULL AND analyze_json IS NULL"); got != 2 {
+			"SELECT count() FROM cloudberry_command_center.statements_part WHERE plan_json IS NULL AND analyze_json IS NULL"); got != 2 {
 			t.Errorf("statements without plan json = %d, want 2", got)
 		}
 		if got := countRows(ctx, t, conn,
-			"SELECT count() FROM yagpcc.segments_part WHERE plan_json IS NULL AND analyze_json IS NULL"); got != 2 {
+			"SELECT count() FROM cloudberry_command_center.segments_part WHERE plan_json IS NULL AND analyze_json IS NULL"); got != 2 {
 			t.Errorf("segments without plan json = %d, want 2", got)
 		}
 	})
@@ -286,20 +286,20 @@ func TestClickHouseIntegration(t *testing.T) {
 	t.Run("empty FORMAT JSON payload strings are stored as empty, not NULL", func(t *testing.T) {
 		// EmitUnpopulated yields "planJson": "", stored as '' (distinct from pre-upgrade NULL).
 		if got := countRows(ctx, t, conn,
-			"SELECT count() FROM yagpcc.statements_part WHERE plan_json = '' AND analyze_json = ''"); got != 1 {
+			"SELECT count() FROM cloudberry_command_center.statements_part WHERE plan_json = '' AND analyze_json = ''"); got != 1 {
 			t.Errorf("statements with empty plan json = %d, want 1", got)
 		}
 	})
 
 	t.Run("re-delivered batch is idempotent after OPTIMIZE FINAL", func(t *testing.T) {
 		insertJSON(ctx, t, conn, SessionsMapping(), sessions)
-		if got := countRows(ctx, t, conn, "SELECT count() FROM yagpcc.sessions_part"); got != 6 {
+		if got := countRows(ctx, t, conn, "SELECT count() FROM cloudberry_command_center.sessions_part"); got != 6 {
 			t.Errorf("sessions count before merge = %d, want 6 (duplicates present)", got)
 		}
-		if err := conn.Exec(ctx, "OPTIMIZE TABLE yagpcc.sessions_part FINAL"); err != nil {
+		if err := conn.Exec(ctx, "OPTIMIZE TABLE cloudberry_command_center.sessions_part FINAL"); err != nil {
 			t.Fatalf("optimize final: %v", err)
 		}
-		if got := countRows(ctx, t, conn, "SELECT count() FROM yagpcc.sessions_part FINAL"); got != 3 {
+		if got := countRows(ctx, t, conn, "SELECT count() FROM cloudberry_command_center.sessions_part FINAL"); got != 3 {
 			t.Errorf("sessions count after dedup = %d, want 3", got)
 		}
 	})
@@ -439,12 +439,12 @@ func planJSONSegmentDoc(t *testing.T, ts string, ssid uint64) string {
 }
 
 // legacyStatementInsert writes a row through the v1 column list (pre-v2 data).
-const legacyStatementInsert = `INSERT INTO yagpcc.statements_part
+const legacyStatementInsert = `INSERT INTO cloudberry_command_center.statements_part
     (_timestamp, _partition, _offset, _idx, cluster_id, collect_time, hostname,
      sess_id, tm_id, ccnt, query_id, plan_id, query_text, plan_text, user_name, database_name)
 VALUES (now(), 'v1', 0, 0, 'itest', now(), 'h1', 9001, 0, 1, 12, 321, 'select 1', 'plan', 'bob', 'db')`
 
-const legacySegmentInsert = `INSERT INTO yagpcc.segments_part
+const legacySegmentInsert = `INSERT INTO cloudberry_command_center.segments_part
     (_timestamp, _partition, _offset, _idx, cluster_id, collect_time, hostname,
      sess_id, tm_id, ccnt, dbid, segindex, query_id, plan_id, plan_text)
 VALUES (now(), 'v1', 0, 0, 'itest', now(), 'h1', 9002, 0, 1, 2, 4, 12, 321, 'plan')`
@@ -453,13 +453,13 @@ VALUES (now(), 'v1', 0, 0, 'itest', now(), 'h1', 9002, 0, 1, 2, 4, 12, 321, 'pla
 func countPlanJSONColumns(ctx context.Context, t *testing.T, conn driver.Conn) uint64 {
 	t.Helper()
 	return countRows(ctx, t, conn,
-		"SELECT count() FROM system.columns WHERE database = 'yagpcc' "+
+		"SELECT count() FROM system.columns WHERE database = 'cloudberry_command_center' "+
 			"AND table IN ('statements_part', 'segments_part') "+
 			"AND name IN ('plan_json', 'analyze_json')")
 }
 
 // TestClickHouseIntegrationSchemaUpgrade upgrades a v1 database to v2 via ApplyMigrations
-// (the --migrate-only path); shares yagpcc with TestClickHouseIntegration, so no t.Parallel.
+// (the --migrate-only path); shares cloudberry_command_center with TestClickHouseIntegration, so no t.Parallel.
 func TestClickHouseIntegrationSchemaUpgrade(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Minute)
 	defer cancel()
@@ -467,7 +467,7 @@ func TestClickHouseIntegrationSchemaUpgrade(t *testing.T) {
 	conn := openIntegrationConn(ctx, t)
 	defer conn.Close()
 
-	if err := conn.Exec(ctx, "DROP DATABASE IF EXISTS yagpcc"); err != nil {
+	if err := conn.Exec(ctx, "DROP DATABASE IF EXISTS cloudberry_command_center"); err != nil {
 		t.Fatalf("drop database: %v", err)
 	}
 
@@ -498,7 +498,7 @@ func TestClickHouseIntegrationSchemaUpgrade(t *testing.T) {
 		t.Fatalf("insert legacy segment: %v", err)
 	}
 
-	if err := ApplyMigrations(ctx, conn, MigrateOptions{RetentionDays: 60, YagpccVersion: "integration"}); err != nil {
+	if err := ApplyMigrations(ctx, conn, MigrateOptions{RetentionDays: 60, AgentVersion: "integration"}); err != nil {
 		t.Fatalf("upgrade to v2: %v", err)
 	}
 
@@ -522,7 +522,7 @@ func TestClickHouseIntegrationSchemaUpgrade(t *testing.T) {
 					"maxIf(position, name = 'plan_text'), "+
 					"maxIf(position, name = 'plan_json'), "+
 					"maxIf(position, name = 'analyze_json') "+
-					"FROM system.columns WHERE database = 'yagpcc' AND table = '%s'", table,
+					"FROM system.columns WHERE database = 'cloudberry_command_center' AND table = '%s'", table,
 			)).Scan(&planTextPos, &planJSONPos, &analyzeJSONPos); err != nil {
 				t.Fatalf("scan %s column positions: %v", table, err)
 			}
@@ -544,7 +544,7 @@ func TestClickHouseIntegrationSchemaUpgrade(t *testing.T) {
 			var planText string
 			var planJSON, analyzeJSON *string
 			if err := conn.QueryRow(ctx, fmt.Sprintf(
-				"SELECT plan_text, plan_json, analyze_json FROM yagpcc.%s WHERE sess_id = %d", tc.table, tc.ssid,
+				"SELECT plan_text, plan_json, analyze_json FROM cloudberry_command_center.%s WHERE sess_id = %d", tc.table, tc.ssid,
 			)).Scan(&planText, &planJSON, &analyzeJSON); err != nil {
 				t.Fatalf("scan legacy %s row: %v", tc.table, err)
 			}
@@ -570,7 +570,7 @@ func TestClickHouseIntegrationSchemaUpgrade(t *testing.T) {
 		} {
 			var planJSON, analyzeJSON string
 			if err := conn.QueryRow(ctx, fmt.Sprintf(
-				"SELECT plan_json, analyze_json FROM yagpcc.%s WHERE sess_id = %d", tc.table, tc.ssid,
+				"SELECT plan_json, analyze_json FROM cloudberry_command_center.%s WHERE sess_id = %d", tc.table, tc.ssid,
 			)).Scan(&planJSON, &analyzeJSON); err != nil {
 				t.Fatalf("scan upgraded %s row: %v", tc.table, err)
 			}
@@ -596,7 +596,7 @@ func TestClickHouseIntegrationSchemaUpgrade(t *testing.T) {
 		}
 		// The legacy rows and their plan_text are untouched by the rollback.
 		if got := countRows(ctx, t, conn,
-			"SELECT count() FROM yagpcc.statements_part WHERE sess_id = 9001 AND plan_text = 'plan'"); got != 1 {
+			"SELECT count() FROM cloudberry_command_center.statements_part WHERE sess_id = 9001 AND plan_text = 'plan'"); got != 1 {
 			t.Errorf("legacy statement after downgrade = %d, want 1", got)
 		}
 	})

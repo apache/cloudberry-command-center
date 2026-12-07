@@ -18,7 +18,7 @@
 // inspect or render the embedded migrations without applying them.
 //
 // VerifySchema is the read-only counterpart to ApplyMigrations: it compares
-// the version recorded in yagpcc._yagpcc_meta with ExpectedSchemaVersion and
+// the version recorded in cloudberry_command_center._schema_meta with ExpectedSchemaVersion and
 // reports actionable errors for the upgrade-needed and downgrade-needed cases.
 //
 // DumpSchema and DumpMigration render embedded migration files without
@@ -40,17 +40,17 @@ import (
 var ErrSchemaUpgradeRequired = errors.New("clickhouse schema upgrade required")
 
 // ErrSchemaDowngradeRequired is returned by VerifySchema when the ClickHouse
-// schema is newer than this binary supports. The yagpcc binary is too old; a
+// schema is newer than this binary supports. The Command Center binary is too old; a
 // downgrade of the schema is not performed automatically.
 var ErrSchemaDowngradeRequired = errors.New("clickhouse schema downgrade required")
 
-// VerifySchema reads the current schema version from yagpcc._yagpcc_meta and
+// VerifySchema reads the current schema version from cloudberry_command_center._schema_meta and
 // compares it against ExpectedSchemaVersion. It never modifies the database.
 //
 // Returns:
 //   - nil when actual == ExpectedSchemaVersion;
 //   - ErrSchemaUpgradeRequired (wrapped with version detail) when actual <
-//     ExpectedSchemaVersion, including the case where _yagpcc_meta does not
+//     ExpectedSchemaVersion, including the case where _schema_meta does not
 //     yet exist (current = 0);
 //   - ErrSchemaDowngradeRequired (wrapped) when actual > ExpectedSchemaVersion;
 //   - any underlying error from the conn unwrapped through the error chain.
@@ -62,14 +62,14 @@ func VerifySchema(ctx context.Context, conn MigrationConn) error {
 	switch {
 	case current < ExpectedSchemaVersion:
 		return fmt.Errorf(
-			"%w: clickhouse schema is at version %d, yagpcc binary expects %d; "+
+			"%w: clickhouse schema is at version %d, Command Center binary expects %d; "+
 				"run with schema_management=auto (or --migrate-only) to apply pending migrations",
 			ErrSchemaUpgradeRequired, current, ExpectedSchemaVersion,
 		)
 	case current > ExpectedSchemaVersion:
 		return fmt.Errorf(
-			"%w: clickhouse schema is at version %d, yagpcc binary only supports %d; "+
-				"upgrade the yagpcc binary",
+			"%w: clickhouse schema is at version %d, Command Center binary only supports %d; "+
+				"upgrade the Command Center binary",
 			ErrSchemaDowngradeRequired, current, ExpectedSchemaVersion,
 		)
 	}

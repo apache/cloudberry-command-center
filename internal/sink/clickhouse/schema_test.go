@@ -88,7 +88,7 @@ func TestVerifySchema_DowngradeRequired(t *testing.T) {
 	if !errors.Is(err, ErrSchemaDowngradeRequired) {
 		t.Errorf("error %v should wrap ErrSchemaDowngradeRequired", err)
 	}
-	if !strings.Contains(err.Error(), "upgrade the yagpcc binary") {
+	if !strings.Contains(err.Error(), "upgrade the Command Center binary") {
 		t.Errorf("error %q should hint at binary upgrade", err.Error())
 	}
 }
@@ -113,11 +113,11 @@ func TestDumpSchema_RendersAllUpFiles(t *testing.T) {
 		t.Fatalf("DumpSchema: %v", err)
 	}
 	for _, want := range []string{
-		"CREATE DATABASE IF NOT EXISTS yagpcc",
-		"yagpcc._yagpcc_meta",
-		"yagpcc.sessions_part",
-		"yagpcc.statements_part",
-		"yagpcc.segments_part",
+		"CREATE DATABASE IF NOT EXISTS cloudberry_command_center",
+		"cloudberry_command_center._schema_meta",
+		"cloudberry_command_center.sessions_part",
+		"cloudberry_command_center.statements_part",
+		"cloudberry_command_center.segments_part",
 		"ENGINE = ReplacingMergeTree",
 		"toIntervalDay(60)",
 		"-- migration 1 (init) up",
@@ -154,9 +154,9 @@ func TestDumpSchema_Replicated(t *testing.T) {
 	for _, want := range []string{
 		"ReplicatedReplacingMergeTree",
 		"ON CLUSTER '{cluster}'",
-		"Distributed('{cluster}', yagpcc, sessions_part",
-		"Distributed('{cluster}', yagpcc, statements_part",
-		"Distributed('{cluster}', yagpcc, segments_part",
+		"Distributed('{cluster}', cloudberry_command_center, sessions_part",
+		"Distributed('{cluster}', cloudberry_command_center, statements_part",
+		"Distributed('{cluster}', cloudberry_command_center, segments_part",
 	} {
 		if !strings.Contains(repl, want) {
 			t.Errorf("replicated dump missing %q", want)
@@ -181,11 +181,11 @@ func TestDumpSchema_Replicated(t *testing.T) {
 }
 
 // extractColumns pulls the "`name` Type" column declarations out of the
-// CREATE TABLE ... for yagpcc.<table>_part block, returning "name Type" pairs
+// CREATE TABLE ... for cloudberry_command_center.<table>_part block, returning "name Type" pairs
 // in declaration order. INDEX lines are ignored so only real columns compare.
 func extractColumns(t *testing.T, ddl, table string) []string {
 	t.Helper()
-	marker := "yagpcc." + table
+	marker := "cloudberry_command_center." + table
 	start := strings.Index(ddl, marker)
 	if start < 0 {
 		t.Fatalf("table %s not found in DDL", table)
@@ -232,7 +232,7 @@ func TestDumpMigration_Up(t *testing.T) {
 	if err != nil {
 		t.Fatalf("DumpMigration: %v", err)
 	}
-	if !strings.Contains(out, "CREATE TABLE IF NOT EXISTS yagpcc.sessions_part") {
+	if !strings.Contains(out, "CREATE TABLE IF NOT EXISTS cloudberry_command_center.sessions_part") {
 		t.Error("expected up SQL for sessions_part")
 	}
 	if !strings.Contains(out, "toIntervalDay(60)") {
@@ -249,10 +249,10 @@ func TestDumpMigration_Down(t *testing.T) {
 		t.Fatalf("DumpMigration: %v", err)
 	}
 	for _, want := range []string{
-		"DROP TABLE IF EXISTS yagpcc.segments_part",
-		"DROP TABLE IF EXISTS yagpcc.statements_part",
-		"DROP TABLE IF EXISTS yagpcc.sessions_part",
-		"DROP TABLE IF EXISTS yagpcc._yagpcc_meta",
+		"DROP TABLE IF EXISTS cloudberry_command_center.segments_part",
+		"DROP TABLE IF EXISTS cloudberry_command_center.statements_part",
+		"DROP TABLE IF EXISTS cloudberry_command_center.sessions_part",
+		"DROP TABLE IF EXISTS cloudberry_command_center._schema_meta",
 		"-- migration 1 (init) down",
 	} {
 		if !strings.Contains(out, want) {
@@ -279,7 +279,7 @@ func TestDumpMigration_SingleStepUpgrade(t *testing.T) {
 	if strings.Contains(out, "CREATE TABLE") {
 		t.Error("v1 -> v2 dump should not contain CREATE TABLE")
 	}
-	for _, table := range []string{"yagpcc.statements_part", "yagpcc.segments_part"} {
+	for _, table := range []string{"cloudberry_command_center.statements_part", "cloudberry_command_center.segments_part"} {
 		if !strings.Contains(out, "ALTER TABLE "+table) {
 			t.Errorf("missing ALTER TABLE for %s", table)
 		}

@@ -118,38 +118,38 @@ func sampleSegment() *pbm.SegmentMetricsWrite {
 func TestClickHouseWriters_StoreSessions_Success(t *testing.T) {
 	batch := &fakeBatch{}
 	conn := &fakeConn{batch: batch}
-	w := NewClickHouseWriters(testLogger(), conn, "yagpcc", nil)
+	w := NewClickHouseWriters(testLogger(), conn, "cloudberry_command_center", nil)
 
 	err := w.StoreSessions(context.Background(), []*gp.SessionDataWrite{sampleSession(), sampleSession()})
 	require.NoError(t, err)
 	assert.True(t, batch.sent)
 	assert.Len(t, batch.appended, 2)
-	assert.Contains(t, conn.lastQuery, "INSERT INTO yagpcc.sessions_part")
+	assert.Contains(t, conn.lastQuery, "INSERT INTO cloudberry_command_center.sessions_part")
 	assert.True(t, strings.Contains(conn.lastQuery, "_timestamp"))
 }
 
 func TestClickHouseWriters_StoreQuery_Success(t *testing.T) {
 	batch := &fakeBatch{}
 	conn := &fakeConn{batch: batch}
-	w := NewClickHouseWriters(testLogger(), conn, "yagpcc", nil)
+	w := NewClickHouseWriters(testLogger(), conn, "cloudberry_command_center", nil)
 
 	err := w.StoreQuery(context.Background(), []*pbm.QueryStatWrite{sampleQuery()})
 	require.NoError(t, err)
 	assert.True(t, batch.sent)
 	assert.Len(t, batch.appended, 1)
-	assert.Contains(t, conn.lastQuery, "INSERT INTO yagpcc.statements_part")
+	assert.Contains(t, conn.lastQuery, "INSERT INTO cloudberry_command_center.statements_part")
 }
 
 func TestClickHouseWriters_StoreSegments_Success(t *testing.T) {
 	batch := &fakeBatch{}
 	conn := &fakeConn{batch: batch}
-	w := NewClickHouseWriters(testLogger(), conn, "yagpcc", nil)
+	w := NewClickHouseWriters(testLogger(), conn, "cloudberry_command_center", nil)
 
 	err := w.StoreSegmensMetrics(context.Background(), []*pbm.SegmentMetricsWrite{sampleSegment()})
 	require.NoError(t, err)
 	assert.True(t, batch.sent)
 	assert.Len(t, batch.appended, 1)
-	assert.Contains(t, conn.lastQuery, "INSERT INTO yagpcc.segments_part")
+	assert.Contains(t, conn.lastQuery, "INSERT INTO cloudberry_command_center.segments_part")
 }
 
 func TestClickHouseWriters_NoDatabaseQualifier(t *testing.T) {
@@ -159,12 +159,12 @@ func TestClickHouseWriters_NoDatabaseQualifier(t *testing.T) {
 
 	require.NoError(t, w.StoreQuery(context.Background(), []*pbm.QueryStatWrite{sampleQuery()}))
 	assert.Contains(t, conn.lastQuery, "INSERT INTO statements_part")
-	assert.NotContains(t, conn.lastQuery, "yagpcc.")
+	assert.NotContains(t, conn.lastQuery, "cloudberry_command_center.")
 }
 
 func TestClickHouseWriters_EmptyBatchNoOp(t *testing.T) {
 	conn := &fakeConn{batch: &fakeBatch{}}
-	w := NewClickHouseWriters(testLogger(), conn, "yagpcc", nil)
+	w := NewClickHouseWriters(testLogger(), conn, "cloudberry_command_center", nil)
 
 	require.NoError(t, w.StoreSessions(context.Background(), nil))
 	require.NoError(t, w.StoreQuery(context.Background(), []*pbm.QueryStatWrite{}))
@@ -177,7 +177,7 @@ func TestClickHouseWriters_SendErrorPropagates(t *testing.T) {
 	m := clickhouse.NewMetrics(reg)
 	batch := &fakeBatch{sendErr: errors.New("boom")}
 	conn := &fakeConn{batch: batch}
-	w := NewClickHouseWriters(testLogger(), conn, "yagpcc", m)
+	w := NewClickHouseWriters(testLogger(), conn, "cloudberry_command_center", m)
 
 	err := w.StoreQuery(context.Background(), []*pbm.QueryStatWrite{sampleQuery()})
 	require.Error(t, err)
@@ -191,7 +191,7 @@ func TestClickHouseWriters_SendErrorPropagates(t *testing.T) {
 
 func TestClickHouseWriters_PrepareErrorPropagates(t *testing.T) {
 	conn := &fakeConn{prepareErr: errors.New("no conn")}
-	w := NewClickHouseWriters(testLogger(), conn, "yagpcc", nil)
+	w := NewClickHouseWriters(testLogger(), conn, "cloudberry_command_center", nil)
 
 	err := w.StoreSessions(context.Background(), []*gp.SessionDataWrite{sampleSession()})
 	require.Error(t, err)
@@ -201,7 +201,7 @@ func TestClickHouseWriters_PrepareErrorPropagates(t *testing.T) {
 func TestClickHouseWriters_AppendErrorAbortsBatch(t *testing.T) {
 	batch := &fakeBatch{appendErr: errors.New("bad row")}
 	conn := &fakeConn{batch: batch}
-	w := NewClickHouseWriters(testLogger(), conn, "yagpcc", nil)
+	w := NewClickHouseWriters(testLogger(), conn, "cloudberry_command_center", nil)
 
 	err := w.StoreQuery(context.Background(), []*pbm.QueryStatWrite{sampleQuery()})
 	require.Error(t, err)
@@ -211,7 +211,7 @@ func TestClickHouseWriters_AppendErrorAbortsBatch(t *testing.T) {
 
 func TestClickHouseWriters_ContextCancelled(t *testing.T) {
 	conn := &fakeConn{batch: &fakeBatch{}}
-	w := NewClickHouseWriters(testLogger(), conn, "yagpcc", nil)
+	w := NewClickHouseWriters(testLogger(), conn, "cloudberry_command_center", nil)
 
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
@@ -225,7 +225,7 @@ func TestClickHouseWriters_SuccessMetrics(t *testing.T) {
 	reg := prometheus.NewRegistry()
 	m := clickhouse.NewMetrics(reg)
 	conn := &fakeConn{batch: &fakeBatch{}}
-	w := NewClickHouseWriters(testLogger(), conn, "yagpcc", m)
+	w := NewClickHouseWriters(testLogger(), conn, "cloudberry_command_center", m)
 
 	require.NoError(t, w.StoreSegmensMetrics(context.Background(), []*pbm.SegmentMetricsWrite{sampleSegment()}))
 	assert.Equal(t, float64(1), testutil.ToFloat64(m.Inserts.WithLabelValues(clickhouse.TableSegments, clickhouse.InsertStatusSuccess)))

@@ -1,14 +1,14 @@
-CREATE DATABASE IF NOT EXISTS yagpcc;
+CREATE DATABASE IF NOT EXISTS cloudberry_command_center;
 
-CREATE TABLE IF NOT EXISTS yagpcc._yagpcc_meta (
+CREATE TABLE IF NOT EXISTS cloudberry_command_center._schema_meta (
     version        Int32,
     applied_at     DateTime64(3, 'UTC') DEFAULT now64(),
-    yagpcc_version String,
+    agent_version  String,
     direction      LowCardinality(String)
 ) ENGINE = MergeTree
 ORDER BY (version, applied_at);
 
-CREATE TABLE IF NOT EXISTS yagpcc.sessions_part{{if .Replicated}} ON CLUSTER '{cluster}'{{end}}
+CREATE TABLE IF NOT EXISTS cloudberry_command_center.sessions_part{{if .Replicated}} ON CLUSTER '{cluster}'{{end}}
 (
     `_timestamp` DateTime,
     `_partition` String,
@@ -244,10 +244,10 @@ ORDER BY (cluster_id, hostname, sess_id, tm_id, collect_time)
 TTL toDate(collect_time, 'UTC') + toIntervalDay(60)
 SETTINGS index_granularity = 8192;
 {{if .Replicated}}
-CREATE TABLE IF NOT EXISTS yagpcc.sessions ON CLUSTER '{cluster}'
-AS yagpcc.sessions_part ENGINE = Distributed('{cluster}', yagpcc, sessions_part, sipHash64(cluster_id));
+CREATE TABLE IF NOT EXISTS cloudberry_command_center.sessions ON CLUSTER '{cluster}'
+AS cloudberry_command_center.sessions_part ENGINE = Distributed('{cluster}', cloudberry_command_center, sessions_part, sipHash64(cluster_id));
 {{end}}
-CREATE TABLE IF NOT EXISTS yagpcc.statements_part{{if .Replicated}} ON CLUSTER '{cluster}'{{end}}
+CREATE TABLE IF NOT EXISTS cloudberry_command_center.statements_part{{if .Replicated}} ON CLUSTER '{cluster}'{{end}}
 (
     `_timestamp` DateTime,
     `_partition` String,
@@ -357,10 +357,10 @@ ORDER BY (cluster_id, hostname, user_name, database_name, query_id, plan_id, ses
 TTL toDate(collect_time, 'UTC') + toIntervalDay(180)
 SETTINGS index_granularity = 8192;
 {{if .Replicated}}
-CREATE TABLE IF NOT EXISTS yagpcc.statements ON CLUSTER '{cluster}'
-AS yagpcc.statements_part ENGINE = Distributed('{cluster}', yagpcc, statements_part, sipHash64(cluster_id));
+CREATE TABLE IF NOT EXISTS cloudberry_command_center.statements ON CLUSTER '{cluster}'
+AS cloudberry_command_center.statements_part ENGINE = Distributed('{cluster}', cloudberry_command_center, statements_part, sipHash64(cluster_id));
 {{end}}
-CREATE TABLE IF NOT EXISTS yagpcc.segments_part{{if .Replicated}} ON CLUSTER '{cluster}'{{end}}
+CREATE TABLE IF NOT EXISTS cloudberry_command_center.segments_part{{if .Replicated}} ON CLUSTER '{cluster}'{{end}}
 (
     `_timestamp` DateTime,
     `_partition` String,
@@ -455,6 +455,6 @@ ORDER BY (cluster_id, hostname, dbid, segindex, sess_id, tm_id, ccnt, collect_ti
 TTL toDate(collect_time, 'UTC') + toIntervalDay(180)
 SETTINGS index_granularity = 8192;
 {{if .Replicated}}
-CREATE TABLE IF NOT EXISTS yagpcc.segments ON CLUSTER '{cluster}'
-AS yagpcc.segments_part ENGINE = Distributed('{cluster}', yagpcc, segments_part, sipHash64(cluster_id));
+CREATE TABLE IF NOT EXISTS cloudberry_command_center.segments ON CLUSTER '{cluster}'
+AS cloudberry_command_center.segments_part ENGINE = Distributed('{cluster}', cloudberry_command_center, segments_part, sipHash64(cluster_id));
 {{end}}

@@ -22,13 +22,13 @@ import (
 	"github.com/prometheus/client_golang/prometheus"
 )
 
-// Insert status label values for yagpcc_ch_inserts_total.
+// Insert status label values for cloudberry_command_center_ch_inserts_total.
 const (
 	InsertStatusSuccess = "success"
 	InsertStatusError   = "error"
 )
 
-// Drop reason label values for yagpcc_ch_dropped_rows_total. Queue overflow is
+// Drop reason label values for cloudberry_command_center_ch_dropped_rows_total. Queue overflow is
 // accounted for by the batch pipeline; the ClickHouse writer only drops rows it
 // cannot map or that a failed INSERT discards.
 const (
@@ -59,16 +59,16 @@ type Metrics struct {
 func NewMetrics(reg prometheus.Registerer) *Metrics {
 	m := &Metrics{
 		Inserts: prometheus.NewCounterVec(prometheus.CounterOpts{
-			Name: "yagpcc_ch_inserts_total",
+			Name: "cloudberry_command_center_ch_inserts_total",
 			Help: "ClickHouse insert batches grouped by destination table and outcome.",
 		}, []string{"table", "status"}),
 		BatchDuration: prometheus.NewHistogramVec(prometheus.HistogramOpts{
-			Name:    "yagpcc_ch_batch_duration_seconds",
+			Name:    "cloudberry_command_center_ch_batch_duration_seconds",
 			Help:    "Wall-clock duration of one ClickHouse INSERT batch (prepare+append+send).",
 			Buckets: batchDurationBuckets,
 		}, []string{"table"}),
 		DroppedRows: prometheus.NewCounterVec(prometheus.CounterOpts{
-			Name: "yagpcc_ch_dropped_rows_total",
+			Name: "cloudberry_command_center_ch_dropped_rows_total",
 			Help: "Rows the ClickHouse writer dropped, by table and reason (mapping_error/insert_error).",
 		}, []string{"table", "reason"}),
 	}
