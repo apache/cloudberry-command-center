@@ -29,7 +29,7 @@ const ThemeContext = createContext<ThemeContextValue>({
   toggle: () => {},
 });
 
-const STORAGE_KEY = "yagpcc-theme";
+const STORAGE_KEY = "cloudberry-command-center-theme";
 
 function getInitialMode(): ThemeMode {
   try {

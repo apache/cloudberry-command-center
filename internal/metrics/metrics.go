@@ -20,7 +20,7 @@ import (
 	"github.com/prometheus/client_golang/prometheus"
 )
 
-type YagpccMetricsType struct {
+type AgentMetricsType struct {
 	NewSessions          prometheus.Counter
 	NewQueries           prometheus.Counter
 	DeletedSessions      prometheus.Counter
@@ -75,4 +75,4 @@ type YagpccMetricsType struct {
 	WriterQueuedBatches     *prometheus.GaugeVec
 }
 
-var YagpccMetrics *YagpccMetricsType
+var AgentMetrics *AgentMetricsType

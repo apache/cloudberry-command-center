@@ -113,13 +113,13 @@ writers:
       addrs: ["clickhouse-1:9000", "clickhouse-2:9000"]
       database: yagpcc
       user: yagpcc_writer
-      # password: leave empty here and supply via YAGPCC_CH_PASSWORD
+      # password: leave empty here and supply via CLOUDBERRY_COMMAND_CENTER_CH_PASSWORD
       tls:
         enabled: true
-        ca_file: /etc/yagpcc/ch-ca.pem
+        ca_file: /etc/cloudberry-command-center/ch-ca.pem
 ```
 
-An enabled `clickhouse` target requires a non-empty `addrs`; the password is read from the `YAGPCC_CH_PASSWORD` env var when omitted from the file. Connections are opened lazily, so an unreachable server at startup does not crash the process or affect the file target — its batches are dropped per-batch until it recovers. Apply the schema out of band with `yagpcc --dump-schema` / `--migrate-only` (add `--replicated` for the clustered `ReplicatedReplacingMergeTree` + `Distributed` variant).
+An enabled `clickhouse` target requires a non-empty `addrs`; the password is read from the `CLOUDBERRY_COMMAND_CENTER_CH_PASSWORD` env var when omitted from the file. Connections are opened lazily, so an unreachable server at startup does not crash the process or affect the file target — its batches are dropped per-batch until it recovers. Apply the schema out of band with `cloudberry-command-center --dump-schema` / `--migrate-only` (add `--replicated` for the clustered `ReplicatedReplacingMergeTree` + `Distributed` variant).
 
 #### Schema versions
 
@@ -146,7 +146,7 @@ Values to expect in the new columns:
 - `SK_AGGREGATED` rows carry the first non-empty `plan_json`/`analyze_json` seen in the
   bucket, the same way `plan_text` is taken from the first query of the bucket.
 
-Operator note for the upgrade: run `yagpcc --migrate-only` with the new binary **before**
+Operator note for the upgrade: run `cloudberry-command-center --migrate-only` with the new binary **before**
 starting the service. The service start path never migrates and never verifies the schema.
 Against a v1 database `--verify-schema` returns `ErrSchemaUpgradeRequired`, and a running
 ClickHouse target drops every `statements`/`segments` batch, because the columns it inserts
@@ -190,7 +190,7 @@ Already truncated historical records cannot be recovered by this change.
 
 ## Metrics
 
-Writer pipeline metrics are defined in [`YagpccMetricsType`](../internal/metrics/metrics.go:23) and initialized by [`InitMetrics`](../internal/app/app.go:226):
+Writer pipeline metrics are defined in [`AgentMetricsType`](../internal/metrics/metrics.go:23) and initialized by [`InitMetrics`](../internal/app/app.go:226):
 
 - `writer_processed_messages_total{stream="sessions|queries|segments"}` — messages written successfully;
 - `writer_dropped_messages_total{stream="sessions|queries|segments"}` — messages dropped due to write failure, timeout, full pipe, or shutdown;

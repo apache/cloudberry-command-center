@@ -214,8 +214,8 @@ func (bs *BackgroundStorage) processSegment(ctx context.Context, segmentName str
 		return
 	}
 	bs.recordSegmentRefresh(segmentName)
-	if metrics.YagpccMetrics != nil {
-		metrics.YagpccMetrics.HandleLatencies.With(map[string]string{"method": "processSegment"}).Observe(time.Since(start).Seconds())
+	if metrics.AgentMetrics != nil {
+		metrics.AgentMetrics.HandleLatencies.With(map[string]string{"method": "processSegment"}).Observe(time.Since(start).Seconds())
 	}
 	bs.l.Debugf("Finish processing %v", segmentName)
 }
@@ -475,11 +475,11 @@ func (bs *BackgroundStorage) SendSessionMetrics(ctx context.Context, sessChan ch
 				}
 			}
 
-			if metrics.YagpccMetrics != nil {
-				metrics.YagpccMetrics.TotalSessions.Set(float64(bs.SessionStorage.SessionsCount()))
+			if metrics.AgentMetrics != nil {
+				metrics.AgentMetrics.TotalSessions.Set(float64(bs.SessionStorage.SessionsCount()))
 			}
-			if metrics.YagpccMetrics != nil {
-				metrics.YagpccMetrics.HandleLatencies.With(map[string]string{"method": "SendSessionMetrics"}).Observe(time.Since(currTime).Seconds())
+			if metrics.AgentMetrics != nil {
+				metrics.AgentMetrics.HandleLatencies.With(map[string]string{"method": "SendSessionMetrics"}).Observe(time.Since(currTime).Seconds())
 			}
 		}
 	}
@@ -536,16 +536,16 @@ func (bs *BackgroundStorage) queryCompleted(qKey *storage.QueryKey, qVal *storag
 // sent to the archiver. Called exactly once per archived query (guarded by the
 // MarkSessionSent check) so pinned queries are not double-counted.
 func countArchived(reason archiveReason) {
-	if metrics.YagpccMetrics == nil {
+	if metrics.AgentMetrics == nil {
 		return
 	}
 	switch reason {
 	case reasonAllSegments:
-		metrics.YagpccMetrics.QueriesArchivedComplete.Inc()
+		metrics.AgentMetrics.QueriesArchivedComplete.Inc()
 	case reasonTimeout:
-		metrics.YagpccMetrics.QueriesArchivedTimeout.Inc()
+		metrics.AgentMetrics.QueriesArchivedTimeout.Inc()
 	case reasonSessionFailed:
-		metrics.YagpccMetrics.QueriesArchivedSessionFailed.Inc()
+		metrics.AgentMetrics.QueriesArchivedSessionFailed.Inc()
 	}
 }
 
@@ -759,8 +759,8 @@ func (bs *BackgroundStorage) ClearCompletedQueries(ctx context.Context,
 	}
 
 	rqSize := bs.RQStorage.DeleteQueries(keysToDelete)
-	if metrics.YagpccMetrics != nil {
-		metrics.YagpccMetrics.TotalQueries.Set(float64(rqSize))
+	if metrics.AgentMetrics != nil {
+		metrics.AgentMetrics.TotalQueries.Set(float64(rqSize))
 	}
 	return nil
 }
@@ -782,8 +782,8 @@ func (bs *BackgroundStorage) RefreshSessions(ctx context.Context, sessionRefresh
 				bs.l.Errorf("fail to refresh session list %v", err)
 				return err
 			}
-			if metrics.YagpccMetrics != nil {
-				metrics.YagpccMetrics.HandleLatencies.With(map[string]string{"method": "RefreshSessions"}).Observe(time.Since(currTime).Seconds())
+			if metrics.AgentMetrics != nil {
+				metrics.AgentMetrics.HandleLatencies.With(map[string]string{"method": "RefreshSessions"}).Observe(time.Since(currTime).Seconds())
 			}
 		}
 	}
@@ -815,8 +815,8 @@ func (bs *BackgroundStorage) RefreshQueries(ctx context.Context,
 				bs.l.Errorf("fail to clear queries list %v", err)
 				return err
 			}
-			if metrics.YagpccMetrics != nil {
-				metrics.YagpccMetrics.HandleLatencies.With(map[string]string{"method": "RefreshQueries"}).Observe(time.Since(currTime).Seconds())
+			if metrics.AgentMetrics != nil {
+				metrics.AgentMetrics.HandleLatencies.With(map[string]string{"method": "RefreshQueries"}).Observe(time.Since(currTime).Seconds())
 			}
 		}
 	}
@@ -894,8 +894,8 @@ func (bs *BackgroundStorage) RefreshProcfs(ctx context.Context, procfsRefreshInt
 			if err != nil {
 				// just log error, do not fail the whole service
 				bs.l.Errorf("fail to get procfs data %v", err)
-				if metrics.YagpccMetrics != nil {
-					metrics.YagpccMetrics.ProcfsRefreshErrors.Inc()
+				if metrics.AgentMetrics != nil {
+					metrics.AgentMetrics.ProcfsRefreshErrors.Inc()
 				}
 				continue
 			}
@@ -912,8 +912,8 @@ func (bs *BackgroundStorage) RefreshProcfs(ctx context.Context, procfsRefreshInt
 			correlateCoordinatorProcfs(result, bs.SessionStorage, identityBefore)
 			bs.procfsStorage.RegisterProcfsStatWithHostStat(currTime, result, hostStats, procfsGatherer.LastHostsExpected(), procfsGatherer.LastHostsResponded())
 			// measure only successful latencies
-			if metrics.YagpccMetrics != nil {
-				metrics.YagpccMetrics.HandleLatencies.With(map[string]string{"method": "RefreshProcfs"}).Observe(time.Since(currTime).Seconds())
+			if metrics.AgentMetrics != nil {
+				metrics.AgentMetrics.HandleLatencies.With(map[string]string{"method": "RefreshProcfs"}).Observe(time.Since(currTime).Seconds())
 			}
 		}
 	}

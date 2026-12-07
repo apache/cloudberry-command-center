@@ -37,7 +37,7 @@ This document describes the **services**, **interfaces**, and **data flows** of 
 ### Command Center in segment role
 
 - **Where:** One instance per **Segment host** (shared by all Segment processes on that host).
-- **Config:** `role: segment` in `yagpcc.yaml`. Example: `cmd/server/yagpcc_segment.yaml`.
+- **Config:** `role: segment` in `cloudberry-command-center.yaml`. Example: `cmd/server/segment.yaml`.
 - **Responsibilities:**
   - Listen on a **Unix Domain Socket (UDS)** for gRPC calls from **gp_stats_collector** (same host).
   - Accept telemetry via **SetQueryInfo.SetMetricQuery** and store it in memory.
@@ -47,7 +47,7 @@ This document describes the **services**, **interfaces**, and **data flows** of 
 ### Command Center in coordinator role
 
 - **Where:** One instance on the **Coordinator host**.
-- **Config:** `role: coordinator` in `yagpcc.yaml`, plus `coordinator_connection` and segment-pull settings. Example: `cmd/server/yagpcc_coordinator.yaml`.
+- **Config:** `role: coordinator` in `cloudberry-command-center.yaml`, plus `coordinator_connection` and segment-pull settings. Example: `cmd/server/coordinator.yaml`.
 - **Responsibilities:**
   - Same as segment for **local** telemetry: UDS + **SetQueryInfo.SetMetricQuery**, store in memory.
   - Connect to the Apache Cloudberry **Coordinator** via **libpq** to get cluster topology (Segment hosts and ports).
@@ -78,7 +78,7 @@ Statistics are pushed as the query runs and when it finishes. If Command Center 
 |--------|--------|
 | **Transport** | TCP (libpq / PostgreSQL wire protocol). |
 | **Purpose** | Get cluster configuration: list of Segment hosts and their ports (e.g. from `gp_segment_configuration`). |
-| **Config** | `coordinator_connection` in yagpcc.yaml (addrs, user, password, sslmode, etc.). |
+| **Config** | `coordinator_connection` in cloudberry-command-center.yaml (addrs, user, password, sslmode, etc.). |
 
 Used to discover where to pull segment data from.
 
@@ -154,7 +154,7 @@ The table below lists all network listeners that Command Center opens, their def
 | Listener | Protocol | Default | Config key | Bind address | Role(s) | Purpose |
 |----------|----------|---------|------------|--------------|---------|---------|
 | **gRPC (TCP)** | gRPC over TCP | `1432` | `listen_port` | `:<port>` (all interfaces) | coordinator, segment | Main gRPC API: GetGPInfo, ActionService (coordinator); GetQueryInfo, SetQueryInfo, AgentControl (both). Segment-host Command Center instances also serve GetPidProcStat here. |
-| **gRPC (UDS)** | gRPC over Unix socket | `/tmp/yagpcc_agent.sock` | `socket_file` | Unix socket path | coordinator, segment | Same gRPC services as TCP, but over a local Unix Domain Socket. Used by gp_stats_collector on the same host. |
+| **gRPC (UDS)** | gRPC over Unix socket | `/tmp/cloudberry-command-center.sock` | `socket_file` | Unix socket path | coordinator, segment | Same gRPC services as TCP, but over a local Unix Domain Socket. Used by gp_stats_collector on the same host. |
 | **UDS reader** | Custom protobuf over Unix socket | `/tmp/gpsc_agent.sock` | `uds_file` | Unix socket path | coordinator, segment | Alternative low-level UDS interface for receiving telemetry from gp_stats_collector. |
 | **Ping (HTTP)** | HTTP/1.1 | `1435` | `ping_port` | `[::1]:<port>` | coordinator | Health-check endpoint: `GET /ping`. Returns status based on background storage health. |
 | **CSV (HTTP)** | HTTP/1.1 | `1440` | `csv_port` | `[::1]:<port>` | coordinator | CSV export of GetGPInfo data: `GET /csv/sessions`, `/csv/session`, `/csv/queries`, `/csv/query`, `/csv/total_sessions_stat`. See [CSV HTTP API](API.md#csv-http-api). |
@@ -167,7 +167,7 @@ Port 1432  — gRPC (all interfaces)     [coordinator + segment]
 Port 1435  — HTTP ping                  [coordinator only]
 Port 1440  — HTTP CSV export            [coordinator only]
 Port 1441  — HTTP JSON / Web UI         [coordinator only, disabled by default]
-UDS /tmp/yagpcc_agent.sock      — gRPC  [coordinator + segment]
+UDS /tmp/cloudberry-command-center.sock      — gRPC  [coordinator + segment]
 UDS /tmp/gpsc_agent.sock        — UDS   [coordinator + segment]
 ```
 

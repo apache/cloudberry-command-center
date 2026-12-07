@@ -233,7 +233,7 @@ func TestReadFromFile_UDSFile(t *testing.T) {
 		{name: "disabled", yaml: "uds_file: \"\"\n", want: ""},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			configPath := filepath.Join(t.TempDir(), "yagpcc.yaml")
+			configPath := filepath.Join(t.TempDir(), "cloudberry-command-center.yaml")
 			require.NoError(t, os.WriteFile(configPath, []byte(tc.yaml), 0o600))
 
 			cfg, err := ReadFromFile(configPath)
@@ -244,7 +244,7 @@ func TestReadFromFile_UDSFile(t *testing.T) {
 }
 
 func TestReadFromFile_ExtendedProcfsStat(t *testing.T) {
-	configPath := filepath.Join(t.TempDir(), "yagpcc.yaml")
+	configPath := filepath.Join(t.TempDir(), "cloudberry-command-center.yaml")
 	content := []byte(`extended_procfs_stat: true
 `)
 	require.NoError(t, os.WriteFile(configPath, content, 0o600))
@@ -255,7 +255,7 @@ func TestReadFromFile_ExtendedProcfsStat(t *testing.T) {
 }
 
 func TestReadFromFile_LegacyArchiverFilePathsPopulateDefaultWriter(t *testing.T) {
-	configPath := filepath.Join(t.TempDir(), "yagpcc.yaml")
+	configPath := filepath.Join(t.TempDir(), "cloudberry-command-center.yaml")
 	content := []byte(`arch_config:
   sessions_file: /var/lib/cloudberry-command-center/sessions.json
   queries_file: /var/lib/cloudberry-command-center/queries.json
@@ -314,7 +314,7 @@ func TestReadFromFile_FileRecordLimit(t *testing.T) {
 }
 
 func TestReadFromFile_Lockfile(t *testing.T) {
-	configPath := filepath.Join(t.TempDir(), "yagpcc.yaml")
+	configPath := filepath.Join(t.TempDir(), "cloudberry-command-center.yaml")
 	require.NoError(t, os.WriteFile(configPath, []byte("lockfile: /tmp/custom-agent.lock\n"), 0o600))
 	cfg, err := ReadFromFile(configPath)
 	require.NoError(t, err)

@@ -30,7 +30,7 @@ const (
 	OnBufferOverflowDropOldest = "drop_oldest"
 	OnBufferOverflowBlock      = "block"
 
-	ClickhousePasswordEnv = "YAGPCC_CH_PASSWORD"
+	ClickhousePasswordEnv = "CLOUDBERRY_COMMAND_CENTER_CH_PASSWORD"
 
 	// SupportedClickhouseDatabase is the only ClickHouse database the embedded
 	// DDL/migrations create tables in. The runtime writer qualifies its INSERTs
@@ -104,7 +104,7 @@ func DefaultClickhouseConfig() ClickhouseConfig {
 	}
 }
 
-// ApplyEnvOverrides reads YAGPCC_CH_PASSWORD and overrides Password if set.
+// ApplyEnvOverrides reads CLOUDBERRY_COMMAND_CENTER_CH_PASSWORD and overrides Password if set.
 // Called after the yaml file is loaded so deployments can keep secrets out of
 // the config file.
 func (c *ClickhouseConfig) ApplyEnvOverrides() {

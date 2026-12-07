@@ -111,9 +111,9 @@ func (s *SetQueryInfoServer) SetMetricQuery(ctx context.Context, in *pb.SetQuery
 		}
 	}
 	s.Logger.Debugf("set metric query message %v took %v", in.QueryKey, time.Since(start))
-	if metrics.YagpccMetrics != nil {
-		metrics.YagpccMetrics.HandleLatencies.With(map[string]string{"method": "SetMetricQuery"}).Observe(time.Since(start).Seconds())
-		metrics.YagpccMetrics.QueryStatuses.With(map[string]string{"status": in.QueryStatus.String()}).Inc()
+	if metrics.AgentMetrics != nil {
+		metrics.AgentMetrics.HandleLatencies.With(map[string]string{"method": "SetMetricQuery"}).Observe(time.Since(start).Seconds())
+		metrics.AgentMetrics.QueryStatuses.With(map[string]string{"status": in.QueryStatus.String()}).Inc()
 	}
 	if storeErr != nil {
 		return &pb.MetricResponse{ //nolint:nilerr // error is intentionally returned in the response body, not as a Go error

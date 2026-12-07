@@ -15,7 +15,6 @@
 # permissions and limitations under the License.
 
 GIT_REVISION=`git rev-parse --short HEAD`
-YAGPCC_VERSION=`git describe --tags --abbrev=0`
 GOFMT_FILES?=$$(find . -name '*.go' | grep -v .git | grep -v parser | grep -v vendor)
 
 UNAME_S := $(shell uname -s)
@@ -46,7 +45,7 @@ genbin:
 	mkdir -p devbin
 
 build: genproto genbin
-	go build -pgo=auto -o devbin/yagpcc $(GOFLAGS) ./cmd/server
+	go build -pgo=auto -o devbin/cloudberry-command-center $(GOFLAGS) ./cmd/server
 
 ####################### UI BUILD #######################
 
@@ -70,7 +69,7 @@ build-ui: check-node
 	cp -r web/dist internal/httpui/dist
 
 build-all: genproto build-ui genbin
-	go build -pgo=auto -o devbin/yagpcc $(GOFLAGS) ./cmd/server
+	go build -pgo=auto -o devbin/cloudberry-command-center $(GOFLAGS) ./cmd/server
 
 ####################### TESTS #######################
 
@@ -87,5 +86,5 @@ lint:
 
 version = $(shell git describe --tags --abbrev=0)
 package:
-	sed -i 's/YAGPCC_VERSION/${version}/g' debian/changelog
+	sed -i 's/PACKAGE_VERSION/${version}/g' debian/changelog
 	dpkg-buildpackage -us -uc

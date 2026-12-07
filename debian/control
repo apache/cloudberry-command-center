@@ -1,4 +1,4 @@
-Source: yagpcc
+Source: cloudberry-command-center
 Section: database
 Priority: optional
 Maintainer: Apache Cloudberry <dev@cloudberry.apache.org>
@@ -6,7 +6,7 @@ Build-Depends:
 Standards-Version: 3.8.0
 Homepage: https://github.com/apache/cloudberry-command-center
 
-Package: yagpcc
+Package: cloudberry-command-center
 Conflicts: 
 Architecture: any
 Depends: 

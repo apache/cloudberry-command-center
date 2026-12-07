@@ -34,7 +34,7 @@
   - **buf CLI**, install with `go install github.com/bufbuild/buf/cmd/buf@v1.71.0`
 - Node.js 18+ and npm (only needed for building the web UI)
 
-Build the binary (generates protos and outputs to `devbin/yagpcc`):
+Build the binary (generates protos and outputs to `devbin/cloudberry-command-center`):
 
 ```bash
 make build
@@ -56,16 +56,14 @@ make build       # compiles Go binary with embedded UI assets
 Or build without regenerating protos:
 
 ```bash
-go build -o devbin/yagpcc ./cmd/server
+go build -o devbin/cloudberry-command-center ./cmd/server
 ```
 
-The binary is produced at `devbin/yagpcc`.
-The executable, `yagpcc.yaml` configuration filename, and existing `YAGPCC_*`
-environment variables retain their current names.
+The binary is produced at `devbin/cloudberry-command-center`.
 
 ## Configuration
 
-The application reads **`yagpcc.yaml`** from the current working directory by default. A valid config file is required to run. Use `--config-path` to specify a different directory.
+The application reads **`cloudberry-command-center.yaml`** from the current working directory by default. A valid config file is required to run. Use `--config-path` to specify a different directory.
 
 Config files differ by role:
 
@@ -76,18 +74,18 @@ Example configs are in **`cmd/server/`**:
 
 | File | Role | Use as |
 |------|------|--------|
-| `cmd/server/yagpcc_coordinator.yaml` | coordinator | Template for coordinator node: set `coordinator_connection.addrs`, `coordinator_connection.password`, and optionally `sslrootcert`. |
-| `cmd/server/yagpcc_segment.yaml` | segment | Template for segment nodes. |
+| `cmd/server/coordinator.yaml` | coordinator | Template for coordinator node: set `coordinator_connection.addrs`, `coordinator_connection.password`, and optionally `sslrootcert`. |
+| `cmd/server/segment.yaml` | segment | Template for segment nodes. |
 
 No CA bundle is shipped with the source. If your coordinator TLS configuration
 requires a custom CA certificate, set `coordinator_connection.sslrootcert` to the
 CA file supplied by your cluster operator.
 
-Copy or adapt the right file to `yagpcc.yaml` in the directory from which you will run the binary, or use `--config-path` to point to its location (see [Running](#running)).
+Copy or adapt the right file to `cloudberry-command-center.yaml` in the directory from which you will run the binary, or use `--config-path` to point to its location (see [Running](#running)).
 
 Minimal structure:
 
-**Coordinator** (`yagpcc.yaml`):
+**Coordinator** (`cloudberry-command-center.yaml`):
 
 ```yaml
 role: coordinator
@@ -105,7 +103,7 @@ app:
     level: debug
 ```
 
-**Segment** (`yagpcc.yaml`):
+**Segment** (`cloudberry-command-center.yaml`):
 
 ```yaml
 role: segment
@@ -124,7 +122,7 @@ The agent's `uds_file` defaults to `/tmp/gpsc_agent.sock`, matching the default
 match on each host for query telemetry to reach the agent.
 
 If you customize the collector's `gpsc.uds_path`, set `uds_file` to the same path
-in the local agent's `yagpcc.yaml`:
+in the local agent's `cloudberry-command-center.yaml`:
 
 ```yaml
 uds_file: /path/to/collector.sock
@@ -145,7 +143,7 @@ The UI is disabled by default (`ui_port: 0`). When enabled, the web UI is availa
 
 ### ClickHouse archiving
 
-The coordinator can archive telemetry to ClickHouse in addition to (or alongside) the file writer. Add a `clickhouse` entry to `writers.targets` and the top-level `clickhouse:` block for schema management. The ClickHouse password may be supplied out of the config file via the `YAGPCC_CH_PASSWORD` environment variable. See [Historical stats flow](docs/historical-stats-flow.md) for a full example and the schema layout.
+The coordinator can archive telemetry to ClickHouse in addition to (or alongside) the file writer. Add a `clickhouse` entry to `writers.targets` and the top-level `clickhouse:` block for schema management. The ClickHouse password may be supplied out of the config file via the `CLOUDBERRY_COMMAND_CENTER_CH_PASSWORD` environment variable. See [Historical stats flow](docs/historical-stats-flow.md) for a full example and the schema layout.
 
 The binary exposes schema-management subcommands (they exit after running, and are intended for operator scripts/CI):
 
@@ -166,20 +164,20 @@ Upgrading to schema v2: run the migration before starting the new binary. The se
 path does not migrate, and `--verify-schema` reports an upgrade requirement until it is applied.
 
 ```sh
-yagpcc --config-path /etc/yagpcc --migrate-only
+cloudberry-command-center --config-path /etc/cloudberry-command-center --migrate-only
 ```
 
 ## Running
 
-1. Use a config file for the correct role (coordinator or segment) and save it as **`yagpcc.yaml`** in the directory where you will run the binary.
+1. Use a config file for the correct role (coordinator or segment) and save it as **`cloudberry-command-center.yaml`** in the directory where you will run the binary.
 2. From that directory, run:
 
 ```bash
-./devbin/yagpcc
+./devbin/cloudberry-command-center
 ```
 
-By default, the binary looks for `yagpcc.yaml` in the current working directory. You can override this with `--config-path <directory>`:
+By default, the binary looks for `cloudberry-command-center.yaml` in the current working directory. You can override this with `--config-path <directory>`:
 
 ```bash
-./devbin/yagpcc --config-path /path/to/config
+./devbin/cloudberry-command-center --config-path /path/to/config
 ```

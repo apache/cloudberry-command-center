@@ -17,13 +17,13 @@
 // integration_test.go drives the JSON→column mapping and the standalone
 // production DDL against a real ClickHouse server, exercising the same
 // PrepareBatch/Append/Send path the coordinator ClickHouse writer uses. It is gated
-// behind the `integration` build tag and the YAGPCC_CH_ADDR env var so the
+// behind the `integration` build tag and the CLOUDBERRY_COMMAND_CENTER_CH_ADDR env var so the
 // default `go test` run stays hermetic.
 //
 // Run locally against a throwaway server:
 //
 //	docker run --rm -d -p 9000:9000 clickhouse/clickhouse-server:24.3
-//	YAGPCC_CH_ADDR=127.0.0.1:9000 go test -tags=integration -count=1 \
+//	CLOUDBERRY_COMMAND_CENTER_CH_ADDR=127.0.0.1:9000 go test -tags=integration -count=1 \
 //	    -run TestClickHouseIntegration ./internal/sink/clickhouse/...
 //
 //go:build integration
@@ -47,13 +47,13 @@ import (
 const integrationDatabase = "yagpcc"
 
 // openIntegrationConn returns a live driver.Conn or skips the test when
-// YAGPCC_CH_ADDR is unset. CI provides the address through a ClickHouse service
+// CLOUDBERRY_COMMAND_CENTER_CH_ADDR is unset. CI provides the address through a ClickHouse service
 // container; developers export it after `docker run`.
 func openIntegrationConn(ctx context.Context, t *testing.T) driver.Conn {
 	t.Helper()
-	addr := os.Getenv("YAGPCC_CH_ADDR")
+	addr := os.Getenv("CLOUDBERRY_COMMAND_CENTER_CH_ADDR")
 	if addr == "" {
-		t.Skip("set YAGPCC_CH_ADDR (host:port) to run the ClickHouse integration test")
+		t.Skip("set CLOUDBERRY_COMMAND_CENTER_CH_ADDR (host:port) to run the ClickHouse integration test")
 	}
 	cfg := &config.ClickhouseConfig{
 		Addrs:       []string{addr},

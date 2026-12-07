@@ -21,13 +21,13 @@
 ## Lockfile location and permissions
 
 By default, the agent creates its lockfile next to `socket_file`, appending
-`.lock` to the socket path (for example, `/tmp/yagpcc_agent.sock.lock`). The socket
+`.lock` to the socket path (for example, `/tmp/cloudberry-command-center.sock.lock`). The socket
 directory must already exist and be writable by the OS user running the agent.
 This allows the agent to start as the database OS user without creating a
 privileged directory under `/var/run`.
 
 If `socket_file` is disabled, the lockfile is derived from `uds_file` instead.
-If both sockets are disabled, it is `yagpcc_agent.sock.lock` in the OS temporary
+If both sockets are disabled, it is `cloudberry-command-center.sock.lock` in the OS temporary
 directory. To override the derived path, set a nonempty `lockfile`:
 
 ```yaml

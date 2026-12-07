@@ -18,7 +18,7 @@
 
 # Performance tuning
 
-This guide covers the main configuration knobs, environment variables, and diagnostic tools available for tuning Apache Cloudberry Command Center performance. Every option listed here can be set in `yagpcc.yaml` unless stated otherwise.
+This guide covers the main configuration knobs, environment variables, and diagnostic tools available for tuning Apache Cloudberry Command Center performance. Every option listed here can be set in `cloudberry-command-center.yaml` unless stated otherwise.
 
 ---
 
@@ -29,7 +29,7 @@ Go 1.19+ honours the `GOMEMLIMIT` environment variable (or its runtime equivalen
 ```bash
 # Limit the Go heap to 512 MiB
 export GOMEMLIMIT=512MiB
-./devbin/yagpcc
+./devbin/cloudberry-command-center
 ```
 
 Useful when Command Center runs on a host shared with Apache Cloudberry processes and you want to prevent the agent from consuming too much RAM. The runtime will GC more frequently rather than exceed the limit.
@@ -54,7 +54,7 @@ app:
 | `file` value | Behaviour |
 |--------------|-----------|
 | `stdout` (default) | Logs go to standard output. When running under systemd or a process manager, they are captured by the journal or redirected to a file by the service unit. |
-| A file path (e.g. `/var/log/yagpcc/server.log`) | Logs are written directly to the specified file. The directory must exist and be writable by the Command Center process. |
+| A file path (e.g. `/var/log/cloudberry-command-center/server.log`) | Logs are written directly to the specified file. The directory must exist and be writable by the Command Center process. |
 
 ### Standard output and standard error
 
@@ -63,20 +63,20 @@ Besides the structured log, Go itself may write to **stderr** in certain situati
 When running Command Center as a systemd service, both stdout and stderr are typically captured by `journalctl`:
 
 ```bash
-# View recent yagpcc logs from the journal
-journalctl -u yagpcc -n 200 --no-pager
+# View recent Command Center logs from the journal
+journalctl -u cloudberry-command-center -n 200 --no-pager
 
 # Follow logs in real time
-journalctl -u yagpcc -f
+journalctl -u cloudberry-command-center -f
 
 # Filter by priority (errors only)
-journalctl -u yagpcc -p err
+journalctl -u cloudberry-command-center -p err
 ```
 
 When running manually, redirect both streams to a file if needed:
 
 ```bash
-./devbin/yagpcc > /var/log/yagpcc/output.log 2>&1
+./devbin/cloudberry-command-center > /var/log/cloudberry-command-center/output.log 2>&1
 ```
 
 ### Archiver output files
@@ -248,7 +248,7 @@ GET http://<host>:1433/metrics
 ```yaml
 # prometheus.yml
 scrape_configs:
-  - job_name: yagpcc
+  - job_name: cloudberry-command-center
     scrape_interval: 15s
     static_configs:
       - targets:
@@ -285,7 +285,7 @@ debug_minutes: 10      # how long the server stays up after activation
 Send `SIGUSR2` to the Command Center process:
 
 ```bash
-kill -USR2 $(pidof yagpcc)
+kill -USR2 $(pidof cloudberry-command-center)
 ```
 
 The debug HTTP server starts on `[::1]:<debug_port>` and automatically shuts down after `debug_minutes`. Sending `SIGUSR2` again while the server is running extends the timer.

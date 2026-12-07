@@ -118,17 +118,17 @@ func collectSessionBatches(
 		if len(batch) > 0 {
 			select {
 			case pipeCh <- batch:
-				if metrics.YagpccMetrics != nil {
-					metrics.YagpccMetrics.WriterBatchSize.WithLabelValues(stream, target).Observe(float64(len(batch)))
+				if metrics.AgentMetrics != nil {
+					metrics.AgentMetrics.WriterBatchSize.WithLabelValues(stream, target).Observe(float64(len(batch)))
 				}
 			case <-ctx.Done():
-				if metrics.YagpccMetrics != nil {
-					metrics.YagpccMetrics.WriterDroppedMessages.WithLabelValues(stream, target).Add(float64(len(batch)))
+				if metrics.AgentMetrics != nil {
+					metrics.AgentMetrics.WriterDroppedMessages.WithLabelValues(stream, target).Add(float64(len(batch)))
 				}
 				return
 			default:
-				if metrics.YagpccMetrics != nil {
-					metrics.YagpccMetrics.WriterDroppedMessages.WithLabelValues(stream, target).Add(float64(len(batch)))
+				if metrics.AgentMetrics != nil {
+					metrics.AgentMetrics.WriterDroppedMessages.WithLabelValues(stream, target).Add(float64(len(batch)))
 				}
 				logger.Warnf("pipe full for stream %s target %s, dropping batch of %d messages", stream, target, len(batch))
 			}
@@ -208,17 +208,17 @@ func collectQueryBatches(
 		if len(batch) > 0 {
 			select {
 			case pipeCh <- batch:
-				if metrics.YagpccMetrics != nil {
-					metrics.YagpccMetrics.WriterBatchSize.WithLabelValues(stream, target).Observe(float64(len(batch)))
+				if metrics.AgentMetrics != nil {
+					metrics.AgentMetrics.WriterBatchSize.WithLabelValues(stream, target).Observe(float64(len(batch)))
 				}
 			case <-ctx.Done():
-				if metrics.YagpccMetrics != nil {
-					metrics.YagpccMetrics.WriterDroppedMessages.WithLabelValues(stream, target).Add(float64(len(batch)))
+				if metrics.AgentMetrics != nil {
+					metrics.AgentMetrics.WriterDroppedMessages.WithLabelValues(stream, target).Add(float64(len(batch)))
 				}
 				return
 			default:
-				if metrics.YagpccMetrics != nil {
-					metrics.YagpccMetrics.WriterDroppedMessages.WithLabelValues(stream, target).Add(float64(len(batch)))
+				if metrics.AgentMetrics != nil {
+					metrics.AgentMetrics.WriterDroppedMessages.WithLabelValues(stream, target).Add(float64(len(batch)))
 				}
 				logger.Warnf("pipe full for stream %s target %s, dropping batch of %d messages", stream, target, len(batch))
 			}
@@ -298,17 +298,17 @@ func collectSegmentBatches(
 		if len(batch) > 0 {
 			select {
 			case pipeCh <- batch:
-				if metrics.YagpccMetrics != nil {
-					metrics.YagpccMetrics.WriterBatchSize.WithLabelValues(stream, target).Observe(float64(len(batch)))
+				if metrics.AgentMetrics != nil {
+					metrics.AgentMetrics.WriterBatchSize.WithLabelValues(stream, target).Observe(float64(len(batch)))
 				}
 			case <-ctx.Done():
-				if metrics.YagpccMetrics != nil {
-					metrics.YagpccMetrics.WriterDroppedMessages.WithLabelValues(stream, target).Add(float64(len(batch)))
+				if metrics.AgentMetrics != nil {
+					metrics.AgentMetrics.WriterDroppedMessages.WithLabelValues(stream, target).Add(float64(len(batch)))
 				}
 				return
 			default:
-				if metrics.YagpccMetrics != nil {
-					metrics.YagpccMetrics.WriterDroppedMessages.WithLabelValues(stream, target).Add(float64(len(batch)))
+				if metrics.AgentMetrics != nil {
+					metrics.AgentMetrics.WriterDroppedMessages.WithLabelValues(stream, target).Add(float64(len(batch)))
 				}
 				logger.Warnf("pipe full for stream %s target %s, dropping batch of %d messages", stream, target, len(batch))
 			}
@@ -384,15 +384,15 @@ func processBatch[T any](
 	duration := time.Since(startTime).Seconds()
 
 	if err != nil {
-		if metrics.YagpccMetrics != nil {
-			metrics.YagpccMetrics.WriterDroppedMessages.WithLabelValues(stream, target).Add(float64(len(batch)))
+		if metrics.AgentMetrics != nil {
+			metrics.AgentMetrics.WriterDroppedMessages.WithLabelValues(stream, target).Add(float64(len(batch)))
 		}
 		logger.Warnf("write failed for stream %s target %s, dropping batch of %d messages: %v", stream, target, len(batch), err)
-	} else if metrics.YagpccMetrics != nil {
-		metrics.YagpccMetrics.WriterProcessedMessages.WithLabelValues(stream, target).Add(float64(len(batch)))
+	} else if metrics.AgentMetrics != nil {
+		metrics.AgentMetrics.WriterProcessedMessages.WithLabelValues(stream, target).Add(float64(len(batch)))
 	}
 
-	if metrics.YagpccMetrics != nil {
-		metrics.YagpccMetrics.WriterDuration.WithLabelValues(stream, target).Observe(duration)
+	if metrics.AgentMetrics != nil {
+		metrics.AgentMetrics.WriterDuration.WithLabelValues(stream, target).Observe(duration)
 	}
 }

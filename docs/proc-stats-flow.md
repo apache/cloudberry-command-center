@@ -595,9 +595,9 @@ SessionState.LastMetrics.Spill  (returned by GetGPSessions / GetGPQuery)
 
 | Knob | Default | Defined in |
 |------|---------|------------|
-| `procfs_refresh_interval` | per yagpcc.yaml | [internal/config/config.go](../internal/config/config.go) — `ProcfsRefreshInterval` |
-| `segment_pull_threads` | per yagpcc.yaml | [internal/config/config.go](../internal/config/config.go) — used as `nPullers` for errgroup concurrency |
-| `max_message_size` | per yagpcc.yaml | [internal/config/config.go](../internal/config/config.go) — gRPC max receive message size |
+| `procfs_refresh_interval` | per cloudberry-command-center.yaml | [internal/config/config.go](../internal/config/config.go) — `ProcfsRefreshInterval` |
+| `segment_pull_threads` | per cloudberry-command-center.yaml | [internal/config/config.go](../internal/config/config.go) — used as `nPullers` for errgroup concurrency |
+| `max_message_size` | per cloudberry-command-center.yaml | [internal/config/config.go](../internal/config/config.go) — gRPC max receive message size |
 | `maximumStoredPoints` | `30` | [internal/storage/procfs_storage.go](../internal/storage/procfs_storage.go) — `WithMaximumStoredPoints()` option |
 | `WithBackgroundAllSessionsCollectionInterval` | `60s` | [internal/gp/stat_activity/lister.go](../internal/gp/stat_activity/lister.go) — PID list refresh cadence |
 | `WithBackgroundAllSessionsCacheTTL` | `600s` | same |

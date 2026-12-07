@@ -36,7 +36,7 @@ var (
 	configPathValue *string
 )
 
-const configFile string = "yagpcc.yaml"
+const configFile string = "cloudberry-command-center.yaml"
 
 func registerConfigPathFlag(set *pflag.FlagSet) {
 	configPathValue = set.String(flagNameConfigPath, "", "Path where to look for configuration files")

@@ -61,8 +61,8 @@ func fanOut[T any](ctx context.Context, source <-chan T, targets []chan T, strea
 				select {
 				case tc <- msg:
 				default:
-					if metrics.YagpccMetrics != nil {
-						metrics.YagpccMetrics.WriterDroppedMessages.WithLabelValues(stream, names[i]).Inc()
+					if metrics.AgentMetrics != nil {
+						metrics.AgentMetrics.WriterDroppedMessages.WithLabelValues(stream, names[i]).Inc()
 					}
 				}
 			}
