@@ -72,7 +72,7 @@ func ParseCmdLineSliceID(cmdline string) (int64, bool) {
 }
 
 // ParseCmdLineSessionStatus extracts the session status from a
-// PostgreSQL/Greenplum backend process cmdline string (as seen in `ps` output
+// PostgreSQL/Apache Cloudberry backend process cmdline string (as seen in `ps` output
 // or read from /proc/<pid>/cmdline).
 //
 // Session backend cmdlines contain " con<N> cmd<N> <status>" at the end,
@@ -121,7 +121,7 @@ func ParseCmdLineSessionStatus(cmdline string) string {
 // returns a populated GpPidProcInfo protobuf message.
 // gpSegmentID and sessID are pass-through identifiers written into the
 // returned message so the caller can correlate the result with a
-// Greenplum backend.
+// Apache Cloudberry backend.
 //
 // If the process does not exist (or disappears mid-read) the function
 // returns an error wrapping ErrProcessNotFound. Callers should use

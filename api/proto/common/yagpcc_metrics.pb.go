@@ -451,7 +451,7 @@ func (x *AdditionalQueryStat) GetErrorMessage() string {
 	return ""
 }
 
-// GPMetrics: collection of system and Greenplum related statistics
+// GPMetrics: collection of system and Apache Cloudberry related statistics
 // associated with the session or the query (depending on context).
 type GPMetrics struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
@@ -2461,10 +2461,10 @@ type GpPidProcInfo struct {
 	ProcStatus *ProcStatus `protobuf:"bytes,7,opt,name=proc_status,json=procStatus,proto3" json:"proc_status,omitempty"`
 	ProcIo     *ProcIO     `protobuf:"bytes,8,opt,name=proc_io,json=procIo,proto3" json:"proc_io,omitempty"`
 	ProcSpill  *ProcSpill  `protobuf:"bytes,9,opt,name=proc_spill,json=procSpill,proto3" json:"proc_spill,omitempty"`
-	// Greenplum command count parsed from cmdline while collecting procfs data.
+	// Apache Cloudberry command count parsed from cmdline while collecting procfs data.
 	// Set to -1 when the backend cmdline does not contain command count information.
 	Ccnt int32 `protobuf:"varint,10,opt,name=ccnt,proto3" json:"ccnt,omitempty"`
-	// Greenplum slice identifier parsed from cmdline while collecting procfs data.
+	// Apache Cloudberry slice identifier parsed from cmdline while collecting procfs data.
 	// Set to -1 when the backend cmdline does not contain slice information
 	// (for example, an idle session that is not attached to a running query).
 	SliceId       int64 `protobuf:"varint,11,opt,name=slice_id,json=sliceId,proto3" json:"slice_id,omitempty"`

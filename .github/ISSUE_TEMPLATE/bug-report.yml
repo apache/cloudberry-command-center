@@ -18,7 +18,7 @@
 #
 # --------------------------------------------------------------------
 name: "\U0001F41B Bug Report"
-description: Problems and issues with code in Command Center for Apache Cloudberry.
+description: Problems and issues with code in Command Center for Apache Cloudberry (Incubating).
 title: "[Bug] "
 labels: ["bug"]
 body:

@@ -17,7 +17,7 @@
 # permissions and limitations under the License.
 #
 # --------------------------------------------------------------------
-# Apache Cloudberry Command Center (Incubating) Compliance Workflow
+# Command Center for Apache Cloudberry (Incubating) Compliance Workflow
 #
 # Compliance checks, following the main Apache Cloudberry repository:
 # 1. Apache RAT license header validation (rules in pom.xml)
