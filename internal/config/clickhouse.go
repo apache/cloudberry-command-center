@@ -37,7 +37,7 @@ const (
 	// with the configured database, so a value other than this would insert into
 	// a database whose tables were never created — every batch would fail and be
 	// dropped silently. Reject such configs up front instead.
-	SupportedClickhouseDatabase = "yagpcc"
+	SupportedClickhouseDatabase = "cloudberry_command_center"
 )
 
 type ClickhouseTLSConfig struct {
@@ -82,8 +82,8 @@ type ClickhouseConfig struct {
 func DefaultClickhouseConfig() ClickhouseConfig {
 	return ClickhouseConfig{
 		Enabled:                    false,
-		Database:                   "yagpcc",
-		User:                       "yagpcc_writer",
+		Database:                   "cloudberry_command_center",
+		User:                       "cloudberry_command_center_writer",
 		SchemaManagement:           SchemaManagementAuto,
 		RetentionDays:              30,
 		BatchSize:                  10000,

@@ -213,25 +213,25 @@ func TestApplyMigrations_FreshDatabase(t *testing.T) {
 	}
 	err := ApplyMigrations(context.Background(), conn, MigrateOptions{
 		RetentionDays: 30,
-		YagpccVersion: "1.2.3",
+		AgentVersion:  "1.2.3",
 	})
 	if err != nil {
 		t.Fatalf("ApplyMigrations: %v", err)
 	}
 
 	// Bootstrap DDL must run.
-	if findExec(conn.execLog, "CREATE DATABASE IF NOT EXISTS yagpcc") < 0 {
+	if findExec(conn.execLog, "CREATE DATABASE IF NOT EXISTS cloudberry_command_center") < 0 {
 		t.Error("missing CREATE DATABASE bootstrap")
 	}
-	if findExec(conn.execLog, "CREATE TABLE IF NOT EXISTS yagpcc._yagpcc_meta") < 0 {
+	if findExec(conn.execLog, "CREATE TABLE IF NOT EXISTS cloudberry_command_center._schema_meta") < 0 {
 		t.Error("missing meta table bootstrap")
 	}
 
 	// Each of the three core tables must be created.
 	for _, table := range []string{
-		"yagpcc.sessions_part",
-		"yagpcc.statements_part",
-		"yagpcc.segments_part",
+		"cloudberry_command_center.sessions_part",
+		"cloudberry_command_center.statements_part",
+		"cloudberry_command_center.segments_part",
 	} {
 		if countExec(conn.execLog, "CREATE TABLE IF NOT EXISTS "+table) == 0 {
 			t.Errorf("missing CREATE TABLE for %s", table)
@@ -250,7 +250,7 @@ func TestApplyMigrations_FreshDatabase(t *testing.T) {
 	}
 
 	// One meta INSERT per migration, in version order; the last records ExpectedSchemaVersion.
-	inserts := findAllExec(conn.execLog, "INSERT INTO yagpcc._yagpcc_meta")
+	inserts := findAllExec(conn.execLog, "INSERT INTO cloudberry_command_center._schema_meta")
 	if len(inserts) != ExpectedSchemaVersion {
 		t.Fatalf("got %d meta INSERTs, want %d (one per migration)",
 			len(inserts), ExpectedSchemaVersion)
@@ -269,7 +269,7 @@ func TestApplyMigrations_FreshDatabase(t *testing.T) {
 		t.Errorf("insert version arg = %v, want %d", args[0], ExpectedSchemaVersion)
 	}
 	if v, ok := args[1].(string); !ok || v != "1.2.3" {
-		t.Errorf("insert yagpcc_version arg = %v, want 1.2.3", args[1])
+		t.Errorf("insert agent_version arg = %v, want 1.2.3", args[1])
 	}
 	if v, ok := args[2].(string); !ok || v != "up" {
 		t.Errorf("insert direction arg = %v, want up", args[2])
@@ -289,10 +289,10 @@ func TestApplyMigrations_AlreadyAtExpectedVersion(t *testing.T) {
 	}
 
 	// No migration up DDL nor INSERT into meta should run.
-	if findExec(conn.execLog, "INSERT INTO yagpcc._yagpcc_meta") >= 0 {
-		t.Error("unexpected INSERT into _yagpcc_meta when already current")
+	if findExec(conn.execLog, "INSERT INTO cloudberry_command_center._schema_meta") >= 0 {
+		t.Error("unexpected INSERT into _schema_meta when already current")
 	}
-	if findExec(conn.execLog, "yagpcc.sessions_part") >= 0 {
+	if findExec(conn.execLog, "cloudberry_command_center.sessions_part") >= 0 {
 		t.Error("unexpected CREATE TABLE for sessions_part when already current")
 	}
 }
@@ -344,28 +344,28 @@ func TestApplyMigrations_MidMigrationFailure(t *testing.T) {
 		t.Errorf("error %q should reference migration 1", err.Error())
 	}
 	// The post-migration INSERT must NOT run when DDL failed.
-	if findExec(conn.execLog, "INSERT INTO yagpcc._yagpcc_meta") >= 0 {
+	if findExec(conn.execLog, "INSERT INTO cloudberry_command_center._schema_meta") >= 0 {
 		t.Error("INSERT into meta must not run after mid-migration failure")
 	}
 }
 
-func TestApplyMigrations_DefaultsYagpccVersion(t *testing.T) {
+func TestApplyMigrations_DefaultsAgentVersion(t *testing.T) {
 	conn := &fakeConn{
 		selectResponses: []selectResponse{metaExistsResp(false)},
 	}
 	err := ApplyMigrations(context.Background(), conn, MigrateOptions{
 		RetentionDays: 14,
-		// YagpccVersion intentionally empty.
+		// AgentVersion intentionally empty.
 	})
 	if err != nil {
 		t.Fatalf("ApplyMigrations: %v", err)
 	}
-	idx := findExec(conn.execLog, "INSERT INTO yagpcc._yagpcc_meta")
+	idx := findExec(conn.execLog, "INSERT INTO cloudberry_command_center._schema_meta")
 	if idx < 0 {
 		t.Fatal("missing INSERT into meta")
 	}
 	if v, ok := conn.execLog[idx].args[1].(string); !ok || v != "unknown" {
-		t.Errorf("yagpcc_version arg = %v, want unknown", conn.execLog[idx].args[1])
+		t.Errorf("agent_version arg = %v, want unknown", conn.execLog[idx].args[1])
 	}
 	if !strings.Contains(strings.Join(execQueries(conn.execLog), "\n"), "toIntervalDay(60)") {
 		t.Error("sessions_part TTL was not rendered into DDL")
@@ -390,20 +390,20 @@ func TestApplyMigrations_UpgradeFromV1AppliesOnly0002(t *testing.T) {
 	}
 	err := ApplyMigrations(context.Background(), conn, MigrateOptions{
 		RetentionDays: 30,
-		YagpccVersion: "1.2.3",
+		AgentVersion:  "1.2.3",
 	})
 	if err != nil {
 		t.Fatalf("ApplyMigrations: %v", err)
 	}
 
 	// 0001 DDL must not be replayed.
-	if findExec(conn.execLog, "CREATE TABLE IF NOT EXISTS yagpcc.statements_part") >= 0 {
+	if findExec(conn.execLog, "CREATE TABLE IF NOT EXISTS cloudberry_command_center.statements_part") >= 0 {
 		t.Error("migration 1 must not be re-applied on a v1 database")
 	}
 	// 0002 ALTERs must run for both fact tables and both columns.
 	for _, want := range []string{
-		"ALTER TABLE yagpcc.statements_part",
-		"ALTER TABLE yagpcc.segments_part",
+		"ALTER TABLE cloudberry_command_center.statements_part",
+		"ALTER TABLE cloudberry_command_center.segments_part",
 		"ADD COLUMN IF NOT EXISTS `plan_json`",
 		"ADD COLUMN IF NOT EXISTS `analyze_json`",
 	} {
@@ -419,11 +419,11 @@ func TestApplyMigrations_UpgradeFromV1AppliesOnly0002(t *testing.T) {
 	if findExec(conn.execLog, "ON CLUSTER") >= 0 {
 		t.Error("standalone ApplyMigrations must not emit ON CLUSTER")
 	}
-	if findExec(conn.execLog, "yagpcc.statements ") >= 0 {
+	if findExec(conn.execLog, "cloudberry_command_center.statements ") >= 0 {
 		t.Error("standalone ApplyMigrations must not touch the Distributed table")
 	}
 
-	inserts := findAllExec(conn.execLog, "INSERT INTO yagpcc._yagpcc_meta")
+	inserts := findAllExec(conn.execLog, "INSERT INTO cloudberry_command_center._schema_meta")
 	if len(inserts) != 1 {
 		t.Fatalf("got %d meta INSERTs, want 1", len(inserts))
 	}

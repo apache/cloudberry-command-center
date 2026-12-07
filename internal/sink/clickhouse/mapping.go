@@ -27,7 +27,7 @@ import (
 	pbc "github.com/apache/cloudberry-command-center/api/proto/common"
 )
 
-// Destination table names (without the yagpcc database qualifier). These match
+// Destination table names (without the cloudberry_command_center database qualifier). These match
 // the DDL in migrations/0001_init.up.sql and the file writer stream fan-out:
 // sessions -> sessions_part, queries -> statements_part, segments ->
 // segments_part.
@@ -38,7 +38,7 @@ const (
 )
 
 // CDC bookkeeping columns present on every destination table. On a direct
-// insert (no Kafka/Transfer in front) yagpcc fills them itself; see CDCMeta.
+// insert (no Kafka/Transfer in front) Command Center fills them itself; see CDCMeta.
 const (
 	colTimestamp = "_timestamp"
 	colPartition = "_partition"

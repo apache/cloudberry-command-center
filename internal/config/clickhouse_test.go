@@ -28,11 +28,11 @@ func TestDefaultClickhouseConfig(t *testing.T) {
 	if c.Enabled {
 		t.Errorf("expected Enabled=false by default, got true")
 	}
-	if c.Database != "yagpcc" {
-		t.Errorf("expected Database=yagpcc, got %q", c.Database)
+	if c.Database != "cloudberry_command_center" {
+		t.Errorf("expected Database=cloudberry_command_center, got %q", c.Database)
 	}
-	if c.User != "yagpcc_writer" {
-		t.Errorf("expected User=yagpcc_writer, got %q", c.User)
+	if c.User != "cloudberry_command_center_writer" {
+		t.Errorf("expected User=cloudberry_command_center_writer, got %q", c.User)
 	}
 	if c.SchemaManagement != SchemaManagementAuto {
 		t.Errorf("expected SchemaManagement=auto, got %q", c.SchemaManagement)

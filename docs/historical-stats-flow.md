@@ -96,7 +96,7 @@ writers:
 
 ### ClickHouse target
 
-A `type: clickhouse` target streams the same three JSONL streams directly into the production schema tables `yagpcc.sessions_part`, `yagpcc.statements_part` and `yagpcc.segments_part` using native batch inserts (one `PrepareBatch`/`Send` per pipe batch). Column values come from the same JSON the file writer emits, so file and ClickHouse stay consistent. It can run alongside the file target:
+A `type: clickhouse` target streams the same three JSONL streams directly into the production schema tables `cloudberry_command_center.sessions_part`, `cloudberry_command_center.statements_part` and `cloudberry_command_center.segments_part` using native batch inserts (one `PrepareBatch`/`Send` per pipe batch). Column values come from the same JSON the file writer emits, so file and ClickHouse stay consistent. It can run alongside the file target:
 
 ```yaml
 writers:
@@ -111,8 +111,8 @@ writers:
     - type: clickhouse
       enabled: true
       addrs: ["clickhouse-1:9000", "clickhouse-2:9000"]
-      database: yagpcc
-      user: yagpcc_writer
+      database: cloudberry_command_center
+      user: cloudberry_command_center_writer
       # password: leave empty here and supply via CLOUDBERRY_COMMAND_CENTER_CH_PASSWORD
       tls:
         enabled: true
@@ -123,7 +123,7 @@ An enabled `clickhouse` target requires a non-empty `addrs`; the password is rea
 
 #### Schema versions
 
-The embedded migrations carry a schema version. It is stored in `yagpcc._yagpcc_meta`
+The embedded migrations carry a schema version. It is stored in `cloudberry_command_center._schema_meta`
 and checked by `--verify-schema`. The current expected version is **2**.
 
 | Version | Migration | Change |
@@ -151,6 +151,25 @@ starting the service. The service start path never migrates and never verifies t
 Against a v1 database `--verify-schema` returns `ErrSchemaUpgradeRequired`, and a running
 ClickHouse target drops every `statements`/`segments` batch, because the columns it inserts
 do not exist. The file target is not affected.
+
+#### Databases created under the old name
+
+Builds before the rename to Apache Cloudberry Command Center created the schema in a
+database named `yagpcc`, with the version table `_yagpcc_meta` and its `yagpcc_version`
+column. The current binary only uses `cloudberry_command_center`, so on an existing
+installation either start with a fresh database (`--migrate-only` creates it) or rename
+the old one before starting the service. For a single-node (non-replicated) schema:
+
+```sql
+RENAME DATABASE yagpcc TO cloudberry_command_center;
+RENAME TABLE cloudberry_command_center._yagpcc_meta TO cloudberry_command_center._schema_meta;
+ALTER TABLE cloudberry_command_center._schema_meta RENAME COLUMN yagpcc_version TO agent_version;
+```
+
+In the replicated variant, run the statements `ON CLUSTER '{cluster}'` and recreate the
+`Distributed` tables (`sessions`, `statements`, `segments`), since their engine arguments
+name the database. Also rename the writer user or keep using it through
+`clickhouse.user`.
 
 ## File archive record size
 

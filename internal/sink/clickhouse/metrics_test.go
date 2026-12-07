@@ -47,9 +47,9 @@ func TestNewMetricsRegistersAllCollectors(t *testing.T) {
 		got[f.GetName()] = true
 	}
 	want := []string{
-		"yagpcc_ch_inserts_total",
-		"yagpcc_ch_batch_duration_seconds",
-		"yagpcc_ch_dropped_rows_total",
+		"cloudberry_command_center_ch_inserts_total",
+		"cloudberry_command_center_ch_batch_duration_seconds",
+		"cloudberry_command_center_ch_dropped_rows_total",
 	}
 	for _, name := range want {
 		if !got[name] {
@@ -90,7 +90,7 @@ func TestObserveInsert(t *testing.T) {
 	}
 	var count uint64
 	for _, f := range families {
-		if f.GetName() != "yagpcc_ch_batch_duration_seconds" {
+		if f.GetName() != "cloudberry_command_center_ch_batch_duration_seconds" {
 			continue
 		}
 		for _, mtr := range f.GetMetric() {

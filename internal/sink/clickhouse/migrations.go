@@ -15,7 +15,7 @@
 // permissions and limitations under the License.
 
 // File: migrations.go applies embedded SQL migrations from migrations/*.sql,
-// tracks the applied schema version through yagpcc._yagpcc_meta and exposes
+// tracks the applied schema version through cloudberry_command_center._schema_meta and exposes
 // helpers for parsing and templating the migration files.
 package clickhouse
 
@@ -185,31 +185,31 @@ type MigrationConn interface {
 }
 
 // MigrateOptions parameterises ApplyMigrations. RetentionDays is rendered into
-// `{{.RetentionDays}}` placeholders inside the up files; YagpccVersion is
+// `{{.RetentionDays}}` placeholders inside the up files; AgentVersion is
 // recorded alongside each meta row for forensic tracing.
 type MigrateOptions struct {
 	RetentionDays int
-	YagpccVersion string
+	AgentVersion  string
 }
 
 const (
-	bootstrapDatabaseDDL = `CREATE DATABASE IF NOT EXISTS yagpcc`
+	bootstrapDatabaseDDL = `CREATE DATABASE IF NOT EXISTS cloudberry_command_center`
 
-	bootstrapMetaTableDDL = `CREATE TABLE IF NOT EXISTS yagpcc._yagpcc_meta (
+	bootstrapMetaTableDDL = `CREATE TABLE IF NOT EXISTS cloudberry_command_center._schema_meta (
     version        Int32,
     applied_at     DateTime64(3, 'UTC') DEFAULT now64(),
-    yagpcc_version String,
+    agent_version  String,
     direction      LowCardinality(String)
 ) ENGINE = MergeTree
 ORDER BY (version, applied_at)`
 
-	insertMetaSQL = "INSERT INTO yagpcc._yagpcc_meta (version, yagpcc_version, direction) VALUES (?, ?, ?)"
+	insertMetaSQL = "INSERT INTO cloudberry_command_center._schema_meta (version, agent_version, direction) VALUES (?, ?, ?)"
 
 	// selectMaxVersionSQL aliases the aggregate as `v` so the row can be scanned
 	// into a struct field tagged `ch:"v"`. The clickhouse-go/v2 driver's Select
 	// implementation requires struct destinations and matches columns by name —
 	// see scan.go (scanSelect) and struct_map.go (structMap.Map).
-	selectMaxVersionSQL = "SELECT max(version) AS v FROM yagpcc._yagpcc_meta WHERE direction = 'up'"
+	selectMaxVersionSQL = "SELECT max(version) AS v FROM cloudberry_command_center._schema_meta WHERE direction = 'up'"
 
 	selectTableExistsSQL = "SELECT count() AS c FROM system.tables WHERE database = ? AND name = ?"
 )
@@ -227,7 +227,7 @@ type metaTableExistsRow struct {
 }
 
 // GetCurrentVersion returns the highest applied "up" schema version recorded
-// in yagpcc._yagpcc_meta. If the meta table does not yet exist, the function
+// in cloudberry_command_center._schema_meta. If the meta table does not yet exist, the function
 // returns 0 with no error.
 func GetCurrentVersion(ctx context.Context, conn MigrationConn) (int, error) {
 	exists, err := metaTableExists(ctx, conn)
@@ -253,7 +253,7 @@ func GetCurrentVersion(ctx context.Context, conn MigrationConn) (int, error) {
 
 func metaTableExists(ctx context.Context, conn MigrationConn) (bool, error) {
 	var rows []metaTableExistsRow
-	if err := conn.Select(ctx, &rows, selectTableExistsSQL, "yagpcc", "_yagpcc_meta"); err != nil {
+	if err := conn.Select(ctx, &rows, selectTableExistsSQL, "cloudberry_command_center", "_schema_meta"); err != nil {
 		return false, err
 	}
 	if len(rows) == 0 {
@@ -265,7 +265,7 @@ func metaTableExists(ctx context.Context, conn MigrationConn) (bool, error) {
 // ApplyMigrations brings the ClickHouse schema up to ExpectedSchemaVersion.
 //
 // The runner:
-//  1. Creates the yagpcc database and _yagpcc_meta table if missing
+//  1. Creates the cloudberry_command_center database and _schema_meta table if missing
 //     (idempotent CREATE ... IF NOT EXISTS).
 //  2. Reads the current applied version. If it is greater than the binary's
 //     ExpectedSchemaVersion, returns a fail-fast error: downgrades require
@@ -274,8 +274,8 @@ func metaTableExists(ctx context.Context, conn MigrationConn) (bool, error) {
 //     up file is split on ';' and Exec'd statement-by-statement (ClickHouse
 //     does not run multi-statement DDL atomically, so a partial failure
 //     leaves the schema half-applied; the last successful version remains
-//     recorded in _yagpcc_meta and operators must resolve manually).
-//  4. After each successful up migration inserts a row into _yagpcc_meta.
+//     recorded in _schema_meta and operators must resolve manually).
+//  4. After each successful up migration inserts a row into _schema_meta.
 func ApplyMigrations(ctx context.Context, conn MigrationConn, opts MigrateOptions) error {
 	if opts.RetentionDays <= 0 {
 		return fmt.Errorf("ApplyMigrations: RetentionDays must be > 0, got %d", opts.RetentionDays)
@@ -294,7 +294,7 @@ func ApplyMigrations(ctx context.Context, conn MigrationConn, opts MigrateOption
 	}
 	if current > ExpectedSchemaVersion {
 		return fmt.Errorf(
-			"clickhouse schema is at version %d but yagpcc binary expects %d; "+
+			"clickhouse schema is at version %d but Command Center binary expects %d; "+
 				"downgrade is not supported automatically",
 			current, ExpectedSchemaVersion,
 		)
@@ -315,9 +315,9 @@ func ApplyMigrations(ctx context.Context, conn MigrationConn, opts MigrateOption
 		"RetentionDays": opts.RetentionDays,
 		"Replicated":    false,
 	}
-	yagpccVersion := opts.YagpccVersion
-	if yagpccVersion == "" {
-		yagpccVersion = "unknown"
+	agentVersion := opts.AgentVersion
+	if agentVersion == "" {
+		agentVersion = "unknown"
 	}
 
 	for _, m := range migs {
@@ -336,7 +336,7 @@ func ApplyMigrations(ctx context.Context, conn MigrationConn, opts MigrateOption
 				return fmt.Errorf("apply migration %d: %w", m.Version, err)
 			}
 		}
-		if err := conn.Exec(ctx, insertMetaSQL, int32(m.Version), yagpccVersion, "up"); err != nil {
+		if err := conn.Exec(ctx, insertMetaSQL, int32(m.Version), agentVersion, "up"); err != nil {
 			return fmt.Errorf("record migration %d in meta: %w", m.Version, err)
 		}
 	}
