@@ -88,7 +88,7 @@ The fan-out works as follows:
 Request and response messages are defined in:
 
 ```
-// api/proto/agent_segment/yagpcc_get_service.proto
+// api/proto/agent_segment/get_service.proto
 
 service GetQueryInfo {
     rpc GetMetricQueries (GetQueriesInfoReq) returns (GetQueriesInfoResponse) {}
@@ -111,7 +111,7 @@ message GetPidProcInfoResponse {
 ```
 
 `GpPidProcInfo` (defined in
-[api/proto/common/yagpcc_metrics.proto](../api/proto/common/yagpcc_metrics.proto))
+[api/proto/common/metrics.proto](../api/proto/common/metrics.proto))
 carries the primary key (`gp_segment_id`, `sess_id`, `pid`), the process
 `cmdline`, the parsed Apache Cloudberry command count (`ccnt`), and the parsed
 `ProcStat` (from `/proc/<pid>/stat`), `ProcStatus` (from

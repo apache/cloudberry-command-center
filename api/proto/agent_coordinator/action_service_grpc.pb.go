@@ -18,7 +18,7 @@
 // versions:
 // - protoc-gen-go-grpc v1.6.1
 // - protoc             (unknown)
-// source: api/proto/agent_coordinator/yagpcc_action_service.proto
+// source: api/proto/agent_coordinator/action_service.proto
 
 package agentcoordinator
 
@@ -36,10 +36,10 @@ import (
 const _ = grpc.SupportPackageIsVersion9
 
 const (
-	ActionService_MoveQueryToResourceGroup_FullMethodName = "/yagpcc.ActionService/MoveQueryToResourceGroup"
-	ActionService_TerminateQuery_FullMethodName           = "/yagpcc.ActionService/TerminateQuery"
-	ActionService_TerminateSession_FullMethodName         = "/yagpcc.ActionService/TerminateSession"
-	ActionService_TerminateSessions_FullMethodName        = "/yagpcc.ActionService/TerminateSessions"
+	ActionService_MoveQueryToResourceGroup_FullMethodName = "/apache.cloudberry.commandcenter.v1.ActionService/MoveQueryToResourceGroup"
+	ActionService_TerminateQuery_FullMethodName           = "/apache.cloudberry.commandcenter.v1.ActionService/TerminateQuery"
+	ActionService_TerminateSession_FullMethodName         = "/apache.cloudberry.commandcenter.v1.ActionService/TerminateSession"
+	ActionService_TerminateSessions_FullMethodName        = "/apache.cloudberry.commandcenter.v1.ActionService/TerminateSessions"
 )
 
 // ActionServiceClient is the client API for ActionService service.
@@ -227,7 +227,7 @@ func _ActionService_TerminateSessions_Handler(srv interface{}, ctx context.Conte
 // It's only intended for direct use with grpc.RegisterService,
 // and not to be introspected or modified (even as a copy)
 var ActionService_ServiceDesc = grpc.ServiceDesc{
-	ServiceName: "yagpcc.ActionService",
+	ServiceName: "apache.cloudberry.commandcenter.v1.ActionService",
 	HandlerType: (*ActionServiceServer)(nil),
 	Methods: []grpc.MethodDesc{
 		{
@@ -248,5 +248,5 @@ var ActionService_ServiceDesc = grpc.ServiceDesc{
 		},
 	},
 	Streams:  []grpc.StreamDesc{},
-	Metadata: "api/proto/agent_coordinator/yagpcc_action_service.proto",
+	Metadata: "api/proto/agent_coordinator/action_service.proto",
 }

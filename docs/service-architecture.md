@@ -65,7 +65,7 @@ This document describes the **services**, **interfaces**, and **data flows** of 
 |--------|--------|
 | **Transport** | Unix Domain Socket (UDS). |
 | **Protocol** | gRPC. |
-| **Service** | **SetQueryInfo** (segment proto: `api/proto/agent_segment/yagpcc_set_service.proto`). |
+| **Service** | **SetQueryInfo** (segment proto: `api/proto/agent_segment/set_service.proto`). |
 | **RPC** | **SetMetricQuery**: sends query status, keys, segment key, metrics (e.g. `SetQueryReq`). |
 | **Direction** | Collector (inside Apache Cloudberry) → Command Center (same host). |
 | **Used by** | Both segment and coordinator Command Center (for local Apache Cloudberry processes). |
@@ -88,7 +88,7 @@ Used to discover where to pull segment data from.
 |--------|--------|
 | **Transport** | TCP (e.g. `listen_port` on each Segment host). |
 | **Protocol** | gRPC. |
-| **Service** | **GetQueryInfo** (segment proto: `api/proto/agent_segment/yagpcc_get_service.proto`). |
+| **Service** | **GetQueryInfo** (segment proto: `api/proto/agent_segment/get_service.proto`). |
 | **RPC** | **GetMetricQueries**: coordinator sends optional filters (query keys, time range); segment returns **GetQueriesInfoResponse** (e.g. `QueryData` with metrics). |
 | **Direction** | Coordinator Command Center → segment Command Center (pull). |
 | **Frequency** | Configured by `segment_pull_rate_sec` and `segment_pull_threads` on the coordinator. |
@@ -104,7 +104,7 @@ Coordinator aggregates this with its own stored data to form a cluster-wide view
 | **Transport** | TCP (same `listen_port` as used for segment pull, or a dedicated endpoint depending on deployment). |
 | **Protocol** | gRPC. |
 | **Services** | **GetGPInfo** (sessions, queries, totals), **ActionService** (terminate query/session, move query to resource group). |
-| **Proto** | `api/proto/agent_coordinator/yagpcc_get_service.proto`, `api/proto/agent_coordinator/yagpcc_action_service.proto`. |
+| **Proto** | `api/proto/agent_coordinator/get_service.proto`, `api/proto/agent_coordinator/action_service.proto`. |
 | **Direction** | External clients → coordinator Command Center. |
 
 See [API description](API.md) for full request/response and metrics.

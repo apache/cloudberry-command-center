@@ -46,15 +46,15 @@ All `.proto` definitions live under **`api/proto/`**, organised by service domai
 ```
 api/proto/
 ├── agent_coordinator/     # Coordinator-facing gRPC services
-│   ├── yagpcc_action_service.proto
-│   └── yagpcc_get_service.proto
+│   ├── action_service.proto
+│   └── get_service.proto
 ├── agent_segment/         # Segment-facing gRPC services
-│   ├── yagpcc_control_service.proto
-│   ├── yagpcc_get_service.proto
-│   └── yagpcc_set_service.proto
+│   ├── control_service.proto
+│   ├── get_service.proto
+│   └── set_service.proto
 └── common/                # Shared message types
-    ├── yagpcc_metrics.proto
-    └── yagpcc_session.proto
+    ├── metrics.proto
+    └── session.proto
 ```
 
 Generated `*.pb.go` and `*_grpc.pb.go` files are committed alongside the `.proto` sources

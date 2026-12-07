@@ -18,7 +18,7 @@
 // versions:
 // 	protoc-gen-go v1.36.11
 // 	protoc        (unknown)
-// source: api/proto/agent_segment/yagpcc_set_service.proto
+// source: api/proto/agent_segment/set_service.proto
 
 package agentsegment
 
@@ -72,11 +72,11 @@ func (x MetricResponseStatusCode) String() string {
 }
 
 func (MetricResponseStatusCode) Descriptor() protoreflect.EnumDescriptor {
-	return file_api_proto_agent_segment_yagpcc_set_service_proto_enumTypes[0].Descriptor()
+	return file_api_proto_agent_segment_set_service_proto_enumTypes[0].Descriptor()
 }
 
 func (MetricResponseStatusCode) Type() protoreflect.EnumType {
-	return &file_api_proto_agent_segment_yagpcc_set_service_proto_enumTypes[0]
+	return &file_api_proto_agent_segment_set_service_proto_enumTypes[0]
 }
 
 func (x MetricResponseStatusCode) Number() protoreflect.EnumNumber {
@@ -85,12 +85,12 @@ func (x MetricResponseStatusCode) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use MetricResponseStatusCode.Descriptor instead.
 func (MetricResponseStatusCode) EnumDescriptor() ([]byte, []int) {
-	return file_api_proto_agent_segment_yagpcc_set_service_proto_rawDescGZIP(), []int{0}
+	return file_api_proto_agent_segment_set_service_proto_rawDescGZIP(), []int{0}
 }
 
 type MetricResponse struct {
 	state         protoimpl.MessageState   `protogen:"open.v1"`
-	ErrorCode     MetricResponseStatusCode `protobuf:"varint,1,opt,name=error_code,json=errorCode,proto3,enum=yagpcc.MetricResponseStatusCode" json:"error_code,omitempty"`
+	ErrorCode     MetricResponseStatusCode `protobuf:"varint,1,opt,name=error_code,json=errorCode,proto3,enum=apache.cloudberry.commandcenter.v1.MetricResponseStatusCode" json:"error_code,omitempty"`
 	ErrorText     string                   `protobuf:"bytes,2,opt,name=error_text,json=errorText,proto3" json:"error_text,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -98,7 +98,7 @@ type MetricResponse struct {
 
 func (x *MetricResponse) Reset() {
 	*x = MetricResponse{}
-	mi := &file_api_proto_agent_segment_yagpcc_set_service_proto_msgTypes[0]
+	mi := &file_api_proto_agent_segment_set_service_proto_msgTypes[0]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -110,7 +110,7 @@ func (x *MetricResponse) String() string {
 func (*MetricResponse) ProtoMessage() {}
 
 func (x *MetricResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_api_proto_agent_segment_yagpcc_set_service_proto_msgTypes[0]
+	mi := &file_api_proto_agent_segment_set_service_proto_msgTypes[0]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -123,7 +123,7 @@ func (x *MetricResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MetricResponse.ProtoReflect.Descriptor instead.
 func (*MetricResponse) Descriptor() ([]byte, []int) {
-	return file_api_proto_agent_segment_yagpcc_set_service_proto_rawDescGZIP(), []int{0}
+	return file_api_proto_agent_segment_set_service_proto_rawDescGZIP(), []int{0}
 }
 
 func (x *MetricResponse) GetErrorCode() MetricResponseStatusCode {
@@ -142,7 +142,7 @@ func (x *MetricResponse) GetErrorText() string {
 
 type SetQueryReq struct {
 	state         protoimpl.MessageState      `protogen:"open.v1"`
-	QueryStatus   common.QueryStatus          `protobuf:"varint,1,opt,name=query_status,json=queryStatus,proto3,enum=yagpcc.QueryStatus" json:"query_status,omitempty"`
+	QueryStatus   common.QueryStatus          `protobuf:"varint,1,opt,name=query_status,json=queryStatus,proto3,enum=apache.cloudberry.commandcenter.v1.QueryStatus" json:"query_status,omitempty"`
 	Datetime      *timestamppb.Timestamp      `protobuf:"bytes,2,opt,name=datetime,proto3" json:"datetime,omitempty"`
 	QueryKey      *common.QueryKey            `protobuf:"bytes,3,opt,name=query_key,json=queryKey,proto3" json:"query_key,omitempty"`
 	SegmentKey    *common.SegmentKey          `protobuf:"bytes,4,opt,name=segment_key,json=segmentKey,proto3" json:"segment_key,omitempty"`
@@ -158,7 +158,7 @@ type SetQueryReq struct {
 
 func (x *SetQueryReq) Reset() {
 	*x = SetQueryReq{}
-	mi := &file_api_proto_agent_segment_yagpcc_set_service_proto_msgTypes[1]
+	mi := &file_api_proto_agent_segment_set_service_proto_msgTypes[1]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -170,7 +170,7 @@ func (x *SetQueryReq) String() string {
 func (*SetQueryReq) ProtoMessage() {}
 
 func (x *SetQueryReq) ProtoReflect() protoreflect.Message {
-	mi := &file_api_proto_agent_segment_yagpcc_set_service_proto_msgTypes[1]
+	mi := &file_api_proto_agent_segment_set_service_proto_msgTypes[1]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -183,7 +183,7 @@ func (x *SetQueryReq) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetQueryReq.ProtoReflect.Descriptor instead.
 func (*SetQueryReq) Descriptor() ([]byte, []int) {
-	return file_api_proto_agent_segment_yagpcc_set_service_proto_rawDescGZIP(), []int{1}
+	return file_api_proto_agent_segment_set_service_proto_rawDescGZIP(), []int{1}
 }
 
 func (x *SetQueryReq) GetQueryStatus() common.QueryStatus {
@@ -256,79 +256,79 @@ func (x *SetQueryReq) GetAddInfo() *common.AdditionalQueryInfo {
 	return nil
 }
 
-var File_api_proto_agent_segment_yagpcc_set_service_proto protoreflect.FileDescriptor
+var File_api_proto_agent_segment_set_service_proto protoreflect.FileDescriptor
 
-const file_api_proto_agent_segment_yagpcc_set_service_proto_rawDesc = "" +
+const file_api_proto_agent_segment_set_service_proto_rawDesc = "" +
 	"\n" +
-	"0api/proto/agent_segment/yagpcc_set_service.proto\x12\x06yagpcc\x1a\x1fgoogle/protobuf/timestamp.proto\x1a%api/proto/common/yagpcc_metrics.proto\"p\n" +
-	"\x0eMetricResponse\x12?\n" +
+	")api/proto/agent_segment/set_service.proto\x12\"apache.cloudberry.commandcenter.v1\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x1eapi/proto/common/metrics.proto\"\x8c\x01\n" +
+	"\x0eMetricResponse\x12[\n" +
 	"\n" +
-	"error_code\x18\x01 \x01(\x0e2 .yagpcc.MetricResponseStatusCodeR\terrorCode\x12\x1d\n" +
+	"error_code\x18\x01 \x01(\x0e2<.apache.cloudberry.commandcenter.v1.MetricResponseStatusCodeR\terrorCode\x12\x1d\n" +
 	"\n" +
-	"error_text\x18\x02 \x01(\tR\terrorText\"\xb2\x04\n" +
-	"\vSetQueryReq\x126\n" +
-	"\fquery_status\x18\x01 \x01(\x0e2\x13.yagpcc.QueryStatusR\vqueryStatus\x126\n" +
-	"\bdatetime\x18\x02 \x01(\v2\x1a.google.protobuf.TimestampR\bdatetime\x12-\n" +
-	"\tquery_key\x18\x03 \x01(\v2\x10.yagpcc.QueryKeyR\bqueryKey\x123\n" +
-	"\vsegment_key\x18\x04 \x01(\v2\x12.yagpcc.SegmentKeyR\n" +
-	"segmentKey\x120\n" +
+	"error_text\x18\x02 \x01(\tR\terrorText\"\xda\x05\n" +
+	"\vSetQueryReq\x12R\n" +
+	"\fquery_status\x18\x01 \x01(\x0e2/.apache.cloudberry.commandcenter.v1.QueryStatusR\vqueryStatus\x126\n" +
+	"\bdatetime\x18\x02 \x01(\v2\x1a.google.protobuf.TimestampR\bdatetime\x12I\n" +
+	"\tquery_key\x18\x03 \x01(\v2,.apache.cloudberry.commandcenter.v1.QueryKeyR\bqueryKey\x12O\n" +
+	"\vsegment_key\x18\x04 \x01(\v2..apache.cloudberry.commandcenter.v1.SegmentKeyR\n" +
+	"segmentKey\x12L\n" +
 	"\n" +
-	"query_info\x18\x05 \x01(\v2\x11.yagpcc.QueryInfoR\tqueryInfo\x126\n" +
-	"\rquery_metrics\x18\x06 \x01(\v2\x11.yagpcc.GPMetricsR\fqueryMetrics\x12;\n" +
+	"query_info\x18\x05 \x01(\v2-.apache.cloudberry.commandcenter.v1.QueryInfoR\tqueryInfo\x12R\n" +
+	"\rquery_metrics\x18\x06 \x01(\v2-.apache.cloudberry.commandcenter.v1.GPMetricsR\fqueryMetrics\x12;\n" +
 	"\vsubmit_time\x18\b \x01(\v2\x1a.google.protobuf.TimestampR\n" +
 	"submitTime\x129\n" +
 	"\n" +
 	"start_time\x18\t \x01(\v2\x1a.google.protobuf.TimestampR\tstartTime\x125\n" +
 	"\bend_time\x18\n" +
-	" \x01(\v2\x1a.google.protobuf.TimestampR\aendTime\x126\n" +
-	"\badd_info\x18\v \x01(\v2\x1b.yagpcc.AdditionalQueryInfoR\aaddInfo*\x97\x01\n" +
+	" \x01(\v2\x1a.google.protobuf.TimestampR\aendTime\x12R\n" +
+	"\badd_info\x18\v \x01(\v27.apache.cloudberry.commandcenter.v1.AdditionalQueryInfoR\aaddInfo*\x97\x01\n" +
 	"\x18MetricResponseStatusCode\x12+\n" +
 	"'METRIC_RESPONSE_STATUS_CODE_UNSPECIFIED\x10\x00\x12'\n" +
 	"#METRIC_RESPONSE_STATUS_CODE_SUCCESS\x10\x01\x12%\n" +
-	"!METRIC_RESPONSE_STATUS_CODE_ERROR\x10\x022O\n" +
-	"\fSetQueryInfo\x12?\n" +
-	"\x0eSetMetricQuery\x12\x13.yagpcc.SetQueryReq\x1a\x16.yagpcc.MetricResponse\"\x00BcB\x0fSegmentYAGPCCASZPgithub.com/apache/cloudberry-command-center/api/proto/agent_segment;agentsegmentb\x06proto3"
+	"!METRIC_RESPONSE_STATUS_CODE_ERROR\x10\x022\x87\x01\n" +
+	"\fSetQueryInfo\x12w\n" +
+	"\x0eSetMetricQuery\x12/.apache.cloudberry.commandcenter.v1.SetQueryReq\x1a2.apache.cloudberry.commandcenter.v1.MetricResponse\"\x00BjB\x16SegmentSetServiceProtoZPgithub.com/apache/cloudberry-command-center/api/proto/agent_segment;agentsegmentb\x06proto3"
 
 var (
-	file_api_proto_agent_segment_yagpcc_set_service_proto_rawDescOnce sync.Once
-	file_api_proto_agent_segment_yagpcc_set_service_proto_rawDescData []byte
+	file_api_proto_agent_segment_set_service_proto_rawDescOnce sync.Once
+	file_api_proto_agent_segment_set_service_proto_rawDescData []byte
 )
 
-func file_api_proto_agent_segment_yagpcc_set_service_proto_rawDescGZIP() []byte {
-	file_api_proto_agent_segment_yagpcc_set_service_proto_rawDescOnce.Do(func() {
-		file_api_proto_agent_segment_yagpcc_set_service_proto_rawDescData = protoimpl.X.CompressGZIP(unsafe.Slice(unsafe.StringData(file_api_proto_agent_segment_yagpcc_set_service_proto_rawDesc), len(file_api_proto_agent_segment_yagpcc_set_service_proto_rawDesc)))
+func file_api_proto_agent_segment_set_service_proto_rawDescGZIP() []byte {
+	file_api_proto_agent_segment_set_service_proto_rawDescOnce.Do(func() {
+		file_api_proto_agent_segment_set_service_proto_rawDescData = protoimpl.X.CompressGZIP(unsafe.Slice(unsafe.StringData(file_api_proto_agent_segment_set_service_proto_rawDesc), len(file_api_proto_agent_segment_set_service_proto_rawDesc)))
 	})
-	return file_api_proto_agent_segment_yagpcc_set_service_proto_rawDescData
+	return file_api_proto_agent_segment_set_service_proto_rawDescData
 }
 
-var file_api_proto_agent_segment_yagpcc_set_service_proto_enumTypes = make([]protoimpl.EnumInfo, 1)
-var file_api_proto_agent_segment_yagpcc_set_service_proto_msgTypes = make([]protoimpl.MessageInfo, 2)
-var file_api_proto_agent_segment_yagpcc_set_service_proto_goTypes = []any{
-	(MetricResponseStatusCode)(0),      // 0: yagpcc.MetricResponseStatusCode
-	(*MetricResponse)(nil),             // 1: yagpcc.MetricResponse
-	(*SetQueryReq)(nil),                // 2: yagpcc.SetQueryReq
-	(common.QueryStatus)(0),            // 3: yagpcc.QueryStatus
+var file_api_proto_agent_segment_set_service_proto_enumTypes = make([]protoimpl.EnumInfo, 1)
+var file_api_proto_agent_segment_set_service_proto_msgTypes = make([]protoimpl.MessageInfo, 2)
+var file_api_proto_agent_segment_set_service_proto_goTypes = []any{
+	(MetricResponseStatusCode)(0),      // 0: apache.cloudberry.commandcenter.v1.MetricResponseStatusCode
+	(*MetricResponse)(nil),             // 1: apache.cloudberry.commandcenter.v1.MetricResponse
+	(*SetQueryReq)(nil),                // 2: apache.cloudberry.commandcenter.v1.SetQueryReq
+	(common.QueryStatus)(0),            // 3: apache.cloudberry.commandcenter.v1.QueryStatus
 	(*timestamppb.Timestamp)(nil),      // 4: google.protobuf.Timestamp
-	(*common.QueryKey)(nil),            // 5: yagpcc.QueryKey
-	(*common.SegmentKey)(nil),          // 6: yagpcc.SegmentKey
-	(*common.QueryInfo)(nil),           // 7: yagpcc.QueryInfo
-	(*common.GPMetrics)(nil),           // 8: yagpcc.GPMetrics
-	(*common.AdditionalQueryInfo)(nil), // 9: yagpcc.AdditionalQueryInfo
+	(*common.QueryKey)(nil),            // 5: apache.cloudberry.commandcenter.v1.QueryKey
+	(*common.SegmentKey)(nil),          // 6: apache.cloudberry.commandcenter.v1.SegmentKey
+	(*common.QueryInfo)(nil),           // 7: apache.cloudberry.commandcenter.v1.QueryInfo
+	(*common.GPMetrics)(nil),           // 8: apache.cloudberry.commandcenter.v1.GPMetrics
+	(*common.AdditionalQueryInfo)(nil), // 9: apache.cloudberry.commandcenter.v1.AdditionalQueryInfo
 }
-var file_api_proto_agent_segment_yagpcc_set_service_proto_depIdxs = []int32{
-	0,  // 0: yagpcc.MetricResponse.error_code:type_name -> yagpcc.MetricResponseStatusCode
-	3,  // 1: yagpcc.SetQueryReq.query_status:type_name -> yagpcc.QueryStatus
-	4,  // 2: yagpcc.SetQueryReq.datetime:type_name -> google.protobuf.Timestamp
-	5,  // 3: yagpcc.SetQueryReq.query_key:type_name -> yagpcc.QueryKey
-	6,  // 4: yagpcc.SetQueryReq.segment_key:type_name -> yagpcc.SegmentKey
-	7,  // 5: yagpcc.SetQueryReq.query_info:type_name -> yagpcc.QueryInfo
-	8,  // 6: yagpcc.SetQueryReq.query_metrics:type_name -> yagpcc.GPMetrics
-	4,  // 7: yagpcc.SetQueryReq.submit_time:type_name -> google.protobuf.Timestamp
-	4,  // 8: yagpcc.SetQueryReq.start_time:type_name -> google.protobuf.Timestamp
-	4,  // 9: yagpcc.SetQueryReq.end_time:type_name -> google.protobuf.Timestamp
-	9,  // 10: yagpcc.SetQueryReq.add_info:type_name -> yagpcc.AdditionalQueryInfo
-	2,  // 11: yagpcc.SetQueryInfo.SetMetricQuery:input_type -> yagpcc.SetQueryReq
-	1,  // 12: yagpcc.SetQueryInfo.SetMetricQuery:output_type -> yagpcc.MetricResponse
+var file_api_proto_agent_segment_set_service_proto_depIdxs = []int32{
+	0,  // 0: apache.cloudberry.commandcenter.v1.MetricResponse.error_code:type_name -> apache.cloudberry.commandcenter.v1.MetricResponseStatusCode
+	3,  // 1: apache.cloudberry.commandcenter.v1.SetQueryReq.query_status:type_name -> apache.cloudberry.commandcenter.v1.QueryStatus
+	4,  // 2: apache.cloudberry.commandcenter.v1.SetQueryReq.datetime:type_name -> google.protobuf.Timestamp
+	5,  // 3: apache.cloudberry.commandcenter.v1.SetQueryReq.query_key:type_name -> apache.cloudberry.commandcenter.v1.QueryKey
+	6,  // 4: apache.cloudberry.commandcenter.v1.SetQueryReq.segment_key:type_name -> apache.cloudberry.commandcenter.v1.SegmentKey
+	7,  // 5: apache.cloudberry.commandcenter.v1.SetQueryReq.query_info:type_name -> apache.cloudberry.commandcenter.v1.QueryInfo
+	8,  // 6: apache.cloudberry.commandcenter.v1.SetQueryReq.query_metrics:type_name -> apache.cloudberry.commandcenter.v1.GPMetrics
+	4,  // 7: apache.cloudberry.commandcenter.v1.SetQueryReq.submit_time:type_name -> google.protobuf.Timestamp
+	4,  // 8: apache.cloudberry.commandcenter.v1.SetQueryReq.start_time:type_name -> google.protobuf.Timestamp
+	4,  // 9: apache.cloudberry.commandcenter.v1.SetQueryReq.end_time:type_name -> google.protobuf.Timestamp
+	9,  // 10: apache.cloudberry.commandcenter.v1.SetQueryReq.add_info:type_name -> apache.cloudberry.commandcenter.v1.AdditionalQueryInfo
+	2,  // 11: apache.cloudberry.commandcenter.v1.SetQueryInfo.SetMetricQuery:input_type -> apache.cloudberry.commandcenter.v1.SetQueryReq
+	1,  // 12: apache.cloudberry.commandcenter.v1.SetQueryInfo.SetMetricQuery:output_type -> apache.cloudberry.commandcenter.v1.MetricResponse
 	12, // [12:13] is the sub-list for method output_type
 	11, // [11:12] is the sub-list for method input_type
 	11, // [11:11] is the sub-list for extension type_name
@@ -336,27 +336,27 @@ var file_api_proto_agent_segment_yagpcc_set_service_proto_depIdxs = []int32{
 	0,  // [0:11] is the sub-list for field type_name
 }
 
-func init() { file_api_proto_agent_segment_yagpcc_set_service_proto_init() }
-func file_api_proto_agent_segment_yagpcc_set_service_proto_init() {
-	if File_api_proto_agent_segment_yagpcc_set_service_proto != nil {
+func init() { file_api_proto_agent_segment_set_service_proto_init() }
+func file_api_proto_agent_segment_set_service_proto_init() {
+	if File_api_proto_agent_segment_set_service_proto != nil {
 		return
 	}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
-			RawDescriptor: unsafe.Slice(unsafe.StringData(file_api_proto_agent_segment_yagpcc_set_service_proto_rawDesc), len(file_api_proto_agent_segment_yagpcc_set_service_proto_rawDesc)),
+			RawDescriptor: unsafe.Slice(unsafe.StringData(file_api_proto_agent_segment_set_service_proto_rawDesc), len(file_api_proto_agent_segment_set_service_proto_rawDesc)),
 			NumEnums:      1,
 			NumMessages:   2,
 			NumExtensions: 0,
 			NumServices:   1,
 		},
-		GoTypes:           file_api_proto_agent_segment_yagpcc_set_service_proto_goTypes,
-		DependencyIndexes: file_api_proto_agent_segment_yagpcc_set_service_proto_depIdxs,
-		EnumInfos:         file_api_proto_agent_segment_yagpcc_set_service_proto_enumTypes,
-		MessageInfos:      file_api_proto_agent_segment_yagpcc_set_service_proto_msgTypes,
+		GoTypes:           file_api_proto_agent_segment_set_service_proto_goTypes,
+		DependencyIndexes: file_api_proto_agent_segment_set_service_proto_depIdxs,
+		EnumInfos:         file_api_proto_agent_segment_set_service_proto_enumTypes,
+		MessageInfos:      file_api_proto_agent_segment_set_service_proto_msgTypes,
 	}.Build()
-	File_api_proto_agent_segment_yagpcc_set_service_proto = out.File
-	file_api_proto_agent_segment_yagpcc_set_service_proto_goTypes = nil
-	file_api_proto_agent_segment_yagpcc_set_service_proto_depIdxs = nil
+	File_api_proto_agent_segment_set_service_proto = out.File
+	file_api_proto_agent_segment_set_service_proto_goTypes = nil
+	file_api_proto_agent_segment_set_service_proto_depIdxs = nil
 }

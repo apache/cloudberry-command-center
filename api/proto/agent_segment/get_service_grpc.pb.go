@@ -18,7 +18,7 @@
 // versions:
 // - protoc-gen-go-grpc v1.6.1
 // - protoc             (unknown)
-// source: api/proto/agent_segment/yagpcc_get_service.proto
+// source: api/proto/agent_segment/get_service.proto
 
 package agentsegment
 
@@ -35,9 +35,9 @@ import (
 const _ = grpc.SupportPackageIsVersion9
 
 const (
-	GetQueryInfo_GetMetricQueries_FullMethodName = "/yagpcc.GetQueryInfo/GetMetricQueries"
-	GetQueryInfo_GetPidProcStat_FullMethodName   = "/yagpcc.GetQueryInfo/GetPidProcStat"
-	GetQueryInfo_GetHostStat_FullMethodName      = "/yagpcc.GetQueryInfo/GetHostStat"
+	GetQueryInfo_GetMetricQueries_FullMethodName = "/apache.cloudberry.commandcenter.v1.GetQueryInfo/GetMetricQueries"
+	GetQueryInfo_GetPidProcStat_FullMethodName   = "/apache.cloudberry.commandcenter.v1.GetQueryInfo/GetPidProcStat"
+	GetQueryInfo_GetHostStat_FullMethodName      = "/apache.cloudberry.commandcenter.v1.GetQueryInfo/GetHostStat"
 )
 
 // GetQueryInfoClient is the client API for GetQueryInfo service.
@@ -192,7 +192,7 @@ func _GetQueryInfo_GetHostStat_Handler(srv interface{}, ctx context.Context, dec
 // It's only intended for direct use with grpc.RegisterService,
 // and not to be introspected or modified (even as a copy)
 var GetQueryInfo_ServiceDesc = grpc.ServiceDesc{
-	ServiceName: "yagpcc.GetQueryInfo",
+	ServiceName: "apache.cloudberry.commandcenter.v1.GetQueryInfo",
 	HandlerType: (*GetQueryInfoServer)(nil),
 	Methods: []grpc.MethodDesc{
 		{
@@ -209,5 +209,5 @@ var GetQueryInfo_ServiceDesc = grpc.ServiceDesc{
 		},
 	},
 	Streams:  []grpc.StreamDesc{},
-	Metadata: "api/proto/agent_segment/yagpcc_get_service.proto",
+	Metadata: "api/proto/agent_segment/get_service.proto",
 }
