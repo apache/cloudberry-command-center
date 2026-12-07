@@ -87,7 +87,7 @@ type WriterTarget struct {
 	FileRecordLimit int64  `config:"file_record_limit" yaml:"file_record_limit"`
 
 	// ClickHouse-based writer settings (Type == "clickhouse"). Password may be
-	// left empty here and supplied through the YAGPCC_CH_PASSWORD env var.
+	// left empty here and supplied through the CLOUDBERRY_COMMAND_CENTER_CH_PASSWORD env var.
 	Addrs    []string            `config:"addrs" yaml:"addrs"`
 	Database string              `config:"database" yaml:"database"`
 	User     string              `config:"user" yaml:"user"`
@@ -117,7 +117,7 @@ func (t *WriterTarget) ClickhouseConfig() ClickhouseConfig {
 	return cfg
 }
 
-// Config contains all yagpcc configuration
+// Config contains all Command Center agent configuration
 type Config struct {
 	App                             BaseConfig         `json:"app" yaml:"app"`
 	SocketFile                      string             `config:"socket_file" yaml:"socket_file"`
@@ -273,7 +273,7 @@ func DefaultConfig() (*Config, error) {
 	archiverConfig := DefaultArchiverConfig()
 	config := Config{
 		App:                             DefaultBaseConfig(),
-		SocketFile:                      "/tmp/yagpcc_agent.sock",
+		SocketFile:                      "/tmp/cloudberry-command-center.sock",
 		UDSFile:                         "/tmp/gpsc_agent.sock",
 		UDSBuffer:                       4 * 1024,
 		ListenPort:                      1432,
@@ -340,7 +340,7 @@ func ReadFromFile(configFile string) (*Config, error) {
 	}
 	config.normalizeWriters()
 	// Apply the password env override before validating so a deployment that
-	// keeps the ClickHouse secret out of the YAML (YAGPCC_CH_PASSWORD) does not
+	// keeps the ClickHouse secret out of the YAML (CLOUDBERRY_COMMAND_CENTER_CH_PASSWORD) does not
 	// trip the "password is required when enabled" check at startup.
 	config.Clickhouse.ApplyEnvOverrides()
 	err = config.Validate()

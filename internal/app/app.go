@@ -217,7 +217,7 @@ func (app *AgentApp) lockFile() error {
 		case app.Config.UDSFile != "":
 			lockfile = app.Config.UDSFile + ".lock"
 		default:
-			lockfile = filepath.Join(os.TempDir(), "yagpcc_agent.sock.lock")
+			lockfile = filepath.Join(os.TempDir(), "cloudberry-command-center.sock.lock")
 		}
 	}
 	app.filelock = flock.New(lockfile)
@@ -236,7 +236,7 @@ func (app *AgentApp) unlockFile() {
 }
 
 func InitMetrics() {
-	metrics.YagpccMetrics = &metrics.YagpccMetricsType{
+	metrics.AgentMetrics = &metrics.AgentMetricsType{
 		NewSessions:          promauto.NewCounter(prometheus.CounterOpts{Name: "new_sessions"}),
 		NewQueries:           promauto.NewCounter(prometheus.CounterOpts{Name: "new_queries"}),
 		DeletedSessions:      promauto.NewCounter(prometheus.CounterOpts{Name: "deleted_sessions"}),
@@ -490,7 +490,7 @@ func Run(ctx context.Context, configFile string) error {
 	logger.Debug("Inited metrics")
 
 	rqStorage := storage.NewConfiguredRunningQueriesStorage(cfg)
-	metrics.YagpccMetrics.ExecutingQueryLatencies.AssignQueryGetter(rqStorage.GetQueriesStartTime)
+	metrics.AgentMetrics.ExecutingQueryLatencies.AssignQueryGetter(rqStorage.GetQueriesStartTime)
 	aggStorage := storage.NewConfiguredAggregatedStorage(logger, cfg)
 	procfsStorage := storage.NewProcfsStorage()
 	sessionsStorage := gp.NewSessionsStorage(logger, rqStorage, procfsStorage)
@@ -593,7 +593,7 @@ func Run(ctx context.Context, configFile string) error {
 		// todo: MDB-38186
 		lisUDSYa, udsYaErr := OpenUDS(agentApp.Config.UDSFile, logger)
 		if udsYaErr != nil {
-			logger.Fatalf("failed to listen UDS Yagpcc %v", udsYaErr)
+			logger.Fatalf("failed to listen on agent UDS: %v", udsYaErr)
 			return udsYaErr
 		}
 		defer func() {
@@ -607,7 +607,7 @@ func Run(ctx context.Context, configFile string) error {
 		)
 
 		go func() {
-			logger.Infof("yagpcc uds reader ran on unix socket protocol %v", agentApp.Config.UDSFile)
+			logger.Infof("agent UDS reader listening on unix socket %v", agentApp.Config.UDSFile)
 			for {
 				select {
 				case <-ctx.Done():

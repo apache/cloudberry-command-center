@@ -41,7 +41,7 @@ func TestLockFile(t *testing.T) {
 			case "no sockets":
 				cfg.SocketFile, cfg.UDSFile = "", ""
 				t.Setenv("TMPDIR", dir)
-				want = filepath.Join(dir, "yagpcc_agent.sock.lock")
+				want = filepath.Join(dir, "cloudberry-command-center.sock.lock")
 			case "explicit":
 				cfg.Lockfile = filepath.Join(dir, "custom.lock")
 				want = cfg.Lockfile

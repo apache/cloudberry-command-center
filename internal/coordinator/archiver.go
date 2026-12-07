@@ -151,10 +151,10 @@ func (bs *BackgroundStorage) ArchiveOrAggregate(ctx context.Context,
 			sTime := utils.GetTimeForTimestamp(qT.QueryStat.StartTime)
 
 			// record execution time in histogram
-			if metrics.YagpccMetrics != nil {
-				metrics.YagpccMetrics.QueryLatencies.With(map[string]string{}).Observe(eTime.Sub(sTime).Seconds())
+			if metrics.AgentMetrics != nil {
+				metrics.AgentMetrics.QueryLatencies.With(map[string]string{}).Observe(eTime.Sub(sTime).Seconds())
 				if storage.CheckQueryErrored(int32(qT.QueryStat.QueryStatus)) {
-					metrics.YagpccMetrics.FailedQueries.Inc()
+					metrics.AgentMetrics.FailedQueries.Inc()
 				}
 			}
 

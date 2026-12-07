@@ -24,7 +24,7 @@ cd ci-smoke
 psql -X -v ON_ERROR_STOP=1 -d postgres -c 'CREATE EXTENSION IF NOT EXISTS gp_stats_collector'
 psql -X -v ON_ERROR_STOP=1 -d postgres -c 'SELECT version(); SELECT * FROM gp_segment_configuration'
 [[ $(psql -X -At -d postgres -c 'SHOW gpsc.enable') == on ]]
-cat > yagpcc.yaml <<EOF
+cat > cloudberry-command-center.yaml <<EOF
 role: coordinator
 listen_port: 1432
 ping_port: 1435
@@ -48,7 +48,7 @@ app:
   instrumentation:
     addr: "127.0.0.1:1433"
 EOF
-"$root/devbin/yagpcc" --config-path "$PWD" > agent.log 2>&1 &
+"$root/devbin/cloudberry-command-center" --config-path "$PWD" > agent.log 2>&1 &
 agent_pid=$!
 trap 'kill "$agent_pid" 2>/dev/null || true; wait "$agent_pid" 2>/dev/null || true' EXIT
 # A successful process start alone does not establish database connectivity.

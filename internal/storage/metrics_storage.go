@@ -250,9 +250,9 @@ func setMetricsForEndedQuery(qKey *NodeKey, rQ *RunningQuery, status int32, star
 	if startTime != nil {
 		qStart = startTime.AsTime()
 	}
-	if metrics.YagpccMetrics != nil {
-		metrics.YagpccMetrics.SliceLatencies.With(map[string]string{}).Observe(qEnd.Sub(qStart).Seconds())
-		metrics.YagpccMetrics.QueriesInFlight.Add(-1)
+	if metrics.AgentMetrics != nil {
+		metrics.AgentMetrics.SliceLatencies.With(map[string]string{}).Observe(qEnd.Sub(qStart).Seconds())
+		metrics.AgentMetrics.QueriesInFlight.Add(-1)
 	}
 	rQ.QueryLock.Lock()
 	defer rQ.QueryLock.Unlock()
@@ -274,8 +274,8 @@ func setMetricsForEndedQuery(qKey *NodeKey, rQ *RunningQuery, status int32, star
 
 func (s *RunningQueriesStorage) deleteQuery(qKey QueryKey) {
 	delete(s.runningQueries, qKey)
-	if metrics.YagpccMetrics != nil {
-		metrics.YagpccMetrics.DroppedQueries.Inc()
+	if metrics.AgentMetrics != nil {
+		metrics.AgentMetrics.DroppedQueries.Inc()
 	}
 	s.stat.QueriesWipedOut += 1
 }
@@ -324,10 +324,10 @@ func (s *RunningQueriesStorage) garbageCollect() {
 		s.deleteQuery(ss[i].Key)
 	}
 
-	if metrics.YagpccMetrics != nil {
-		metrics.YagpccMetrics.GCRuns.Inc()
-		metrics.YagpccMetrics.GCDeletedQueries.Add(float64(toDelete))
-		metrics.YagpccMetrics.GCArchivedQueries.Add(float64(len(toArchive)))
+	if metrics.AgentMetrics != nil {
+		metrics.AgentMetrics.GCRuns.Inc()
+		metrics.AgentMetrics.GCDeletedQueries.Add(float64(toDelete))
+		metrics.AgentMetrics.GCArchivedQueries.Add(float64(len(toArchive)))
 	}
 
 	// Send completed queries to archive channel in a separate goroutine
@@ -389,9 +389,9 @@ func (s *RunningQueriesStorage) newQuery(qKey *QueryKey, status int32, mQTimes M
 	}
 	s.runningQueries[*qKey] = rQ
 	s.stat.QueriesCount += 1
-	if metrics.YagpccMetrics != nil {
-		metrics.YagpccMetrics.NewQueries.Inc()
-		metrics.YagpccMetrics.TotalQueries.Set(float64(len(s.runningQueries)))
+	if metrics.AgentMetrics != nil {
+		metrics.AgentMetrics.NewQueries.Inc()
+		metrics.AgentMetrics.TotalQueries.Set(float64(len(s.runningQueries)))
 	}
 	return rQ
 }
@@ -551,8 +551,8 @@ func (s *RunningQueriesStorage) StoreInfoInStorage(
 		rQ.QueryLock.Lock()
 		rQ.QueriesData[*nKey] = val
 		rQ.QueryLock.Unlock()
-		if metrics.YagpccMetrics != nil {
-			metrics.YagpccMetrics.QueriesInFlight.Add(1)
+		if metrics.AgentMetrics != nil {
+			metrics.AgentMetrics.QueriesInFlight.Add(1)
 		}
 	} else {
 		if val == nil {

@@ -204,8 +204,8 @@ func (s *GetCoordinatorInfoServer) GetGPSessions(ctx context.Context, in *pbm.Ge
 		s.logger.Debugf("first result state data is %v", result.SessionsState[0])
 	}
 	s.logger.Debugf("Get session total processing time took %v", time.Since(start))
-	if metrics.YagpccMetrics != nil {
-		metrics.YagpccMetrics.HandleLatencies.With(map[string]string{"method": "GetGPSessions"}).Observe(time.Since(start).Seconds())
+	if metrics.AgentMetrics != nil {
+		metrics.AgentMetrics.HandleLatencies.With(map[string]string{"method": "GetGPSessions"}).Observe(time.Since(start).Seconds())
 	}
 	return result, nil
 }
@@ -233,8 +233,8 @@ func (s *GetCoordinatorInfoServer) GetGPSession(ctx context.Context, in *pbm.Get
 		}
 		res.SessionsState = sessionState
 	}
-	if metrics.YagpccMetrics != nil {
-		metrics.YagpccMetrics.HandleLatencies.With(map[string]string{"method": "GetGPSession"}).Observe(time.Since(start).Seconds())
+	if metrics.AgentMetrics != nil {
+		metrics.AgentMetrics.HandleLatencies.With(map[string]string{"method": "GetGPSession"}).Observe(time.Since(start).Seconds())
 	}
 	return res, nil
 }
@@ -266,8 +266,8 @@ func (s *GetCoordinatorInfoServer) GetTotalSessionsStat(ctx context.Context, in 
 		})
 	}
 	s.logger.Debugf("Get total sessions stat took %v", time.Since(start))
-	if metrics.YagpccMetrics != nil {
-		metrics.YagpccMetrics.HandleLatencies.With(map[string]string{"method": "GetTotalSessionsStat"}).Observe(time.Since(start).Seconds())
+	if metrics.AgentMetrics != nil {
+		metrics.AgentMetrics.HandleLatencies.With(map[string]string{"method": "GetTotalSessionsStat"}).Observe(time.Since(start).Seconds())
 	}
 	return &totalResponse, nil
 }
@@ -303,8 +303,8 @@ func (s *GetCoordinatorInfoServer) GetGPQueries(ctx context.Context, in *pbm.Get
 	}
 	s.logger.Debugf("Result dataset size is %v", len(result.SessionsState))
 	s.logger.Debugf("Get running queries took %v", time.Since(start))
-	if metrics.YagpccMetrics != nil {
-		metrics.YagpccMetrics.HandleLatencies.With(map[string]string{"method": "GetGPQueries"}).Observe(time.Since(start).Seconds())
+	if metrics.AgentMetrics != nil {
+		metrics.AgentMetrics.HandleLatencies.With(map[string]string{"method": "GetGPQueries"}).Observe(time.Since(start).Seconds())
 	}
 	return result, nil
 }
@@ -329,8 +329,8 @@ func (s *GetCoordinatorInfoServer) GetGPQuery(ctx context.Context, in *pbm.GetGP
 	queryResponse.QueriesData = queryData
 
 	s.logger.Debugf("Get query data took %v", time.Since(start))
-	if metrics.YagpccMetrics != nil {
-		metrics.YagpccMetrics.HandleLatencies.With(map[string]string{"method": "GetGPQuery"}).Observe(time.Since(start).Seconds())
+	if metrics.AgentMetrics != nil {
+		metrics.AgentMetrics.HandleLatencies.With(map[string]string{"method": "GetGPQuery"}).Observe(time.Since(start).Seconds())
 	}
 	return &queryResponse, nil
 }
@@ -350,8 +350,8 @@ func (s *GetCoordinatorInfoServer) GetGPQueryRunningMatrics(ctx context.Context,
 	cellMetrics, skew, dataQuality, err := s.backgroundStorage.GetQueryRunningMetrics(in.QueryKey)
 	if err != nil {
 		s.logger.Errorf("failed to get query running metrics: %v", err)
-		if metrics.YagpccMetrics != nil {
-			metrics.YagpccMetrics.HandleLatencies.With(map[string]string{"method": "GetGPQueryRunningMatrics"}).Observe(time.Since(start).Seconds())
+		if metrics.AgentMetrics != nil {
+			metrics.AgentMetrics.HandleLatencies.With(map[string]string{"method": "GetGPQueryRunningMatrics"}).Observe(time.Since(start).Seconds())
 		}
 		return response, nil
 	}
@@ -372,8 +372,8 @@ func (s *GetCoordinatorInfoServer) GetGPQueryRunningMatrics(ctx context.Context,
 	}
 
 	s.logger.Debugf("Get query running metrics took %v", time.Since(start))
-	if metrics.YagpccMetrics != nil {
-		metrics.YagpccMetrics.HandleLatencies.With(map[string]string{"method": "GetGPQueryRunningMatrics"}).Observe(time.Since(start).Seconds())
+	if metrics.AgentMetrics != nil {
+		metrics.AgentMetrics.HandleLatencies.With(map[string]string{"method": "GetGPQueryRunningMatrics"}).Observe(time.Since(start).Seconds())
 	}
 	return response, nil
 }
@@ -407,8 +407,8 @@ func (s *GetCoordinatorInfoServer) GetGPHostsRunningQueries(ctx context.Context,
 			DiskWrites:    host.DiskWrites,
 		})
 	}
-	if metrics.YagpccMetrics != nil {
-		metrics.YagpccMetrics.HandleLatencies.With(map[string]string{"method": "GetGPHostsRunningQueries"}).Observe(time.Since(start).Seconds())
+	if metrics.AgentMetrics != nil {
+		metrics.AgentMetrics.HandleLatencies.With(map[string]string{"method": "GetGPHostsRunningQueries"}).Observe(time.Since(start).Seconds())
 	}
 	return response, nil
 }
@@ -450,8 +450,8 @@ func (s *GetCoordinatorInfoServer) GetGPHostRunningQueries(ctx context.Context, 
 			IsIdle:         query.IsIdle,
 		})
 	}
-	if metrics.YagpccMetrics != nil {
-		metrics.YagpccMetrics.HandleLatencies.With(map[string]string{"method": "GetGPHostRunningQueries"}).Observe(time.Since(start).Seconds())
+	if metrics.AgentMetrics != nil {
+		metrics.AgentMetrics.HandleLatencies.With(map[string]string{"method": "GetGPHostRunningQueries"}).Observe(time.Since(start).Seconds())
 	}
 	return response, nil
 }
@@ -500,8 +500,8 @@ func (s *GetCoordinatorInfoServer) GetGpPidProcInfo(ctx context.Context, in *pbm
 		pagedRows = compactProcInfoRows(pagedRows)
 	}
 
-	if metrics.YagpccMetrics != nil {
-		metrics.YagpccMetrics.HandleLatencies.With(map[string]string{"method": "GetGpPidProcInfo"}).Observe(time.Since(start).Seconds())
+	if metrics.AgentMetrics != nil {
+		metrics.AgentMetrics.HandleLatencies.With(map[string]string{"method": "GetGpPidProcInfo"}).Observe(time.Since(start).Seconds())
 	}
 
 	return &pbm.GpPidProcInfoResponse{
@@ -773,8 +773,8 @@ func (s *GetCoordinatorInfoServer) GetGPExtensions(ctx context.Context, in *pbm.
 	}
 
 	s.logger.Debugf("Get extensions took %v", time.Since(start))
-	if metrics.YagpccMetrics != nil {
-		metrics.YagpccMetrics.HandleLatencies.With(map[string]string{"method": "GetGPExtensions"}).Observe(time.Since(start).Seconds())
+	if metrics.AgentMetrics != nil {
+		metrics.AgentMetrics.HandleLatencies.With(map[string]string{"method": "GetGPExtensions"}).Observe(time.Since(start).Seconds())
 	}
 	return response, nil
 }
@@ -812,8 +812,8 @@ func (s *GetCoordinatorInfoServer) ListDatabases(ctx context.Context, in *pbm.Li
 	}
 
 	s.logger.Debugf("List databases took %v", time.Since(start))
-	if metrics.YagpccMetrics != nil {
-		metrics.YagpccMetrics.HandleLatencies.With(map[string]string{"method": "ListDatabases"}).Observe(time.Since(start).Seconds())
+	if metrics.AgentMetrics != nil {
+		metrics.AgentMetrics.HandleLatencies.With(map[string]string{"method": "ListDatabases"}).Observe(time.Since(start).Seconds())
 	}
 	return response, nil
 }

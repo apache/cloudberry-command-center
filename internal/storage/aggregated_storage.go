@@ -292,11 +292,11 @@ func (a *AggregatedStorage) AggQuery(qT *pbm.TotalQueryData) error {
 			aVal.QueryKey = &pbc.QueryKey{}
 		}
 	}
-	if metrics.YagpccMetrics != nil {
-		metrics.YagpccMetrics.NewAggregatedQueries.Inc()
+	if metrics.AgentMetrics != nil {
+		metrics.AgentMetrics.NewAggregatedQueries.Inc()
 		a.mx.RLock()
 		defer a.mx.RUnlock()
-		metrics.YagpccMetrics.AggregatedQueries.Set(float64(len(a.aggQueries)))
+		metrics.AgentMetrics.AggregatedQueries.Set(float64(len(a.aggQueries)))
 	}
 	return nil
 }

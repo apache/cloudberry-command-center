@@ -31,7 +31,7 @@ export API).
 | Language | Go 1.25+ |
 | Module path | `github.com/apache/cloudberry-command-center` |
 | Entry point | `cmd/server/main.go` |
-| Binary output | `devbin/yagpcc` |
+| Binary output | `devbin/cloudberry-command-center` |
 | Test framework | [Ginkgo v2](https://onsi.github.io/ginkgo/) + Gomega |
 | Proto toolchain | [Buf v2](https://buf.build/) with `protoc-gen-go` / `protoc-gen-go-grpc` |
 
@@ -77,13 +77,13 @@ see <https://buf.build/docs/installation>).
 ## Building
 
 ```bash
-make build        # generates protos → builds binary to devbin/yagpcc
+make build        # generates protos → builds binary to devbin/cloudberry-command-center
 ```
 
 To build **without** regenerating protos (e.g. when stubs are already up-to-date):
 
 ```bash
-go build -o devbin/yagpcc ./cmd/server
+go build -o devbin/cloudberry-command-center ./cmd/server
 ```
 
 ### Prerequisites
@@ -145,7 +145,7 @@ make lint          # golangci-lint (requires golangci-lint installed)
 | Target | What it does |
 |--------|-------------|
 | `make genproto` | Install protoc plugins, run `buf generate` |
-| `make build` | `genproto` → compile binary to `devbin/yagpcc` |
+| `make build` | `genproto` → compile binary to `devbin/cloudberry-command-center` |
 | `make unittest` | Run all Ginkgo tests with race detector |
 | `make fmt` | Format Go source files |
 | `make lint` | Run `golangci-lint` |
@@ -158,10 +158,10 @@ make lint          # golangci-lint (requires golangci-lint installed)
 
 ## Configuration (for running the binary)
 
-The binary reads `yagpcc.yaml` from the current working directory.  
+The binary reads `cloudberry-command-center.yaml` from the current working directory.  
 Example configs for **coordinator** and **segment** roles are in `cmd/server/`:
 
-- `cmd/server/yagpcc_coordinator.yaml`
-- `cmd/server/yagpcc_segment.yaml`
+- `cmd/server/coordinator.yaml`
+- `cmd/server/segment.yaml`
 
 See `README.md` for full configuration reference.

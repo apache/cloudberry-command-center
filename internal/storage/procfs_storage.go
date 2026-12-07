@@ -275,7 +275,7 @@ func (p *ProcfsStorage) RegisterProcfsStatWithHostStat(statTime time.Time, procf
 }
 
 func (p *ProcfsStorage) updateProcfsStorageMetrics(statTime time.Time, latestRows int, hostsExpected int64, hostsResponded int64, refreshInterval float64) {
-	if metrics.YagpccMetrics == nil {
+	if metrics.AgentMetrics == nil {
 		return
 	}
 	p.mx.RLock()
@@ -286,16 +286,16 @@ func (p *ProcfsStorage) updateProcfsStorageMetrics(statTime time.Time, latestRow
 	}
 	p.mx.RUnlock()
 
-	metrics.YagpccMetrics.ProcfsRefreshes.Inc()
-	metrics.YagpccMetrics.ProcfsStorageSnapshots.Set(float64(snapshots))
-	metrics.YagpccMetrics.ProcfsStorageRows.Set(float64(totalRows))
-	metrics.YagpccMetrics.ProcfsLatestRows.Set(float64(latestRows))
-	metrics.YagpccMetrics.ProcfsHostsExpected.Set(float64(hostsExpected))
-	metrics.YagpccMetrics.ProcfsHostsResponded.Set(float64(hostsResponded))
-	metrics.YagpccMetrics.ProcfsLastRefreshUnix.Set(float64(statTime.Unix()))
-	metrics.YagpccMetrics.ProcfsFreshnessSeconds.Set(time.Since(statTime).Seconds())
+	metrics.AgentMetrics.ProcfsRefreshes.Inc()
+	metrics.AgentMetrics.ProcfsStorageSnapshots.Set(float64(snapshots))
+	metrics.AgentMetrics.ProcfsStorageRows.Set(float64(totalRows))
+	metrics.AgentMetrics.ProcfsLatestRows.Set(float64(latestRows))
+	metrics.AgentMetrics.ProcfsHostsExpected.Set(float64(hostsExpected))
+	metrics.AgentMetrics.ProcfsHostsResponded.Set(float64(hostsResponded))
+	metrics.AgentMetrics.ProcfsLastRefreshUnix.Set(float64(statTime.Unix()))
+	metrics.AgentMetrics.ProcfsFreshnessSeconds.Set(time.Since(statTime).Seconds())
 	if refreshInterval > 0 {
-		metrics.YagpccMetrics.ProcfsRefreshIntervalSeconds.Set(refreshInterval)
+		metrics.AgentMetrics.ProcfsRefreshIntervalSeconds.Set(refreshInterval)
 	}
 }
 

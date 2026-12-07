@@ -14,7 +14,7 @@
 // implied. See the License for the specific language governing
 // permissions and limitations under the License.
 
-// Schema CLI flags wire ClickHouse schema management commands into yagpcc:
+// Schema CLI flags wire ClickHouse schema management commands into the agent:
 // inspecting and applying embedded migrations without starting the coordinator
 // process. Each command exits the process with an explicit code so they slot
 // into operator scripts and CI pipelines:
@@ -164,7 +164,7 @@ func exclusiveFlagsViolation(f schemaFlags) string {
 // migrations. If a config path is supplied and loadable, the value comes from
 // the loaded config so dumps match what --migrate-only would apply; otherwise
 // the default from DefaultClickhouseConfig is used so the dump commands stay
-// usable on hosts that have no yagpcc.yaml yet.
+// usable on hosts that have no cloudberry-command-center.yaml yet.
 func retentionDaysFor(f schemaFlags, deps schemaCLIDeps) int {
 	if f.configPath == "" || deps.loadConfig == nil {
 		return config.DefaultClickhouseConfig().RetentionDays
@@ -215,7 +215,7 @@ func runDumpMigration(f schemaFlags, deps schemaCLIDeps) int {
 }
 
 // loadCHConfig is the shared entry point for the connect-needing commands. It
-// loads the file, applies env overrides (so YAGPCC_CH_PASSWORD works the same
+// loads the file, applies env overrides (so CLOUDBERRY_COMMAND_CENTER_CH_PASSWORD works the same
 // way as for the coordinator process) and validates the ClickHouse connectivity
 // fields. The `enabled` flag is intentionally ignored: operators frequently
 // want to run --migrate-only or --verify-schema while the sink itself is
@@ -305,7 +305,7 @@ func runVerifySchema(ctx context.Context, f schemaFlags, deps schemaCLIDeps) int
 // Returns (exitCode, true) to signal "the caller should os.Exit" or
 // (_, false) to indicate "no dump_only config mode, proceed with normal
 // startup". A missing or unparseable config is treated as "not dump_only" so
-// operators can still run yagpcc without a yaml on disk for testing.
+// operators can still run the agent without a yaml on disk for testing.
 func maybeRunDumpOnlyFromConfig(f schemaFlags, deps schemaCLIDeps) (int, bool) {
 	if f.configPath == "" || deps.loadConfig == nil {
 		return 0, false

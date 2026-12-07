@@ -72,7 +72,7 @@ body:
     attributes:
       label: Configuration
       description: >
-        Relevant parts of your yagpcc.yaml. Please remove passwords,
+        Relevant parts of your cloudberry-command-center.yaml. Please remove passwords,
         hostnames and other sensitive values before posting.
       render: yaml
   - type: input

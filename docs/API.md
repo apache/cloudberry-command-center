@@ -198,7 +198,7 @@ uses it to reject requests with `FailedPrecondition` (HTTP 409 for
   - `page_size` (`int64`), `page_token` (`string`): offset-token pagination, default page size 50.
   - `field` (`repeated ProcInfoFieldWrapper`): optional sort fields. Default sort is CPU (`proc_stat.utime + proc_stat.stime`) descending.
 - **GpPidProcInfoResponse**: `pid_proc_data` (`repeated GpPidProcInfo`), `next_page_token` (`string`).
-- **GpPidProcInfo** (see "Common types" section below for full field list). By default, rows are compact and contain only fields required for runtime metrics (`utime`, `stime`, `vm_peak`, `vm_rss`, `proc_io`, `proc_spill`, process identity, command count, slice, command line, and state). Set `extended_procfs_stat: true` in `yagpcc.yaml` to collect and return full detailed `proc_stat` and `proc_status` fields.
+- **GpPidProcInfo** (see "Common types" section below for full field list). By default, rows are compact and contain only fields required for runtime metrics (`utime`, `stime`, `vm_peak`, `vm_rss`, `proc_io`, `proc_spill`, process identity, command count, slice, command line, and state). Set `extended_procfs_stat: true` in `cloudberry-command-center.yaml` to collect and return full detailed `proc_stat` and `proc_status` fields.
 
 ### Enums used by GetGPInfo
 
@@ -753,7 +753,7 @@ curl 'http://[::1]:1440/csv/extensions'
 
 ### Configuration
 
-Set `csv_port` in `yagpcc.yaml` to enable the CSV HTTP server. Set to `0` to disable.
+Set `csv_port` in `cloudberry-command-center.yaml` to enable the CSV HTTP server. Set to `0` to disable.
 
 ```yaml
 csv_port: 1440   # default
@@ -829,7 +829,7 @@ for client-side routing.
 
 ### Configuration
 
-Set `ui_port` in `yagpcc.yaml` to enable the JSON HTTP / Web UI server. Set to `0` to disable (default).
+Set `ui_port` in `cloudberry-command-center.yaml` to enable the JSON HTTP / Web UI server. Set to `0` to disable (default).
 
 ```yaml
 ui_port: 1441

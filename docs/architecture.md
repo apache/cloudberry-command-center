@@ -57,10 +57,10 @@ flowchart TB
             Cloudberry02 --hooks magic--> GpStatsCollector02
         end
 
-        SegmentHostAYagpcc["Cloudberry Command Center"]
+        SegmentHostACommandCenter["Cloudberry Command Center"]
 
-        GpStatsCollector01 --UDS GRPC<br>SetQueryInfo/SetMetricQuery--> SegmentHostAYagpcc
-        GpStatsCollector02 --UDS GRPC<br>SetQueryInfo/SetMetricQuery--> SegmentHostAYagpcc
+        GpStatsCollector01 --UDS GRPC<br>SetQueryInfo/SetMetricQuery--> SegmentHostACommandCenter
+        GpStatsCollector02 --UDS GRPC<br>SetQueryInfo/SetMetricQuery--> SegmentHostACommandCenter
     end
 
     subgraph SegmentHostB[Segment Host 2]
@@ -78,10 +78,10 @@ flowchart TB
             Cloudberry04 --hooks magic--> GpStatsCollector04
         end
 
-        SegmentHostBYagpcc["Cloudberry Command Center"]
+        SegmentHostBCommandCenter["Cloudberry Command Center"]
 
-        GpStatsCollector03 --UDS GRPC<br>SetQueryInfo/SetMetricQuery--> SegmentHostBYagpcc
-        GpStatsCollector04 --UDS GRPC<br>SetQueryInfo/SetMetricQuery--> SegmentHostBYagpcc
+        GpStatsCollector03 --UDS GRPC<br>SetQueryInfo/SetMetricQuery--> SegmentHostBCommandCenter
+        GpStatsCollector04 --UDS GRPC<br>SetQueryInfo/SetMetricQuery--> SegmentHostBCommandCenter
     end
 
     subgraph CoordinatorHost[Coordinator Host]
@@ -92,27 +92,27 @@ flowchart TB
             Cloudberry --hooks magic--> GpStatsCollector
         end
 
-        subgraph yagpcc["Cloudberry Command Center"]
+        subgraph CommandCenter["Cloudberry Command Center"]
             direction TB
 
-            YagpccSetQueryInfo[SetQueryInfo<br>GRPC<br>Service]
-            YagpccStorage[Storage]
-            YagpccSegmentPuller[Segments<br>Puller]
-            YagpccGetQueryInfo[GetQueryInfo<br>GRPC<br>Service]
+            CommandCenterSetQueryInfo[SetQueryInfo<br>GRPC<br>Service]
+            CommandCenterStorage[Storage]
+            CommandCenterSegmentPuller[Segments<br>Puller]
+            CommandCenterGetQueryInfo[GetQueryInfo<br>GRPC<br>Service]
 
-            YagpccSetQueryInfo --saves<br>received<br>metrics--> YagpccStorage
-            YagpccSegmentPuller --saves<br>metrics<br>pulled<br>from<br>segments--> YagpccStorage
-            YagpccStorage --> YagpccGetQueryInfo
+            CommandCenterSetQueryInfo --saves<br>received<br>metrics--> CommandCenterStorage
+            CommandCenterSegmentPuller --saves<br>metrics<br>pulled<br>from<br>segments--> CommandCenterStorage
+            CommandCenterStorage --> CommandCenterGetQueryInfo
         end
 
-        GpStatsCollector --UDS GRPC<br>SetQueryInfo/SetMetricQuery--> yagpcc
-        Cloudberry --libpq<br>standard<br>query<br>protocol--> yagpcc
+        GpStatsCollector --UDS GRPC<br>SetQueryInfo/SetMetricQuery--> CommandCenter
+        Cloudberry --libpq<br>standard<br>query<br>protocol--> CommandCenter
     end
 
-    SegmentHostAYagpcc --TCP GRPC<br>GetQueryInfo/GetMetricQueries--> yagpcc
-    SegmentHostBYagpcc --TCP GRPC<br>GetQueryInfo/GetMetricQueries--> yagpcc
+    SegmentHostACommandCenter --TCP GRPC<br>GetQueryInfo/GetMetricQueries--> CommandCenter
+    SegmentHostBCommandCenter --TCP GRPC<br>GetQueryInfo/GetMetricQueries--> CommandCenter
 
     StatsConsumer(Various consumers of collected statistics)
 
-    yagpcc --> StatsConsumer
+    CommandCenter --> StatsConsumer
 ```

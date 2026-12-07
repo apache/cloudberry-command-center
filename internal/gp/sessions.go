@@ -707,8 +707,8 @@ func (s *SessionsStorage) RefreshSessionList(newList []*GpStatActivity, clearDel
 			s.mx.Lock()
 			s.sessMap[sKey] = &newSessI
 			s.mx.Unlock()
-			if metrics.YagpccMetrics != nil {
-				metrics.YagpccMetrics.NewSessions.Inc()
+			if metrics.AgentMetrics != nil {
+				metrics.AgentMetrics.NewSessions.Inc()
 			}
 		}
 	}
@@ -743,16 +743,16 @@ func (s *SessionsStorage) RefreshSessionList(newList []*GpStatActivity, clearDel
 				s.l.Infof("Delete session %v with refcounter %v", keyPair.SessionKey, refCounter)
 			}
 			s.l.Debugf("Delete session %v", keyPair.SessionKey)
-			if metrics.YagpccMetrics != nil {
-				metrics.YagpccMetrics.DeletedSessions.Inc()
+			if metrics.AgentMetrics != nil {
+				metrics.AgentMetrics.DeletedSessions.Inc()
 			}
 		}
 	}
 
-	if metrics.YagpccMetrics != nil {
+	if metrics.AgentMetrics != nil {
 		s.mx.RLock()
 		defer s.mx.RUnlock()
-		metrics.YagpccMetrics.TotalSessions.Set(float64(len(s.sessMap)))
+		metrics.AgentMetrics.TotalSessions.Set(float64(len(s.sessMap)))
 	}
 	return nil
 }
@@ -787,8 +787,8 @@ func (s *SessionsStorage) RegisterNewSessionQuery(valS *SessionInfo, okS bool, q
 		s.mx.Lock()
 		s.sessMap[SessionKey{SessID: int(qKey.Ssid)}] = valS
 		s.mx.Unlock()
-		if metrics.YagpccMetrics != nil {
-			metrics.YagpccMetrics.NewSessions.Inc()
+		if metrics.AgentMetrics != nil {
+			metrics.AgentMetrics.NewSessions.Inc()
 		}
 	}
 	return valS

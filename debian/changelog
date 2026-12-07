@@ -1,4 +1,4 @@
-yagpcc (YAGPCC_VERSION) stable; urgency=low
+cloudberry-command-center (PACKAGE_VERSION) stable; urgency=low
 
   * Package build
 

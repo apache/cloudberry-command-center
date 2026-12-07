@@ -65,8 +65,8 @@ func (s *GetQueryInfoServer) GetHostStat(ctx context.Context, in *pb.GetHostStat
 	if err != nil {
 		return nil, fmt.Errorf("failed to read proc stat: %w", err)
 	}
-	if metrics.YagpccMetrics != nil {
-		metrics.YagpccMetrics.HandleLatencies.With(map[string]string{"method": "GetHostStat"}).Observe(time.Since(start).Seconds())
+	if metrics.AgentMetrics != nil {
+		metrics.AgentMetrics.HandleLatencies.With(map[string]string{"method": "GetHostStat"}).Observe(time.Since(start).Seconds())
 	}
 	return &pb.GetHostStatResponse{
 		LoadAvg: &pb.LoadAvg{
@@ -113,8 +113,8 @@ func (s *GetQueryInfoServer) GetPidProcStat(ctx context.Context, in *pb.GetPidPr
 		s.Logger.Infof("got %v errors in pid request, the last error is %v", nErrors, lastError)
 	}
 
-	if metrics.YagpccMetrics != nil {
-		metrics.YagpccMetrics.HandleLatencies.With(map[string]string{"method": "GpPidProcInfo"}).Observe(time.Since(start).Seconds())
+	if metrics.AgentMetrics != nil {
+		metrics.AgentMetrics.HandleLatencies.With(map[string]string{"method": "GpPidProcInfo"}).Observe(time.Since(start).Seconds())
 	}
 
 	if nErrors > 0 && len(pidResponse.PidProcData) == 0 {
@@ -179,8 +179,8 @@ func (s *GetQueryInfoServer) GetMetricQueries(ctx context.Context, in *pb.GetQue
 		s.RQStorage.DeleteQueries(keysToDelete)
 	}
 
-	if metrics.YagpccMetrics != nil {
-		metrics.YagpccMetrics.HandleLatencies.With(map[string]string{"method": "GetMetricQueries"}).Observe(time.Since(start).Seconds())
+	if metrics.AgentMetrics != nil {
+		metrics.AgentMetrics.HandleLatencies.With(map[string]string{"method": "GetMetricQueries"}).Observe(time.Since(start).Seconds())
 	}
 
 	return queryResponse, nil

@@ -151,7 +151,7 @@ Run these checks locally before opening a PR. CI runs the same checks.
   integration tests against a local ClickHouse server:
 
   ```
-  YAGPCC_CH_ADDR=127.0.0.1:9000 \
+  CLOUDBERRY_COMMAND_CENTER_CH_ADDR=127.0.0.1:9000 \
     go test -tags=integration -count=1 ./internal/sink/clickhouse/...
   ```
 
