@@ -17,11 +17,11 @@
 syntax = "proto3";
 
 import "google/protobuf/empty.proto";
-import "api/proto/common/yagpcc_metrics.proto";
-import "api/proto/common/yagpcc_session.proto";
+import "api/proto/common/metrics.proto";
+import "api/proto/common/session.proto";
 
-package yagpcc;
-option java_outer_classname = "CoordinatorYAGPCCAA";
+package apache.cloudberry.commandcenter.v1;
+option java_outer_classname = "CoordinatorActionServiceProto";
 option go_package = "github.com/apache/cloudberry-command-center/api/proto/agent_coordinator;agentcoordinator";
 
 service ActionService {

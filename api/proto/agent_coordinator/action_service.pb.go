@@ -18,7 +18,7 @@
 // versions:
 // 	protoc-gen-go v1.36.11
 // 	protoc        (unknown)
-// source: api/proto/agent_coordinator/yagpcc_action_service.proto
+// source: api/proto/agent_coordinator/action_service.proto
 
 package agentcoordinator
 
@@ -72,11 +72,11 @@ func (x TerminateResponseStatusCode) String() string {
 }
 
 func (TerminateResponseStatusCode) Descriptor() protoreflect.EnumDescriptor {
-	return file_api_proto_agent_coordinator_yagpcc_action_service_proto_enumTypes[0].Descriptor()
+	return file_api_proto_agent_coordinator_action_service_proto_enumTypes[0].Descriptor()
 }
 
 func (TerminateResponseStatusCode) Type() protoreflect.EnumType {
-	return &file_api_proto_agent_coordinator_yagpcc_action_service_proto_enumTypes[0]
+	return &file_api_proto_agent_coordinator_action_service_proto_enumTypes[0]
 }
 
 func (x TerminateResponseStatusCode) Number() protoreflect.EnumNumber {
@@ -85,7 +85,7 @@ func (x TerminateResponseStatusCode) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use TerminateResponseStatusCode.Descriptor instead.
 func (TerminateResponseStatusCode) EnumDescriptor() ([]byte, []int) {
-	return file_api_proto_agent_coordinator_yagpcc_action_service_proto_rawDescGZIP(), []int{0}
+	return file_api_proto_agent_coordinator_action_service_proto_rawDescGZIP(), []int{0}
 }
 
 type MoveQueryToResourceGroupRequest struct {
@@ -98,7 +98,7 @@ type MoveQueryToResourceGroupRequest struct {
 
 func (x *MoveQueryToResourceGroupRequest) Reset() {
 	*x = MoveQueryToResourceGroupRequest{}
-	mi := &file_api_proto_agent_coordinator_yagpcc_action_service_proto_msgTypes[0]
+	mi := &file_api_proto_agent_coordinator_action_service_proto_msgTypes[0]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -110,7 +110,7 @@ func (x *MoveQueryToResourceGroupRequest) String() string {
 func (*MoveQueryToResourceGroupRequest) ProtoMessage() {}
 
 func (x *MoveQueryToResourceGroupRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_api_proto_agent_coordinator_yagpcc_action_service_proto_msgTypes[0]
+	mi := &file_api_proto_agent_coordinator_action_service_proto_msgTypes[0]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -123,7 +123,7 @@ func (x *MoveQueryToResourceGroupRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MoveQueryToResourceGroupRequest.ProtoReflect.Descriptor instead.
 func (*MoveQueryToResourceGroupRequest) Descriptor() ([]byte, []int) {
-	return file_api_proto_agent_coordinator_yagpcc_action_service_proto_rawDescGZIP(), []int{0}
+	return file_api_proto_agent_coordinator_action_service_proto_rawDescGZIP(), []int{0}
 }
 
 func (x *MoveQueryToResourceGroupRequest) GetQueryKey() *common.QueryKey {
@@ -149,7 +149,7 @@ type TerminateQueryRequest struct {
 
 func (x *TerminateQueryRequest) Reset() {
 	*x = TerminateQueryRequest{}
-	mi := &file_api_proto_agent_coordinator_yagpcc_action_service_proto_msgTypes[1]
+	mi := &file_api_proto_agent_coordinator_action_service_proto_msgTypes[1]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -161,7 +161,7 @@ func (x *TerminateQueryRequest) String() string {
 func (*TerminateQueryRequest) ProtoMessage() {}
 
 func (x *TerminateQueryRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_api_proto_agent_coordinator_yagpcc_action_service_proto_msgTypes[1]
+	mi := &file_api_proto_agent_coordinator_action_service_proto_msgTypes[1]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -174,7 +174,7 @@ func (x *TerminateQueryRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TerminateQueryRequest.ProtoReflect.Descriptor instead.
 func (*TerminateQueryRequest) Descriptor() ([]byte, []int) {
-	return file_api_proto_agent_coordinator_yagpcc_action_service_proto_rawDescGZIP(), []int{1}
+	return file_api_proto_agent_coordinator_action_service_proto_rawDescGZIP(), []int{1}
 }
 
 func (x *TerminateQueryRequest) GetQueryKey() *common.QueryKey {
@@ -186,7 +186,7 @@ func (x *TerminateQueryRequest) GetQueryKey() *common.QueryKey {
 
 type TerminateResponse struct {
 	state         protoimpl.MessageState      `protogen:"open.v1"`
-	StatusCode    TerminateResponseStatusCode `protobuf:"varint,1,opt,name=status_code,json=statusCode,proto3,enum=yagpcc.TerminateResponseStatusCode" json:"status_code,omitempty"`
+	StatusCode    TerminateResponseStatusCode `protobuf:"varint,1,opt,name=status_code,json=statusCode,proto3,enum=apache.cloudberry.commandcenter.v1.TerminateResponseStatusCode" json:"status_code,omitempty"`
 	StatusText    string                      `protobuf:"bytes,2,opt,name=status_text,json=statusText,proto3" json:"status_text,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -194,7 +194,7 @@ type TerminateResponse struct {
 
 func (x *TerminateResponse) Reset() {
 	*x = TerminateResponse{}
-	mi := &file_api_proto_agent_coordinator_yagpcc_action_service_proto_msgTypes[2]
+	mi := &file_api_proto_agent_coordinator_action_service_proto_msgTypes[2]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -206,7 +206,7 @@ func (x *TerminateResponse) String() string {
 func (*TerminateResponse) ProtoMessage() {}
 
 func (x *TerminateResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_api_proto_agent_coordinator_yagpcc_action_service_proto_msgTypes[2]
+	mi := &file_api_proto_agent_coordinator_action_service_proto_msgTypes[2]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -219,7 +219,7 @@ func (x *TerminateResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TerminateResponse.ProtoReflect.Descriptor instead.
 func (*TerminateResponse) Descriptor() ([]byte, []int) {
-	return file_api_proto_agent_coordinator_yagpcc_action_service_proto_rawDescGZIP(), []int{2}
+	return file_api_proto_agent_coordinator_action_service_proto_rawDescGZIP(), []int{2}
 }
 
 func (x *TerminateResponse) GetStatusCode() TerminateResponseStatusCode {
@@ -245,7 +245,7 @@ type TerminateResponses struct {
 
 func (x *TerminateResponses) Reset() {
 	*x = TerminateResponses{}
-	mi := &file_api_proto_agent_coordinator_yagpcc_action_service_proto_msgTypes[3]
+	mi := &file_api_proto_agent_coordinator_action_service_proto_msgTypes[3]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -257,7 +257,7 @@ func (x *TerminateResponses) String() string {
 func (*TerminateResponses) ProtoMessage() {}
 
 func (x *TerminateResponses) ProtoReflect() protoreflect.Message {
-	mi := &file_api_proto_agent_coordinator_yagpcc_action_service_proto_msgTypes[3]
+	mi := &file_api_proto_agent_coordinator_action_service_proto_msgTypes[3]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -270,7 +270,7 @@ func (x *TerminateResponses) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TerminateResponses.ProtoReflect.Descriptor instead.
 func (*TerminateResponses) Descriptor() ([]byte, []int) {
-	return file_api_proto_agent_coordinator_yagpcc_action_service_proto_rawDescGZIP(), []int{3}
+	return file_api_proto_agent_coordinator_action_service_proto_rawDescGZIP(), []int{3}
 }
 
 func (x *TerminateResponses) GetTerminateResponse() []*TerminateResponse {
@@ -289,7 +289,7 @@ type TerminateSessionRequest struct {
 
 func (x *TerminateSessionRequest) Reset() {
 	*x = TerminateSessionRequest{}
-	mi := &file_api_proto_agent_coordinator_yagpcc_action_service_proto_msgTypes[4]
+	mi := &file_api_proto_agent_coordinator_action_service_proto_msgTypes[4]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -301,7 +301,7 @@ func (x *TerminateSessionRequest) String() string {
 func (*TerminateSessionRequest) ProtoMessage() {}
 
 func (x *TerminateSessionRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_api_proto_agent_coordinator_yagpcc_action_service_proto_msgTypes[4]
+	mi := &file_api_proto_agent_coordinator_action_service_proto_msgTypes[4]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -314,7 +314,7 @@ func (x *TerminateSessionRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TerminateSessionRequest.ProtoReflect.Descriptor instead.
 func (*TerminateSessionRequest) Descriptor() ([]byte, []int) {
-	return file_api_proto_agent_coordinator_yagpcc_action_service_proto_rawDescGZIP(), []int{4}
+	return file_api_proto_agent_coordinator_action_service_proto_rawDescGZIP(), []int{4}
 }
 
 func (x *TerminateSessionRequest) GetSessionKey() *common.SessionKey {
@@ -335,7 +335,7 @@ type TerminateSessionsRequest struct {
 
 func (x *TerminateSessionsRequest) Reset() {
 	*x = TerminateSessionsRequest{}
-	mi := &file_api_proto_agent_coordinator_yagpcc_action_service_proto_msgTypes[5]
+	mi := &file_api_proto_agent_coordinator_action_service_proto_msgTypes[5]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -347,7 +347,7 @@ func (x *TerminateSessionsRequest) String() string {
 func (*TerminateSessionsRequest) ProtoMessage() {}
 
 func (x *TerminateSessionsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_api_proto_agent_coordinator_yagpcc_action_service_proto_msgTypes[5]
+	mi := &file_api_proto_agent_coordinator_action_service_proto_msgTypes[5]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -360,7 +360,7 @@ func (x *TerminateSessionsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TerminateSessionsRequest.ProtoReflect.Descriptor instead.
 func (*TerminateSessionsRequest) Descriptor() ([]byte, []int) {
-	return file_api_proto_agent_coordinator_yagpcc_action_service_proto_rawDescGZIP(), []int{5}
+	return file_api_proto_agent_coordinator_action_service_proto_rawDescGZIP(), []int{5}
 }
 
 func (x *TerminateSessionsRequest) GetDatabase() string {
@@ -384,25 +384,25 @@ func (x *TerminateSessionsRequest) GetQueryId() uint64 {
 	return 0
 }
 
-var File_api_proto_agent_coordinator_yagpcc_action_service_proto protoreflect.FileDescriptor
+var File_api_proto_agent_coordinator_action_service_proto protoreflect.FileDescriptor
 
-const file_api_proto_agent_coordinator_yagpcc_action_service_proto_rawDesc = "" +
+const file_api_proto_agent_coordinator_action_service_proto_rawDesc = "" +
 	"\n" +
-	"7api/proto/agent_coordinator/yagpcc_action_service.proto\x12\x06yagpcc\x1a\x1bgoogle/protobuf/empty.proto\x1a%api/proto/common/yagpcc_metrics.proto\x1a%api/proto/common/yagpcc_session.proto\"\x80\x01\n" +
-	"\x1fMoveQueryToResourceGroupRequest\x12-\n" +
-	"\tquery_key\x18\x01 \x01(\v2\x10.yagpcc.QueryKeyR\bqueryKey\x12.\n" +
-	"\x13resource_group_name\x18\x02 \x01(\tR\x11resourceGroupName\"F\n" +
-	"\x15TerminateQueryRequest\x12-\n" +
-	"\tquery_key\x18\x01 \x01(\v2\x10.yagpcc.QueryKeyR\bqueryKey\"z\n" +
-	"\x11TerminateResponse\x12D\n" +
-	"\vstatus_code\x18\x01 \x01(\x0e2#.yagpcc.TerminateResponseStatusCodeR\n" +
+	"0api/proto/agent_coordinator/action_service.proto\x12\"apache.cloudberry.commandcenter.v1\x1a\x1bgoogle/protobuf/empty.proto\x1a\x1eapi/proto/common/metrics.proto\x1a\x1eapi/proto/common/session.proto\"\x9c\x01\n" +
+	"\x1fMoveQueryToResourceGroupRequest\x12I\n" +
+	"\tquery_key\x18\x01 \x01(\v2,.apache.cloudberry.commandcenter.v1.QueryKeyR\bqueryKey\x12.\n" +
+	"\x13resource_group_name\x18\x02 \x01(\tR\x11resourceGroupName\"b\n" +
+	"\x15TerminateQueryRequest\x12I\n" +
+	"\tquery_key\x18\x01 \x01(\v2,.apache.cloudberry.commandcenter.v1.QueryKeyR\bqueryKey\"\x96\x01\n" +
+	"\x11TerminateResponse\x12`\n" +
+	"\vstatus_code\x18\x01 \x01(\x0e2?.apache.cloudberry.commandcenter.v1.TerminateResponseStatusCodeR\n" +
 	"statusCode\x12\x1f\n" +
 	"\vstatus_text\x18\x02 \x01(\tR\n" +
-	"statusText\"^\n" +
-	"\x12TerminateResponses\x12H\n" +
-	"\x12terminate_response\x18\x01 \x03(\v2\x19.yagpcc.TerminateResponseR\x11terminateResponse\"N\n" +
-	"\x17TerminateSessionRequest\x123\n" +
-	"\vsession_key\x18\x01 \x01(\v2\x12.yagpcc.SessionKeyR\n" +
+	"statusText\"z\n" +
+	"\x12TerminateResponses\x12d\n" +
+	"\x12terminate_response\x18\x01 \x03(\v25.apache.cloudberry.commandcenter.v1.TerminateResponseR\x11terminateResponse\"j\n" +
+	"\x17TerminateSessionRequest\x12O\n" +
+	"\vsession_key\x18\x01 \x01(\v2..apache.cloudberry.commandcenter.v1.SessionKeyR\n" +
 	"sessionKey\"m\n" +
 	"\x18TerminateSessionsRequest\x12\x1a\n" +
 	"\bdatabase\x18\x01 \x01(\tR\bdatabase\x12\x1a\n" +
@@ -411,53 +411,53 @@ const file_api_proto_agent_coordinator_yagpcc_action_service_proto_rawDesc = "" 
 	"\x1bTerminateResponseStatusCode\x12.\n" +
 	"*TERMINATE_RESPONSE_STATUS_CODE_UNSPECIFIED\x10\x00\x12*\n" +
 	"&TERMINATE_RESPONSE_STATUS_CODE_SUCCESS\x10\x01\x12(\n" +
-	"$TERMINATE_RESPONSE_STATUS_CODE_ERROR\x10\x022\xdb\x02\n" +
-	"\rActionService\x12[\n" +
-	"\x18MoveQueryToResourceGroup\x12'.yagpcc.MoveQueryToResourceGroupRequest\x1a\x16.google.protobuf.Empty\x12J\n" +
-	"\x0eTerminateQuery\x12\x1d.yagpcc.TerminateQueryRequest\x1a\x19.yagpcc.TerminateResponse\x12N\n" +
-	"\x10TerminateSession\x12\x1f.yagpcc.TerminateSessionRequest\x1a\x19.yagpcc.TerminateResponse\x12Q\n" +
-	"\x11TerminateSessions\x12 .yagpcc.TerminateSessionsRequest\x1a\x1a.yagpcc.TerminateResponsesBoB\x13CoordinatorYAGPCCAAZXgithub.com/apache/cloudberry-command-center/api/proto/agent_coordinator;agentcoordinatorb\x06proto3"
+	"$TERMINATE_RESPONSE_STATUS_CODE_ERROR\x10\x022\xa2\x04\n" +
+	"\rActionService\x12w\n" +
+	"\x18MoveQueryToResourceGroup\x12C.apache.cloudberry.commandcenter.v1.MoveQueryToResourceGroupRequest\x1a\x16.google.protobuf.Empty\x12\x82\x01\n" +
+	"\x0eTerminateQuery\x129.apache.cloudberry.commandcenter.v1.TerminateQueryRequest\x1a5.apache.cloudberry.commandcenter.v1.TerminateResponse\x12\x86\x01\n" +
+	"\x10TerminateSession\x12;.apache.cloudberry.commandcenter.v1.TerminateSessionRequest\x1a5.apache.cloudberry.commandcenter.v1.TerminateResponse\x12\x89\x01\n" +
+	"\x11TerminateSessions\x12<.apache.cloudberry.commandcenter.v1.TerminateSessionsRequest\x1a6.apache.cloudberry.commandcenter.v1.TerminateResponsesByB\x1dCoordinatorActionServiceProtoZXgithub.com/apache/cloudberry-command-center/api/proto/agent_coordinator;agentcoordinatorb\x06proto3"
 
 var (
-	file_api_proto_agent_coordinator_yagpcc_action_service_proto_rawDescOnce sync.Once
-	file_api_proto_agent_coordinator_yagpcc_action_service_proto_rawDescData []byte
+	file_api_proto_agent_coordinator_action_service_proto_rawDescOnce sync.Once
+	file_api_proto_agent_coordinator_action_service_proto_rawDescData []byte
 )
 
-func file_api_proto_agent_coordinator_yagpcc_action_service_proto_rawDescGZIP() []byte {
-	file_api_proto_agent_coordinator_yagpcc_action_service_proto_rawDescOnce.Do(func() {
-		file_api_proto_agent_coordinator_yagpcc_action_service_proto_rawDescData = protoimpl.X.CompressGZIP(unsafe.Slice(unsafe.StringData(file_api_proto_agent_coordinator_yagpcc_action_service_proto_rawDesc), len(file_api_proto_agent_coordinator_yagpcc_action_service_proto_rawDesc)))
+func file_api_proto_agent_coordinator_action_service_proto_rawDescGZIP() []byte {
+	file_api_proto_agent_coordinator_action_service_proto_rawDescOnce.Do(func() {
+		file_api_proto_agent_coordinator_action_service_proto_rawDescData = protoimpl.X.CompressGZIP(unsafe.Slice(unsafe.StringData(file_api_proto_agent_coordinator_action_service_proto_rawDesc), len(file_api_proto_agent_coordinator_action_service_proto_rawDesc)))
 	})
-	return file_api_proto_agent_coordinator_yagpcc_action_service_proto_rawDescData
+	return file_api_proto_agent_coordinator_action_service_proto_rawDescData
 }
 
-var file_api_proto_agent_coordinator_yagpcc_action_service_proto_enumTypes = make([]protoimpl.EnumInfo, 1)
-var file_api_proto_agent_coordinator_yagpcc_action_service_proto_msgTypes = make([]protoimpl.MessageInfo, 6)
-var file_api_proto_agent_coordinator_yagpcc_action_service_proto_goTypes = []any{
-	(TerminateResponseStatusCode)(0),        // 0: yagpcc.TerminateResponseStatusCode
-	(*MoveQueryToResourceGroupRequest)(nil), // 1: yagpcc.MoveQueryToResourceGroupRequest
-	(*TerminateQueryRequest)(nil),           // 2: yagpcc.TerminateQueryRequest
-	(*TerminateResponse)(nil),               // 3: yagpcc.TerminateResponse
-	(*TerminateResponses)(nil),              // 4: yagpcc.TerminateResponses
-	(*TerminateSessionRequest)(nil),         // 5: yagpcc.TerminateSessionRequest
-	(*TerminateSessionsRequest)(nil),        // 6: yagpcc.TerminateSessionsRequest
-	(*common.QueryKey)(nil),                 // 7: yagpcc.QueryKey
-	(*common.SessionKey)(nil),               // 8: yagpcc.SessionKey
+var file_api_proto_agent_coordinator_action_service_proto_enumTypes = make([]protoimpl.EnumInfo, 1)
+var file_api_proto_agent_coordinator_action_service_proto_msgTypes = make([]protoimpl.MessageInfo, 6)
+var file_api_proto_agent_coordinator_action_service_proto_goTypes = []any{
+	(TerminateResponseStatusCode)(0),        // 0: apache.cloudberry.commandcenter.v1.TerminateResponseStatusCode
+	(*MoveQueryToResourceGroupRequest)(nil), // 1: apache.cloudberry.commandcenter.v1.MoveQueryToResourceGroupRequest
+	(*TerminateQueryRequest)(nil),           // 2: apache.cloudberry.commandcenter.v1.TerminateQueryRequest
+	(*TerminateResponse)(nil),               // 3: apache.cloudberry.commandcenter.v1.TerminateResponse
+	(*TerminateResponses)(nil),              // 4: apache.cloudberry.commandcenter.v1.TerminateResponses
+	(*TerminateSessionRequest)(nil),         // 5: apache.cloudberry.commandcenter.v1.TerminateSessionRequest
+	(*TerminateSessionsRequest)(nil),        // 6: apache.cloudberry.commandcenter.v1.TerminateSessionsRequest
+	(*common.QueryKey)(nil),                 // 7: apache.cloudberry.commandcenter.v1.QueryKey
+	(*common.SessionKey)(nil),               // 8: apache.cloudberry.commandcenter.v1.SessionKey
 	(*emptypb.Empty)(nil),                   // 9: google.protobuf.Empty
 }
-var file_api_proto_agent_coordinator_yagpcc_action_service_proto_depIdxs = []int32{
-	7, // 0: yagpcc.MoveQueryToResourceGroupRequest.query_key:type_name -> yagpcc.QueryKey
-	7, // 1: yagpcc.TerminateQueryRequest.query_key:type_name -> yagpcc.QueryKey
-	0, // 2: yagpcc.TerminateResponse.status_code:type_name -> yagpcc.TerminateResponseStatusCode
-	3, // 3: yagpcc.TerminateResponses.terminate_response:type_name -> yagpcc.TerminateResponse
-	8, // 4: yagpcc.TerminateSessionRequest.session_key:type_name -> yagpcc.SessionKey
-	1, // 5: yagpcc.ActionService.MoveQueryToResourceGroup:input_type -> yagpcc.MoveQueryToResourceGroupRequest
-	2, // 6: yagpcc.ActionService.TerminateQuery:input_type -> yagpcc.TerminateQueryRequest
-	5, // 7: yagpcc.ActionService.TerminateSession:input_type -> yagpcc.TerminateSessionRequest
-	6, // 8: yagpcc.ActionService.TerminateSessions:input_type -> yagpcc.TerminateSessionsRequest
-	9, // 9: yagpcc.ActionService.MoveQueryToResourceGroup:output_type -> google.protobuf.Empty
-	3, // 10: yagpcc.ActionService.TerminateQuery:output_type -> yagpcc.TerminateResponse
-	3, // 11: yagpcc.ActionService.TerminateSession:output_type -> yagpcc.TerminateResponse
-	4, // 12: yagpcc.ActionService.TerminateSessions:output_type -> yagpcc.TerminateResponses
+var file_api_proto_agent_coordinator_action_service_proto_depIdxs = []int32{
+	7, // 0: apache.cloudberry.commandcenter.v1.MoveQueryToResourceGroupRequest.query_key:type_name -> apache.cloudberry.commandcenter.v1.QueryKey
+	7, // 1: apache.cloudberry.commandcenter.v1.TerminateQueryRequest.query_key:type_name -> apache.cloudberry.commandcenter.v1.QueryKey
+	0, // 2: apache.cloudberry.commandcenter.v1.TerminateResponse.status_code:type_name -> apache.cloudberry.commandcenter.v1.TerminateResponseStatusCode
+	3, // 3: apache.cloudberry.commandcenter.v1.TerminateResponses.terminate_response:type_name -> apache.cloudberry.commandcenter.v1.TerminateResponse
+	8, // 4: apache.cloudberry.commandcenter.v1.TerminateSessionRequest.session_key:type_name -> apache.cloudberry.commandcenter.v1.SessionKey
+	1, // 5: apache.cloudberry.commandcenter.v1.ActionService.MoveQueryToResourceGroup:input_type -> apache.cloudberry.commandcenter.v1.MoveQueryToResourceGroupRequest
+	2, // 6: apache.cloudberry.commandcenter.v1.ActionService.TerminateQuery:input_type -> apache.cloudberry.commandcenter.v1.TerminateQueryRequest
+	5, // 7: apache.cloudberry.commandcenter.v1.ActionService.TerminateSession:input_type -> apache.cloudberry.commandcenter.v1.TerminateSessionRequest
+	6, // 8: apache.cloudberry.commandcenter.v1.ActionService.TerminateSessions:input_type -> apache.cloudberry.commandcenter.v1.TerminateSessionsRequest
+	9, // 9: apache.cloudberry.commandcenter.v1.ActionService.MoveQueryToResourceGroup:output_type -> google.protobuf.Empty
+	3, // 10: apache.cloudberry.commandcenter.v1.ActionService.TerminateQuery:output_type -> apache.cloudberry.commandcenter.v1.TerminateResponse
+	3, // 11: apache.cloudberry.commandcenter.v1.ActionService.TerminateSession:output_type -> apache.cloudberry.commandcenter.v1.TerminateResponse
+	4, // 12: apache.cloudberry.commandcenter.v1.ActionService.TerminateSessions:output_type -> apache.cloudberry.commandcenter.v1.TerminateResponses
 	9, // [9:13] is the sub-list for method output_type
 	5, // [5:9] is the sub-list for method input_type
 	5, // [5:5] is the sub-list for extension type_name
@@ -465,27 +465,27 @@ var file_api_proto_agent_coordinator_yagpcc_action_service_proto_depIdxs = []int
 	0, // [0:5] is the sub-list for field type_name
 }
 
-func init() { file_api_proto_agent_coordinator_yagpcc_action_service_proto_init() }
-func file_api_proto_agent_coordinator_yagpcc_action_service_proto_init() {
-	if File_api_proto_agent_coordinator_yagpcc_action_service_proto != nil {
+func init() { file_api_proto_agent_coordinator_action_service_proto_init() }
+func file_api_proto_agent_coordinator_action_service_proto_init() {
+	if File_api_proto_agent_coordinator_action_service_proto != nil {
 		return
 	}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
-			RawDescriptor: unsafe.Slice(unsafe.StringData(file_api_proto_agent_coordinator_yagpcc_action_service_proto_rawDesc), len(file_api_proto_agent_coordinator_yagpcc_action_service_proto_rawDesc)),
+			RawDescriptor: unsafe.Slice(unsafe.StringData(file_api_proto_agent_coordinator_action_service_proto_rawDesc), len(file_api_proto_agent_coordinator_action_service_proto_rawDesc)),
 			NumEnums:      1,
 			NumMessages:   6,
 			NumExtensions: 0,
 			NumServices:   1,
 		},
-		GoTypes:           file_api_proto_agent_coordinator_yagpcc_action_service_proto_goTypes,
-		DependencyIndexes: file_api_proto_agent_coordinator_yagpcc_action_service_proto_depIdxs,
-		EnumInfos:         file_api_proto_agent_coordinator_yagpcc_action_service_proto_enumTypes,
-		MessageInfos:      file_api_proto_agent_coordinator_yagpcc_action_service_proto_msgTypes,
+		GoTypes:           file_api_proto_agent_coordinator_action_service_proto_goTypes,
+		DependencyIndexes: file_api_proto_agent_coordinator_action_service_proto_depIdxs,
+		EnumInfos:         file_api_proto_agent_coordinator_action_service_proto_enumTypes,
+		MessageInfos:      file_api_proto_agent_coordinator_action_service_proto_msgTypes,
 	}.Build()
-	File_api_proto_agent_coordinator_yagpcc_action_service_proto = out.File
-	file_api_proto_agent_coordinator_yagpcc_action_service_proto_goTypes = nil
-	file_api_proto_agent_coordinator_yagpcc_action_service_proto_depIdxs = nil
+	File_api_proto_agent_coordinator_action_service_proto = out.File
+	file_api_proto_agent_coordinator_action_service_proto_goTypes = nil
+	file_api_proto_agent_coordinator_action_service_proto_depIdxs = nil
 }

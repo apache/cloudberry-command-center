@@ -18,7 +18,7 @@
 // versions:
 // 	protoc-gen-go v1.36.11
 // 	protoc        (unknown)
-// source: api/proto/common/yagpcc_metrics.proto
+// source: api/proto/common/metrics.proto
 
 package common
 
@@ -89,11 +89,11 @@ func (x QueryStatus) String() string {
 }
 
 func (QueryStatus) Descriptor() protoreflect.EnumDescriptor {
-	return file_api_proto_common_yagpcc_metrics_proto_enumTypes[0].Descriptor()
+	return file_api_proto_common_metrics_proto_enumTypes[0].Descriptor()
 }
 
 func (QueryStatus) Type() protoreflect.EnumType {
-	return &file_api_proto_common_yagpcc_metrics_proto_enumTypes[0]
+	return &file_api_proto_common_metrics_proto_enumTypes[0]
 }
 
 func (x QueryStatus) Number() protoreflect.EnumNumber {
@@ -102,7 +102,7 @@ func (x QueryStatus) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use QueryStatus.Descriptor instead.
 func (QueryStatus) EnumDescriptor() ([]byte, []int) {
-	return file_api_proto_common_yagpcc_metrics_proto_rawDescGZIP(), []int{0}
+	return file_api_proto_common_metrics_proto_rawDescGZIP(), []int{0}
 }
 
 type PlanGenerator int32
@@ -141,11 +141,11 @@ func (x PlanGenerator) String() string {
 }
 
 func (PlanGenerator) Descriptor() protoreflect.EnumDescriptor {
-	return file_api_proto_common_yagpcc_metrics_proto_enumTypes[1].Descriptor()
+	return file_api_proto_common_metrics_proto_enumTypes[1].Descriptor()
 }
 
 func (PlanGenerator) Type() protoreflect.EnumType {
-	return &file_api_proto_common_yagpcc_metrics_proto_enumTypes[1]
+	return &file_api_proto_common_metrics_proto_enumTypes[1]
 }
 
 func (x PlanGenerator) Number() protoreflect.EnumNumber {
@@ -154,14 +154,14 @@ func (x PlanGenerator) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use PlanGenerator.Descriptor instead.
 func (PlanGenerator) EnumDescriptor() ([]byte, []int) {
-	return file_api_proto_common_yagpcc_metrics_proto_rawDescGZIP(), []int{1}
+	return file_api_proto_common_metrics_proto_rawDescGZIP(), []int{1}
 }
 
 // QueryInfo: various attributes of the query.
 type QueryInfo struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// generator: indicates plan generator used for query: GPORCA/postgres legacy optimizer.
-	Generator PlanGenerator `protobuf:"varint,1,opt,name=generator,proto3,enum=yagpcc.PlanGenerator" json:"generator,omitempty"`
+	Generator PlanGenerator `protobuf:"varint,1,opt,name=generator,proto3,enum=apache.cloudberry.commandcenter.v1.PlanGenerator" json:"generator,omitempty"`
 	// query_id: normalized query hash value.
 	QueryId uint64 `protobuf:"varint,2,opt,name=query_id,json=queryId,proto3" json:"query_id,omitempty"`
 	// plan_id: normalized plan hash value.
@@ -173,12 +173,12 @@ type QueryInfo struct {
 	// template_query_text: normalized query text.
 	// Deprecated: unused.
 	//
-	// Deprecated: Marked as deprecated in api/proto/common/yagpcc_metrics.proto.
+	// Deprecated: Marked as deprecated in api/proto/common/metrics.proto.
 	TemplateQueryText string `protobuf:"bytes,6,opt,name=template_query_text,json=templateQueryText,proto3" json:"template_query_text,omitempty"`
 	// template_plan_text: normalized plan text.
 	// Deprecated: unused.
 	//
-	// Deprecated: Marked as deprecated in api/proto/common/yagpcc_metrics.proto.
+	// Deprecated: Marked as deprecated in api/proto/common/metrics.proto.
 	TemplatePlanText string `protobuf:"bytes,7,opt,name=template_plan_text,json=templatePlanText,proto3" json:"template_plan_text,omitempty"`
 	// userName: name of the user executing query.
 	UserName string `protobuf:"bytes,8,opt,name=userName,proto3" json:"userName,omitempty"`
@@ -204,7 +204,7 @@ type QueryInfo struct {
 
 func (x *QueryInfo) Reset() {
 	*x = QueryInfo{}
-	mi := &file_api_proto_common_yagpcc_metrics_proto_msgTypes[0]
+	mi := &file_api_proto_common_metrics_proto_msgTypes[0]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -216,7 +216,7 @@ func (x *QueryInfo) String() string {
 func (*QueryInfo) ProtoMessage() {}
 
 func (x *QueryInfo) ProtoReflect() protoreflect.Message {
-	mi := &file_api_proto_common_yagpcc_metrics_proto_msgTypes[0]
+	mi := &file_api_proto_common_metrics_proto_msgTypes[0]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -229,7 +229,7 @@ func (x *QueryInfo) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use QueryInfo.ProtoReflect.Descriptor instead.
 func (*QueryInfo) Descriptor() ([]byte, []int) {
-	return file_api_proto_common_yagpcc_metrics_proto_rawDescGZIP(), []int{0}
+	return file_api_proto_common_metrics_proto_rawDescGZIP(), []int{0}
 }
 
 func (x *QueryInfo) GetGenerator() PlanGenerator {
@@ -267,7 +267,7 @@ func (x *QueryInfo) GetPlanText() string {
 	return ""
 }
 
-// Deprecated: Marked as deprecated in api/proto/common/yagpcc_metrics.proto.
+// Deprecated: Marked as deprecated in api/proto/common/metrics.proto.
 func (x *QueryInfo) GetTemplateQueryText() string {
 	if x != nil {
 		return x.TemplateQueryText
@@ -275,7 +275,7 @@ func (x *QueryInfo) GetTemplateQueryText() string {
 	return ""
 }
 
-// Deprecated: Marked as deprecated in api/proto/common/yagpcc_metrics.proto.
+// Deprecated: Marked as deprecated in api/proto/common/metrics.proto.
 func (x *QueryInfo) GetTemplatePlanText() string {
 	if x != nil {
 		return x.TemplatePlanText
@@ -358,7 +358,7 @@ type AdditionalQueryInfo struct {
 
 func (x *AdditionalQueryInfo) Reset() {
 	*x = AdditionalQueryInfo{}
-	mi := &file_api_proto_common_yagpcc_metrics_proto_msgTypes[1]
+	mi := &file_api_proto_common_metrics_proto_msgTypes[1]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -370,7 +370,7 @@ func (x *AdditionalQueryInfo) String() string {
 func (*AdditionalQueryInfo) ProtoMessage() {}
 
 func (x *AdditionalQueryInfo) ProtoReflect() protoreflect.Message {
-	mi := &file_api_proto_common_yagpcc_metrics_proto_msgTypes[1]
+	mi := &file_api_proto_common_metrics_proto_msgTypes[1]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -383,7 +383,7 @@ func (x *AdditionalQueryInfo) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AdditionalQueryInfo.ProtoReflect.Descriptor instead.
 func (*AdditionalQueryInfo) Descriptor() ([]byte, []int) {
-	return file_api_proto_common_yagpcc_metrics_proto_rawDescGZIP(), []int{1}
+	return file_api_proto_common_metrics_proto_rawDescGZIP(), []int{1}
 }
 
 func (x *AdditionalQueryInfo) GetNestedLevel() int64 {
@@ -416,7 +416,7 @@ type AdditionalQueryStat struct {
 
 func (x *AdditionalQueryStat) Reset() {
 	*x = AdditionalQueryStat{}
-	mi := &file_api_proto_common_yagpcc_metrics_proto_msgTypes[2]
+	mi := &file_api_proto_common_metrics_proto_msgTypes[2]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -428,7 +428,7 @@ func (x *AdditionalQueryStat) String() string {
 func (*AdditionalQueryStat) ProtoMessage() {}
 
 func (x *AdditionalQueryStat) ProtoReflect() protoreflect.Message {
-	mi := &file_api_proto_common_yagpcc_metrics_proto_msgTypes[2]
+	mi := &file_api_proto_common_metrics_proto_msgTypes[2]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -441,7 +441,7 @@ func (x *AdditionalQueryStat) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AdditionalQueryStat.ProtoReflect.Descriptor instead.
 func (*AdditionalQueryStat) Descriptor() ([]byte, []int) {
-	return file_api_proto_common_yagpcc_metrics_proto_rawDescGZIP(), []int{2}
+	return file_api_proto_common_metrics_proto_rawDescGZIP(), []int{2}
 }
 
 func (x *AdditionalQueryStat) GetErrorMessage() string {
@@ -467,7 +467,7 @@ type GPMetrics struct {
 
 func (x *GPMetrics) Reset() {
 	*x = GPMetrics{}
-	mi := &file_api_proto_common_yagpcc_metrics_proto_msgTypes[3]
+	mi := &file_api_proto_common_metrics_proto_msgTypes[3]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -479,7 +479,7 @@ func (x *GPMetrics) String() string {
 func (*GPMetrics) ProtoMessage() {}
 
 func (x *GPMetrics) ProtoReflect() protoreflect.Message {
-	mi := &file_api_proto_common_yagpcc_metrics_proto_msgTypes[3]
+	mi := &file_api_proto_common_metrics_proto_msgTypes[3]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -492,7 +492,7 @@ func (x *GPMetrics) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GPMetrics.ProtoReflect.Descriptor instead.
 func (*GPMetrics) Descriptor() ([]byte, []int) {
-	return file_api_proto_common_yagpcc_metrics_proto_rawDescGZIP(), []int{3}
+	return file_api_proto_common_metrics_proto_rawDescGZIP(), []int{3}
 }
 
 func (x *GPMetrics) GetSystemStat() *SystemStat {
@@ -533,7 +533,7 @@ type QueryKey struct {
 
 func (x *QueryKey) Reset() {
 	*x = QueryKey{}
-	mi := &file_api_proto_common_yagpcc_metrics_proto_msgTypes[4]
+	mi := &file_api_proto_common_metrics_proto_msgTypes[4]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -545,7 +545,7 @@ func (x *QueryKey) String() string {
 func (*QueryKey) ProtoMessage() {}
 
 func (x *QueryKey) ProtoReflect() protoreflect.Message {
-	mi := &file_api_proto_common_yagpcc_metrics_proto_msgTypes[4]
+	mi := &file_api_proto_common_metrics_proto_msgTypes[4]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -558,7 +558,7 @@ func (x *QueryKey) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use QueryKey.ProtoReflect.Descriptor instead.
 func (*QueryKey) Descriptor() ([]byte, []int) {
-	return file_api_proto_common_yagpcc_metrics_proto_rawDescGZIP(), []int{4}
+	return file_api_proto_common_metrics_proto_rawDescGZIP(), []int{4}
 }
 
 func (x *QueryKey) GetTmid() int32 {
@@ -598,7 +598,7 @@ type SegmentKey struct {
 
 func (x *SegmentKey) Reset() {
 	*x = SegmentKey{}
-	mi := &file_api_proto_common_yagpcc_metrics_proto_msgTypes[5]
+	mi := &file_api_proto_common_metrics_proto_msgTypes[5]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -610,7 +610,7 @@ func (x *SegmentKey) String() string {
 func (*SegmentKey) ProtoMessage() {}
 
 func (x *SegmentKey) ProtoReflect() protoreflect.Message {
-	mi := &file_api_proto_common_yagpcc_metrics_proto_msgTypes[5]
+	mi := &file_api_proto_common_metrics_proto_msgTypes[5]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -623,7 +623,7 @@ func (x *SegmentKey) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SegmentKey.ProtoReflect.Descriptor instead.
 func (*SegmentKey) Descriptor() ([]byte, []int) {
-	return file_api_proto_common_yagpcc_metrics_proto_rawDescGZIP(), []int{5}
+	return file_api_proto_common_metrics_proto_rawDescGZIP(), []int{5}
 }
 
 func (x *SegmentKey) GetDbid() int32 {
@@ -644,7 +644,7 @@ func (x *SegmentKey) GetSegindex() int32 {
 type SystemStat struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// runningTimeSeconds: sum of userTimeSeconds and kernelTimeSeconds
-	// theese value is ignored by yagpcc and calculated using userTimeSeconds and kernelTimeSeconds once again
+	// these values are ignored by Command Center and calculated using userTimeSeconds and kernelTimeSeconds once again
 	//
 	// Importance: major
 	// Aggregation: sum
@@ -750,7 +750,7 @@ type SystemStat struct {
 
 func (x *SystemStat) Reset() {
 	*x = SystemStat{}
-	mi := &file_api_proto_common_yagpcc_metrics_proto_msgTypes[6]
+	mi := &file_api_proto_common_metrics_proto_msgTypes[6]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -762,7 +762,7 @@ func (x *SystemStat) String() string {
 func (*SystemStat) ProtoMessage() {}
 
 func (x *SystemStat) ProtoReflect() protoreflect.Message {
-	mi := &file_api_proto_common_yagpcc_metrics_proto_msgTypes[6]
+	mi := &file_api_proto_common_metrics_proto_msgTypes[6]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -775,7 +775,7 @@ func (x *SystemStat) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SystemStat.ProtoReflect.Descriptor instead.
 func (*SystemStat) Descriptor() ([]byte, []int) {
-	return file_api_proto_common_yagpcc_metrics_proto_rawDescGZIP(), []int{6}
+	return file_api_proto_common_metrics_proto_rawDescGZIP(), []int{6}
 }
 
 func (x *SystemStat) GetRunningTimeSeconds() float64 {
@@ -904,7 +904,7 @@ type NetworkStat struct {
 
 func (x *NetworkStat) Reset() {
 	*x = NetworkStat{}
-	mi := &file_api_proto_common_yagpcc_metrics_proto_msgTypes[7]
+	mi := &file_api_proto_common_metrics_proto_msgTypes[7]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -916,7 +916,7 @@ func (x *NetworkStat) String() string {
 func (*NetworkStat) ProtoMessage() {}
 
 func (x *NetworkStat) ProtoReflect() protoreflect.Message {
-	mi := &file_api_proto_common_yagpcc_metrics_proto_msgTypes[7]
+	mi := &file_api_proto_common_metrics_proto_msgTypes[7]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -929,7 +929,7 @@ func (x *NetworkStat) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use NetworkStat.ProtoReflect.Descriptor instead.
 func (*NetworkStat) Descriptor() ([]byte, []int) {
-	return file_api_proto_common_yagpcc_metrics_proto_rawDescGZIP(), []int{7}
+	return file_api_proto_common_metrics_proto_rawDescGZIP(), []int{7}
 }
 
 func (x *NetworkStat) GetTotalBytes() uint64 {
@@ -1066,7 +1066,7 @@ type InterconnectStat struct {
 
 func (x *InterconnectStat) Reset() {
 	*x = InterconnectStat{}
-	mi := &file_api_proto_common_yagpcc_metrics_proto_msgTypes[8]
+	mi := &file_api_proto_common_metrics_proto_msgTypes[8]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1078,7 +1078,7 @@ func (x *InterconnectStat) String() string {
 func (*InterconnectStat) ProtoMessage() {}
 
 func (x *InterconnectStat) ProtoReflect() protoreflect.Message {
-	mi := &file_api_proto_common_yagpcc_metrics_proto_msgTypes[8]
+	mi := &file_api_proto_common_metrics_proto_msgTypes[8]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1091,7 +1091,7 @@ func (x *InterconnectStat) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use InterconnectStat.ProtoReflect.Descriptor instead.
 func (*InterconnectStat) Descriptor() ([]byte, []int) {
-	return file_api_proto_common_yagpcc_metrics_proto_rawDescGZIP(), []int{8}
+	return file_api_proto_common_metrics_proto_rawDescGZIP(), []int{8}
 }
 
 func (x *InterconnectStat) GetTotalRecvQueueSize() uint64 {
@@ -1356,7 +1356,7 @@ type MetricInstrumentation struct {
 
 func (x *MetricInstrumentation) Reset() {
 	*x = MetricInstrumentation{}
-	mi := &file_api_proto_common_yagpcc_metrics_proto_msgTypes[9]
+	mi := &file_api_proto_common_metrics_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1368,7 +1368,7 @@ func (x *MetricInstrumentation) String() string {
 func (*MetricInstrumentation) ProtoMessage() {}
 
 func (x *MetricInstrumentation) ProtoReflect() protoreflect.Message {
-	mi := &file_api_proto_common_yagpcc_metrics_proto_msgTypes[9]
+	mi := &file_api_proto_common_metrics_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1381,7 +1381,7 @@ func (x *MetricInstrumentation) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MetricInstrumentation.ProtoReflect.Descriptor instead.
 func (*MetricInstrumentation) Descriptor() ([]byte, []int) {
-	return file_api_proto_common_yagpcc_metrics_proto_rawDescGZIP(), []int{9}
+	return file_api_proto_common_metrics_proto_rawDescGZIP(), []int{9}
 }
 
 func (x *MetricInstrumentation) GetNtuples() uint64 {
@@ -1573,7 +1573,7 @@ type SpillInfo struct {
 
 func (x *SpillInfo) Reset() {
 	*x = SpillInfo{}
-	mi := &file_api_proto_common_yagpcc_metrics_proto_msgTypes[10]
+	mi := &file_api_proto_common_metrics_proto_msgTypes[10]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1585,7 +1585,7 @@ func (x *SpillInfo) String() string {
 func (*SpillInfo) ProtoMessage() {}
 
 func (x *SpillInfo) ProtoReflect() protoreflect.Message {
-	mi := &file_api_proto_common_yagpcc_metrics_proto_msgTypes[10]
+	mi := &file_api_proto_common_metrics_proto_msgTypes[10]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1598,7 +1598,7 @@ func (x *SpillInfo) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SpillInfo.ProtoReflect.Descriptor instead.
 func (*SpillInfo) Descriptor() ([]byte, []int) {
-	return file_api_proto_common_yagpcc_metrics_proto_rawDescGZIP(), []int{10}
+	return file_api_proto_common_metrics_proto_rawDescGZIP(), []int{10}
 }
 
 func (x *SpillInfo) GetFileCount() int32 {
@@ -1706,7 +1706,7 @@ type ProcStat struct {
 
 func (x *ProcStat) Reset() {
 	*x = ProcStat{}
-	mi := &file_api_proto_common_yagpcc_metrics_proto_msgTypes[11]
+	mi := &file_api_proto_common_metrics_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1718,7 +1718,7 @@ func (x *ProcStat) String() string {
 func (*ProcStat) ProtoMessage() {}
 
 func (x *ProcStat) ProtoReflect() protoreflect.Message {
-	mi := &file_api_proto_common_yagpcc_metrics_proto_msgTypes[11]
+	mi := &file_api_proto_common_metrics_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1731,7 +1731,7 @@ func (x *ProcStat) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ProcStat.ProtoReflect.Descriptor instead.
 func (*ProcStat) Descriptor() ([]byte, []int) {
-	return file_api_proto_common_yagpcc_metrics_proto_rawDescGZIP(), []int{11}
+	return file_api_proto_common_metrics_proto_rawDescGZIP(), []int{11}
 }
 
 func (x *ProcStat) GetPid() int64 {
@@ -2038,7 +2038,7 @@ type ProcStatus struct {
 
 func (x *ProcStatus) Reset() {
 	*x = ProcStatus{}
-	mi := &file_api_proto_common_yagpcc_metrics_proto_msgTypes[12]
+	mi := &file_api_proto_common_metrics_proto_msgTypes[12]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2050,7 +2050,7 @@ func (x *ProcStatus) String() string {
 func (*ProcStatus) ProtoMessage() {}
 
 func (x *ProcStatus) ProtoReflect() protoreflect.Message {
-	mi := &file_api_proto_common_yagpcc_metrics_proto_msgTypes[12]
+	mi := &file_api_proto_common_metrics_proto_msgTypes[12]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2063,7 +2063,7 @@ func (x *ProcStatus) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ProcStatus.ProtoReflect.Descriptor instead.
 func (*ProcStatus) Descriptor() ([]byte, []int) {
-	return file_api_proto_common_yagpcc_metrics_proto_rawDescGZIP(), []int{12}
+	return file_api_proto_common_metrics_proto_rawDescGZIP(), []int{12}
 }
 
 func (x *ProcStatus) GetPid() int64 {
@@ -2317,7 +2317,7 @@ type ProcIO struct {
 
 func (x *ProcIO) Reset() {
 	*x = ProcIO{}
-	mi := &file_api_proto_common_yagpcc_metrics_proto_msgTypes[13]
+	mi := &file_api_proto_common_metrics_proto_msgTypes[13]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2329,7 +2329,7 @@ func (x *ProcIO) String() string {
 func (*ProcIO) ProtoMessage() {}
 
 func (x *ProcIO) ProtoReflect() protoreflect.Message {
-	mi := &file_api_proto_common_yagpcc_metrics_proto_msgTypes[13]
+	mi := &file_api_proto_common_metrics_proto_msgTypes[13]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2342,7 +2342,7 @@ func (x *ProcIO) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ProcIO.ProtoReflect.Descriptor instead.
 func (*ProcIO) Descriptor() ([]byte, []int) {
-	return file_api_proto_common_yagpcc_metrics_proto_rawDescGZIP(), []int{13}
+	return file_api_proto_common_metrics_proto_rawDescGZIP(), []int{13}
 }
 
 func (x *ProcIO) GetRchar() int64 {
@@ -2406,7 +2406,7 @@ type ProcSpill struct {
 
 func (x *ProcSpill) Reset() {
 	*x = ProcSpill{}
-	mi := &file_api_proto_common_yagpcc_metrics_proto_msgTypes[14]
+	mi := &file_api_proto_common_metrics_proto_msgTypes[14]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2418,7 +2418,7 @@ func (x *ProcSpill) String() string {
 func (*ProcSpill) ProtoMessage() {}
 
 func (x *ProcSpill) ProtoReflect() protoreflect.Message {
-	mi := &file_api_proto_common_yagpcc_metrics_proto_msgTypes[14]
+	mi := &file_api_proto_common_metrics_proto_msgTypes[14]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2431,7 +2431,7 @@ func (x *ProcSpill) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ProcSpill.ProtoReflect.Descriptor instead.
 func (*ProcSpill) Descriptor() ([]byte, []int) {
-	return file_api_proto_common_yagpcc_metrics_proto_rawDescGZIP(), []int{14}
+	return file_api_proto_common_metrics_proto_rawDescGZIP(), []int{14}
 }
 
 func (x *ProcSpill) GetSize() int64 {
@@ -2474,7 +2474,7 @@ type GpPidProcInfo struct {
 
 func (x *GpPidProcInfo) Reset() {
 	*x = GpPidProcInfo{}
-	mi := &file_api_proto_common_yagpcc_metrics_proto_msgTypes[15]
+	mi := &file_api_proto_common_metrics_proto_msgTypes[15]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2486,7 +2486,7 @@ func (x *GpPidProcInfo) String() string {
 func (*GpPidProcInfo) ProtoMessage() {}
 
 func (x *GpPidProcInfo) ProtoReflect() protoreflect.Message {
-	mi := &file_api_proto_common_yagpcc_metrics_proto_msgTypes[15]
+	mi := &file_api_proto_common_metrics_proto_msgTypes[15]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2499,7 +2499,7 @@ func (x *GpPidProcInfo) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GpPidProcInfo.ProtoReflect.Descriptor instead.
 func (*GpPidProcInfo) Descriptor() ([]byte, []int) {
-	return file_api_proto_common_yagpcc_metrics_proto_rawDescGZIP(), []int{15}
+	return file_api_proto_common_metrics_proto_rawDescGZIP(), []int{15}
 }
 
 func (x *GpPidProcInfo) GetGpSegmentId() int64 {
@@ -2601,7 +2601,7 @@ type RuntimeMetrics struct {
 
 func (x *RuntimeMetrics) Reset() {
 	*x = RuntimeMetrics{}
-	mi := &file_api_proto_common_yagpcc_metrics_proto_msgTypes[16]
+	mi := &file_api_proto_common_metrics_proto_msgTypes[16]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2613,7 +2613,7 @@ func (x *RuntimeMetrics) String() string {
 func (*RuntimeMetrics) ProtoMessage() {}
 
 func (x *RuntimeMetrics) ProtoReflect() protoreflect.Message {
-	mi := &file_api_proto_common_yagpcc_metrics_proto_msgTypes[16]
+	mi := &file_api_proto_common_metrics_proto_msgTypes[16]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2626,7 +2626,7 @@ func (x *RuntimeMetrics) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RuntimeMetrics.ProtoReflect.Descriptor instead.
 func (*RuntimeMetrics) Descriptor() ([]byte, []int) {
-	return file_api_proto_common_yagpcc_metrics_proto_rawDescGZIP(), []int{16}
+	return file_api_proto_common_metrics_proto_rawDescGZIP(), []int{16}
 }
 
 func (x *RuntimeMetrics) GetUtime() int64 {
@@ -2694,7 +2694,7 @@ type DataQuality struct {
 
 func (x *DataQuality) Reset() {
 	*x = DataQuality{}
-	mi := &file_api_proto_common_yagpcc_metrics_proto_msgTypes[17]
+	mi := &file_api_proto_common_metrics_proto_msgTypes[17]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2706,7 +2706,7 @@ func (x *DataQuality) String() string {
 func (*DataQuality) ProtoMessage() {}
 
 func (x *DataQuality) ProtoReflect() protoreflect.Message {
-	mi := &file_api_proto_common_yagpcc_metrics_proto_msgTypes[17]
+	mi := &file_api_proto_common_metrics_proto_msgTypes[17]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2719,7 +2719,7 @@ func (x *DataQuality) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DataQuality.ProtoReflect.Descriptor instead.
 func (*DataQuality) Descriptor() ([]byte, []int) {
-	return file_api_proto_common_yagpcc_metrics_proto_rawDescGZIP(), []int{17}
+	return file_api_proto_common_metrics_proto_rawDescGZIP(), []int{17}
 }
 
 func (x *DataQuality) GetSegmentsExpected() int64 {
@@ -2760,7 +2760,7 @@ type Skew struct {
 
 func (x *Skew) Reset() {
 	*x = Skew{}
-	mi := &file_api_proto_common_yagpcc_metrics_proto_msgTypes[18]
+	mi := &file_api_proto_common_metrics_proto_msgTypes[18]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2772,7 +2772,7 @@ func (x *Skew) String() string {
 func (*Skew) ProtoMessage() {}
 
 func (x *Skew) ProtoReflect() protoreflect.Message {
-	mi := &file_api_proto_common_yagpcc_metrics_proto_msgTypes[18]
+	mi := &file_api_proto_common_metrics_proto_msgTypes[18]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2785,7 +2785,7 @@ func (x *Skew) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Skew.ProtoReflect.Descriptor instead.
 func (*Skew) Descriptor() ([]byte, []int) {
-	return file_api_proto_common_yagpcc_metrics_proto_rawDescGZIP(), []int{18}
+	return file_api_proto_common_metrics_proto_rawDescGZIP(), []int{18}
 }
 
 func (x *Skew) GetSkew() float64 {
@@ -2816,7 +2816,7 @@ type AggregatedMetrics struct {
 
 func (x *AggregatedMetrics) Reset() {
 	*x = AggregatedMetrics{}
-	mi := &file_api_proto_common_yagpcc_metrics_proto_msgTypes[19]
+	mi := &file_api_proto_common_metrics_proto_msgTypes[19]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2828,7 +2828,7 @@ func (x *AggregatedMetrics) String() string {
 func (*AggregatedMetrics) ProtoMessage() {}
 
 func (x *AggregatedMetrics) ProtoReflect() protoreflect.Message {
-	mi := &file_api_proto_common_yagpcc_metrics_proto_msgTypes[19]
+	mi := &file_api_proto_common_metrics_proto_msgTypes[19]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2841,7 +2841,7 @@ func (x *AggregatedMetrics) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AggregatedMetrics.ProtoReflect.Descriptor instead.
 func (*AggregatedMetrics) Descriptor() ([]byte, []int) {
-	return file_api_proto_common_yagpcc_metrics_proto_rawDescGZIP(), []int{19}
+	return file_api_proto_common_metrics_proto_rawDescGZIP(), []int{19}
 }
 
 func (x *AggregatedMetrics) GetCalls() int64 {
@@ -2886,13 +2886,13 @@ func (x *AggregatedMetrics) GetTotalTime() float64 {
 	return 0
 }
 
-var File_api_proto_common_yagpcc_metrics_proto protoreflect.FileDescriptor
+var File_api_proto_common_metrics_proto protoreflect.FileDescriptor
 
-const file_api_proto_common_yagpcc_metrics_proto_rawDesc = "" +
+const file_api_proto_common_metrics_proto_rawDesc = "" +
 	"\n" +
-	"%api/proto/common/yagpcc_metrics.proto\x12\x06yagpcc\x1a\x1fgoogle/protobuf/timestamp.proto\"\x82\x05\n" +
-	"\tQueryInfo\x123\n" +
-	"\tgenerator\x18\x01 \x01(\x0e2\x15.yagpcc.PlanGeneratorR\tgenerator\x12\x19\n" +
+	"\x1eapi/proto/common/metrics.proto\x12\"apache.cloudberry.commandcenter.v1\x1a\x1fgoogle/protobuf/timestamp.proto\"\x9e\x05\n" +
+	"\tQueryInfo\x12O\n" +
+	"\tgenerator\x18\x01 \x01(\x0e21.apache.cloudberry.commandcenter.v1.PlanGeneratorR\tgenerator\x12\x19\n" +
 	"\bquery_id\x18\x02 \x01(\x04R\aqueryId\x12\x17\n" +
 	"\aplan_id\x18\x03 \x01(\x04R\x06planId\x12\x1d\n" +
 	"\n" +
@@ -2917,13 +2917,13 @@ const file_api_proto_common_yagpcc_metrics_proto_rawDesc = "" +
 	"\rerror_message\x18\x02 \x01(\tR\ferrorMessage\x12\x19\n" +
 	"\bslice_id\x18\x03 \x01(\x03R\asliceId\":\n" +
 	"\x13AdditionalQueryStat\x12#\n" +
-	"\rerror_message\x18\x01 \x01(\tR\ferrorMessage\"\xb1\x01\n" +
-	"\tGPMetrics\x122\n" +
+	"\rerror_message\x18\x01 \x01(\tR\ferrorMessage\"\x85\x02\n" +
+	"\tGPMetrics\x12N\n" +
 	"\n" +
-	"systemStat\x18\x01 \x01(\v2\x12.yagpcc.SystemStatR\n" +
-	"systemStat\x12G\n" +
-	"\x0finstrumentation\x18\x02 \x01(\v2\x1d.yagpcc.MetricInstrumentationR\x0finstrumentation\x12'\n" +
-	"\x05spill\x18\x03 \x01(\v2\x11.yagpcc.SpillInfoR\x05spill\"F\n" +
+	"systemStat\x18\x01 \x01(\v2..apache.cloudberry.commandcenter.v1.SystemStatR\n" +
+	"systemStat\x12c\n" +
+	"\x0finstrumentation\x18\x02 \x01(\v29.apache.cloudberry.commandcenter.v1.MetricInstrumentationR\x0finstrumentation\x12C\n" +
+	"\x05spill\x18\x03 \x01(\v2-.apache.cloudberry.commandcenter.v1.SpillInfoR\x05spill\"F\n" +
 	"\bQueryKey\x12\x12\n" +
 	"\x04tmid\x18\x01 \x01(\x05R\x04tmid\x12\x12\n" +
 	"\x04ssid\x18\x02 \x01(\x05R\x04ssid\x12\x12\n" +
@@ -2978,7 +2978,7 @@ const file_api_proto_common_yagpcc_metrics_proto_rawDesc = "" +
 	"\x12duplicated_pkt_num\x18\x0f \x01(\x03R\x10duplicatedPktNum\x12 \n" +
 	"\frecv_ack_num\x18\x10 \x01(\x03R\n" +
 	"recvAckNum\x12/\n" +
-	"\x14status_query_msg_num\x18\x11 \x01(\x03R\x11statusQueryMsgNum\"\xbc\a\n" +
+	"\x14status_query_msg_num\x18\x11 \x01(\x03R\x11statusQueryMsgNum\"\x90\b\n" +
 	"\x15MetricInstrumentation\x12\x18\n" +
 	"\antuples\x18\x01 \x01(\x04R\antuples\x12\x16\n" +
 	"\x06nloops\x18\x02 \x01(\x04R\x06nloops\x12\x1e\n" +
@@ -3002,13 +3002,13 @@ const file_api_proto_common_yagpcc_metrics_proto_rawDesc = "" +
 	"\x0etemp_blks_read\x18\x0f \x01(\x04R\ftempBlksRead\x12*\n" +
 	"\x11temp_blks_written\x18\x10 \x01(\x04R\x0ftempBlksWritten\x12\"\n" +
 	"\rblk_read_time\x18\x11 \x01(\x01R\vblkReadTime\x12$\n" +
-	"\x0eblk_write_time\x18\x12 \x01(\x01R\fblkWriteTime\x12'\n" +
-	"\x04sent\x18\x13 \x01(\v2\x13.yagpcc.NetworkStatR\x04sent\x12/\n" +
-	"\breceived\x18\x14 \x01(\v2\x13.yagpcc.NetworkStatR\breceived\x12!\n" +
+	"\x0eblk_write_time\x18\x12 \x01(\x01R\fblkWriteTime\x12C\n" +
+	"\x04sent\x18\x13 \x01(\v2/.apache.cloudberry.commandcenter.v1.NetworkStatR\x04sent\x12K\n" +
+	"\breceived\x18\x14 \x01(\v2/.apache.cloudberry.commandcenter.v1.NetworkStatR\breceived\x12!\n" +
 	"\fstartup_time\x18\x15 \x01(\x01R\vstartupTime\x12'\n" +
 	"\x0finherited_calls\x18\x16 \x01(\x04R\x0einheritedCalls\x12%\n" +
-	"\x0einherited_time\x18\x17 \x01(\x01R\rinheritedTime\x12<\n" +
-	"\finterconnect\x18\x18 \x01(\v2\x18.yagpcc.InterconnectStatR\finterconnect\"I\n" +
+	"\x0einherited_time\x18\x17 \x01(\x01R\rinheritedTime\x12X\n" +
+	"\finterconnect\x18\x18 \x01(\v24.apache.cloudberry.commandcenter.v1.InterconnectStatR\finterconnect\"I\n" +
 	"\tSpillInfo\x12\x1c\n" +
 	"\tfileCount\x18\x01 \x01(\x05R\tfileCount\x12\x1e\n" +
 	"\n" +
@@ -3101,30 +3101,30 @@ const file_api_proto_common_yagpcc_metrics_proto_rawDesc = "" +
 	"\x15cancelled_write_bytes\x18\a \x01(\x03R\x13cancelledWriteBytes\"5\n" +
 	"\tProcSpill\x12\x12\n" +
 	"\x04size\x18\x01 \x01(\x03R\x04size\x12\x14\n" +
-	"\x05files\x18\x02 \x01(\x03R\x05files\"\xfc\x02\n" +
+	"\x05files\x18\x02 \x01(\x03R\x05files\"\xec\x03\n" +
 	"\rGpPidProcInfo\x12\"\n" +
 	"\rgp_segment_id\x18\x01 \x01(\x03R\vgpSegmentId\x12\x17\n" +
 	"\asess_id\x18\x02 \x01(\x03R\x06sessId\x12\x10\n" +
 	"\x03pid\x18\x03 \x01(\x03R\x03pid\x12\x18\n" +
 	"\acmdline\x18\x04 \x01(\tR\acmdline\x12\x14\n" +
-	"\x05state\x18\x05 \x01(\tR\x05state\x12-\n" +
-	"\tproc_stat\x18\x06 \x01(\v2\x10.yagpcc.ProcStatR\bprocStat\x123\n" +
-	"\vproc_status\x18\a \x01(\v2\x12.yagpcc.ProcStatusR\n" +
-	"procStatus\x12'\n" +
-	"\aproc_io\x18\b \x01(\v2\x0e.yagpcc.ProcIOR\x06procIo\x120\n" +
+	"\x05state\x18\x05 \x01(\tR\x05state\x12I\n" +
+	"\tproc_stat\x18\x06 \x01(\v2,.apache.cloudberry.commandcenter.v1.ProcStatR\bprocStat\x12O\n" +
+	"\vproc_status\x18\a \x01(\v2..apache.cloudberry.commandcenter.v1.ProcStatusR\n" +
+	"procStatus\x12C\n" +
+	"\aproc_io\x18\b \x01(\v2*.apache.cloudberry.commandcenter.v1.ProcIOR\x06procIo\x12L\n" +
 	"\n" +
-	"proc_spill\x18\t \x01(\v2\x11.yagpcc.ProcSpillR\tprocSpill\x12\x12\n" +
+	"proc_spill\x18\t \x01(\v2-.apache.cloudberry.commandcenter.v1.ProcSpillR\tprocSpill\x12\x12\n" +
 	"\x04ccnt\x18\n" +
 	" \x01(\x05R\x04ccnt\x12\x19\n" +
-	"\bslice_id\x18\v \x01(\x03R\asliceId\"\xdd\x01\n" +
+	"\bslice_id\x18\v \x01(\x03R\asliceId\"\x95\x02\n" +
 	"\x0eRuntimeMetrics\x12\x14\n" +
 	"\x05utime\x18\x01 \x01(\x03R\x05utime\x12\x14\n" +
 	"\x05stime\x18\x02 \x01(\x03R\x05stime\x12\x17\n" +
 	"\avm_peak\x18\x03 \x01(\x03R\x06vmPeak\x12\x15\n" +
-	"\x06vm_rss\x18\x04 \x01(\x03R\x05vmRss\x12'\n" +
-	"\aproc_io\x18\x05 \x01(\v2\x0e.yagpcc.ProcIOR\x06procIo\x120\n" +
+	"\x06vm_rss\x18\x04 \x01(\x03R\x05vmRss\x12C\n" +
+	"\aproc_io\x18\x05 \x01(\v2*.apache.cloudberry.commandcenter.v1.ProcIOR\x06procIo\x12L\n" +
 	"\n" +
-	"proc_spill\x18\x06 \x01(\v2\x11.yagpcc.ProcSpillR\tprocSpill\x12\x14\n" +
+	"proc_spill\x18\x06 \x01(\v2-.apache.cloudberry.commandcenter.v1.ProcSpillR\tprocSpill\x12\x14\n" +
 	"\x05state\x18\a \x01(\tR\x05state\"\xa9\x01\n" +
 	"\vDataQuality\x12+\n" +
 	"\x11segments_expected\x18\x01 \x01(\x03R\x10segmentsExpected\x12+\n" +
@@ -3157,64 +3157,64 @@ const file_api_proto_common_yagpcc_metrics_proto_rawDesc = "" +
 	"\rPlanGenerator\x12\x1e\n" +
 	"\x1aPLAN_GENERATOR_UNSPECIFIED\x10\x00\x12\x1a\n" +
 	"\x16PLAN_GENERATOR_PLANNER\x10\x01\x12\x1c\n" +
-	"\x18PLAN_GENERATOR_OPTIMIZER\x10\x02BUB\x0eSegmentYAGPCCMZCgithub.com/apache/cloudberry-command-center/api/proto/common;commonb\x06proto3"
+	"\x18PLAN_GENERATOR_OPTIMIZER\x10\x02BYB\x12CommonMetricsProtoZCgithub.com/apache/cloudberry-command-center/api/proto/common;commonb\x06proto3"
 
 var (
-	file_api_proto_common_yagpcc_metrics_proto_rawDescOnce sync.Once
-	file_api_proto_common_yagpcc_metrics_proto_rawDescData []byte
+	file_api_proto_common_metrics_proto_rawDescOnce sync.Once
+	file_api_proto_common_metrics_proto_rawDescData []byte
 )
 
-func file_api_proto_common_yagpcc_metrics_proto_rawDescGZIP() []byte {
-	file_api_proto_common_yagpcc_metrics_proto_rawDescOnce.Do(func() {
-		file_api_proto_common_yagpcc_metrics_proto_rawDescData = protoimpl.X.CompressGZIP(unsafe.Slice(unsafe.StringData(file_api_proto_common_yagpcc_metrics_proto_rawDesc), len(file_api_proto_common_yagpcc_metrics_proto_rawDesc)))
+func file_api_proto_common_metrics_proto_rawDescGZIP() []byte {
+	file_api_proto_common_metrics_proto_rawDescOnce.Do(func() {
+		file_api_proto_common_metrics_proto_rawDescData = protoimpl.X.CompressGZIP(unsafe.Slice(unsafe.StringData(file_api_proto_common_metrics_proto_rawDesc), len(file_api_proto_common_metrics_proto_rawDesc)))
 	})
-	return file_api_proto_common_yagpcc_metrics_proto_rawDescData
+	return file_api_proto_common_metrics_proto_rawDescData
 }
 
-var file_api_proto_common_yagpcc_metrics_proto_enumTypes = make([]protoimpl.EnumInfo, 2)
-var file_api_proto_common_yagpcc_metrics_proto_msgTypes = make([]protoimpl.MessageInfo, 20)
-var file_api_proto_common_yagpcc_metrics_proto_goTypes = []any{
-	(QueryStatus)(0),              // 0: yagpcc.QueryStatus
-	(PlanGenerator)(0),            // 1: yagpcc.PlanGenerator
-	(*QueryInfo)(nil),             // 2: yagpcc.QueryInfo
-	(*AdditionalQueryInfo)(nil),   // 3: yagpcc.AdditionalQueryInfo
-	(*AdditionalQueryStat)(nil),   // 4: yagpcc.AdditionalQueryStat
-	(*GPMetrics)(nil),             // 5: yagpcc.GPMetrics
-	(*QueryKey)(nil),              // 6: yagpcc.QueryKey
-	(*SegmentKey)(nil),            // 7: yagpcc.SegmentKey
-	(*SystemStat)(nil),            // 8: yagpcc.SystemStat
-	(*NetworkStat)(nil),           // 9: yagpcc.NetworkStat
-	(*InterconnectStat)(nil),      // 10: yagpcc.InterconnectStat
-	(*MetricInstrumentation)(nil), // 11: yagpcc.MetricInstrumentation
-	(*SpillInfo)(nil),             // 12: yagpcc.SpillInfo
-	(*ProcStat)(nil),              // 13: yagpcc.ProcStat
-	(*ProcStatus)(nil),            // 14: yagpcc.ProcStatus
-	(*ProcIO)(nil),                // 15: yagpcc.ProcIO
-	(*ProcSpill)(nil),             // 16: yagpcc.ProcSpill
-	(*GpPidProcInfo)(nil),         // 17: yagpcc.GpPidProcInfo
-	(*RuntimeMetrics)(nil),        // 18: yagpcc.RuntimeMetrics
-	(*DataQuality)(nil),           // 19: yagpcc.DataQuality
-	(*Skew)(nil),                  // 20: yagpcc.Skew
-	(*AggregatedMetrics)(nil),     // 21: yagpcc.AggregatedMetrics
+var file_api_proto_common_metrics_proto_enumTypes = make([]protoimpl.EnumInfo, 2)
+var file_api_proto_common_metrics_proto_msgTypes = make([]protoimpl.MessageInfo, 20)
+var file_api_proto_common_metrics_proto_goTypes = []any{
+	(QueryStatus)(0),              // 0: apache.cloudberry.commandcenter.v1.QueryStatus
+	(PlanGenerator)(0),            // 1: apache.cloudberry.commandcenter.v1.PlanGenerator
+	(*QueryInfo)(nil),             // 2: apache.cloudberry.commandcenter.v1.QueryInfo
+	(*AdditionalQueryInfo)(nil),   // 3: apache.cloudberry.commandcenter.v1.AdditionalQueryInfo
+	(*AdditionalQueryStat)(nil),   // 4: apache.cloudberry.commandcenter.v1.AdditionalQueryStat
+	(*GPMetrics)(nil),             // 5: apache.cloudberry.commandcenter.v1.GPMetrics
+	(*QueryKey)(nil),              // 6: apache.cloudberry.commandcenter.v1.QueryKey
+	(*SegmentKey)(nil),            // 7: apache.cloudberry.commandcenter.v1.SegmentKey
+	(*SystemStat)(nil),            // 8: apache.cloudberry.commandcenter.v1.SystemStat
+	(*NetworkStat)(nil),           // 9: apache.cloudberry.commandcenter.v1.NetworkStat
+	(*InterconnectStat)(nil),      // 10: apache.cloudberry.commandcenter.v1.InterconnectStat
+	(*MetricInstrumentation)(nil), // 11: apache.cloudberry.commandcenter.v1.MetricInstrumentation
+	(*SpillInfo)(nil),             // 12: apache.cloudberry.commandcenter.v1.SpillInfo
+	(*ProcStat)(nil),              // 13: apache.cloudberry.commandcenter.v1.ProcStat
+	(*ProcStatus)(nil),            // 14: apache.cloudberry.commandcenter.v1.ProcStatus
+	(*ProcIO)(nil),                // 15: apache.cloudberry.commandcenter.v1.ProcIO
+	(*ProcSpill)(nil),             // 16: apache.cloudberry.commandcenter.v1.ProcSpill
+	(*GpPidProcInfo)(nil),         // 17: apache.cloudberry.commandcenter.v1.GpPidProcInfo
+	(*RuntimeMetrics)(nil),        // 18: apache.cloudberry.commandcenter.v1.RuntimeMetrics
+	(*DataQuality)(nil),           // 19: apache.cloudberry.commandcenter.v1.DataQuality
+	(*Skew)(nil),                  // 20: apache.cloudberry.commandcenter.v1.Skew
+	(*AggregatedMetrics)(nil),     // 21: apache.cloudberry.commandcenter.v1.AggregatedMetrics
 	(*timestamppb.Timestamp)(nil), // 22: google.protobuf.Timestamp
 }
-var file_api_proto_common_yagpcc_metrics_proto_depIdxs = []int32{
-	1,  // 0: yagpcc.QueryInfo.generator:type_name -> yagpcc.PlanGenerator
-	22, // 1: yagpcc.QueryInfo.submit_time:type_name -> google.protobuf.Timestamp
-	22, // 2: yagpcc.QueryInfo.start_time:type_name -> google.protobuf.Timestamp
-	22, // 3: yagpcc.QueryInfo.end_time:type_name -> google.protobuf.Timestamp
-	8,  // 4: yagpcc.GPMetrics.systemStat:type_name -> yagpcc.SystemStat
-	11, // 5: yagpcc.GPMetrics.instrumentation:type_name -> yagpcc.MetricInstrumentation
-	12, // 6: yagpcc.GPMetrics.spill:type_name -> yagpcc.SpillInfo
-	9,  // 7: yagpcc.MetricInstrumentation.sent:type_name -> yagpcc.NetworkStat
-	9,  // 8: yagpcc.MetricInstrumentation.received:type_name -> yagpcc.NetworkStat
-	10, // 9: yagpcc.MetricInstrumentation.interconnect:type_name -> yagpcc.InterconnectStat
-	13, // 10: yagpcc.GpPidProcInfo.proc_stat:type_name -> yagpcc.ProcStat
-	14, // 11: yagpcc.GpPidProcInfo.proc_status:type_name -> yagpcc.ProcStatus
-	15, // 12: yagpcc.GpPidProcInfo.proc_io:type_name -> yagpcc.ProcIO
-	16, // 13: yagpcc.GpPidProcInfo.proc_spill:type_name -> yagpcc.ProcSpill
-	15, // 14: yagpcc.RuntimeMetrics.proc_io:type_name -> yagpcc.ProcIO
-	16, // 15: yagpcc.RuntimeMetrics.proc_spill:type_name -> yagpcc.ProcSpill
+var file_api_proto_common_metrics_proto_depIdxs = []int32{
+	1,  // 0: apache.cloudberry.commandcenter.v1.QueryInfo.generator:type_name -> apache.cloudberry.commandcenter.v1.PlanGenerator
+	22, // 1: apache.cloudberry.commandcenter.v1.QueryInfo.submit_time:type_name -> google.protobuf.Timestamp
+	22, // 2: apache.cloudberry.commandcenter.v1.QueryInfo.start_time:type_name -> google.protobuf.Timestamp
+	22, // 3: apache.cloudberry.commandcenter.v1.QueryInfo.end_time:type_name -> google.protobuf.Timestamp
+	8,  // 4: apache.cloudberry.commandcenter.v1.GPMetrics.systemStat:type_name -> apache.cloudberry.commandcenter.v1.SystemStat
+	11, // 5: apache.cloudberry.commandcenter.v1.GPMetrics.instrumentation:type_name -> apache.cloudberry.commandcenter.v1.MetricInstrumentation
+	12, // 6: apache.cloudberry.commandcenter.v1.GPMetrics.spill:type_name -> apache.cloudberry.commandcenter.v1.SpillInfo
+	9,  // 7: apache.cloudberry.commandcenter.v1.MetricInstrumentation.sent:type_name -> apache.cloudberry.commandcenter.v1.NetworkStat
+	9,  // 8: apache.cloudberry.commandcenter.v1.MetricInstrumentation.received:type_name -> apache.cloudberry.commandcenter.v1.NetworkStat
+	10, // 9: apache.cloudberry.commandcenter.v1.MetricInstrumentation.interconnect:type_name -> apache.cloudberry.commandcenter.v1.InterconnectStat
+	13, // 10: apache.cloudberry.commandcenter.v1.GpPidProcInfo.proc_stat:type_name -> apache.cloudberry.commandcenter.v1.ProcStat
+	14, // 11: apache.cloudberry.commandcenter.v1.GpPidProcInfo.proc_status:type_name -> apache.cloudberry.commandcenter.v1.ProcStatus
+	15, // 12: apache.cloudberry.commandcenter.v1.GpPidProcInfo.proc_io:type_name -> apache.cloudberry.commandcenter.v1.ProcIO
+	16, // 13: apache.cloudberry.commandcenter.v1.GpPidProcInfo.proc_spill:type_name -> apache.cloudberry.commandcenter.v1.ProcSpill
+	15, // 14: apache.cloudberry.commandcenter.v1.RuntimeMetrics.proc_io:type_name -> apache.cloudberry.commandcenter.v1.ProcIO
+	16, // 15: apache.cloudberry.commandcenter.v1.RuntimeMetrics.proc_spill:type_name -> apache.cloudberry.commandcenter.v1.ProcSpill
 	16, // [16:16] is the sub-list for method output_type
 	16, // [16:16] is the sub-list for method input_type
 	16, // [16:16] is the sub-list for extension type_name
@@ -3222,27 +3222,27 @@ var file_api_proto_common_yagpcc_metrics_proto_depIdxs = []int32{
 	0,  // [0:16] is the sub-list for field type_name
 }
 
-func init() { file_api_proto_common_yagpcc_metrics_proto_init() }
-func file_api_proto_common_yagpcc_metrics_proto_init() {
-	if File_api_proto_common_yagpcc_metrics_proto != nil {
+func init() { file_api_proto_common_metrics_proto_init() }
+func file_api_proto_common_metrics_proto_init() {
+	if File_api_proto_common_metrics_proto != nil {
 		return
 	}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
-			RawDescriptor: unsafe.Slice(unsafe.StringData(file_api_proto_common_yagpcc_metrics_proto_rawDesc), len(file_api_proto_common_yagpcc_metrics_proto_rawDesc)),
+			RawDescriptor: unsafe.Slice(unsafe.StringData(file_api_proto_common_metrics_proto_rawDesc), len(file_api_proto_common_metrics_proto_rawDesc)),
 			NumEnums:      2,
 			NumMessages:   20,
 			NumExtensions: 0,
 			NumServices:   0,
 		},
-		GoTypes:           file_api_proto_common_yagpcc_metrics_proto_goTypes,
-		DependencyIndexes: file_api_proto_common_yagpcc_metrics_proto_depIdxs,
-		EnumInfos:         file_api_proto_common_yagpcc_metrics_proto_enumTypes,
-		MessageInfos:      file_api_proto_common_yagpcc_metrics_proto_msgTypes,
+		GoTypes:           file_api_proto_common_metrics_proto_goTypes,
+		DependencyIndexes: file_api_proto_common_metrics_proto_depIdxs,
+		EnumInfos:         file_api_proto_common_metrics_proto_enumTypes,
+		MessageInfos:      file_api_proto_common_metrics_proto_msgTypes,
 	}.Build()
-	File_api_proto_common_yagpcc_metrics_proto = out.File
-	file_api_proto_common_yagpcc_metrics_proto_goTypes = nil
-	file_api_proto_common_yagpcc_metrics_proto_depIdxs = nil
+	File_api_proto_common_metrics_proto = out.File
+	file_api_proto_common_metrics_proto_goTypes = nil
+	file_api_proto_common_metrics_proto_depIdxs = nil
 }

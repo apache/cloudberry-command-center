@@ -18,7 +18,7 @@
 // versions:
 // - protoc-gen-go-grpc v1.6.1
 // - protoc             (unknown)
-// source: api/proto/agent_coordinator/yagpcc_get_service.proto
+// source: api/proto/agent_coordinator/get_service.proto
 
 package agentcoordinator
 
@@ -35,18 +35,18 @@ import (
 const _ = grpc.SupportPackageIsVersion9
 
 const (
-	GetGPInfo_GetGPSessions_FullMethodName            = "/yagpcc.GetGPInfo/GetGPSessions"
-	GetGPInfo_GetGPSession_FullMethodName             = "/yagpcc.GetGPInfo/GetGPSession"
-	GetGPInfo_GetGPQuery_FullMethodName               = "/yagpcc.GetGPInfo/GetGPQuery"
-	GetGPInfo_GetGPQueries_FullMethodName             = "/yagpcc.GetGPInfo/GetGPQueries"
-	GetGPInfo_GetTotalSessionsStat_FullMethodName     = "/yagpcc.GetGPInfo/GetTotalSessionsStat"
-	GetGPInfo_GetGPExtensions_FullMethodName          = "/yagpcc.GetGPInfo/GetGPExtensions"
-	GetGPInfo_ListDatabases_FullMethodName            = "/yagpcc.GetGPInfo/ListDatabases"
-	GetGPInfo_GetGPQueryRunningMatrics_FullMethodName = "/yagpcc.GetGPInfo/GetGPQueryRunningMatrics"
-	GetGPInfo_GetGPHostsRunningQueries_FullMethodName = "/yagpcc.GetGPInfo/GetGPHostsRunningQueries"
-	GetGPInfo_GetGPHostRunningQueries_FullMethodName  = "/yagpcc.GetGPInfo/GetGPHostRunningQueries"
-	GetGPInfo_GetGpPidProcInfo_FullMethodName         = "/yagpcc.GetGPInfo/GetGpPidProcInfo"
-	GetGPInfo_GetResourceManager_FullMethodName       = "/yagpcc.GetGPInfo/GetResourceManager"
+	GetGPInfo_GetGPSessions_FullMethodName            = "/apache.cloudberry.commandcenter.v1.GetGPInfo/GetGPSessions"
+	GetGPInfo_GetGPSession_FullMethodName             = "/apache.cloudberry.commandcenter.v1.GetGPInfo/GetGPSession"
+	GetGPInfo_GetGPQuery_FullMethodName               = "/apache.cloudberry.commandcenter.v1.GetGPInfo/GetGPQuery"
+	GetGPInfo_GetGPQueries_FullMethodName             = "/apache.cloudberry.commandcenter.v1.GetGPInfo/GetGPQueries"
+	GetGPInfo_GetTotalSessionsStat_FullMethodName     = "/apache.cloudberry.commandcenter.v1.GetGPInfo/GetTotalSessionsStat"
+	GetGPInfo_GetGPExtensions_FullMethodName          = "/apache.cloudberry.commandcenter.v1.GetGPInfo/GetGPExtensions"
+	GetGPInfo_ListDatabases_FullMethodName            = "/apache.cloudberry.commandcenter.v1.GetGPInfo/ListDatabases"
+	GetGPInfo_GetGPQueryRunningMatrics_FullMethodName = "/apache.cloudberry.commandcenter.v1.GetGPInfo/GetGPQueryRunningMatrics"
+	GetGPInfo_GetGPHostsRunningQueries_FullMethodName = "/apache.cloudberry.commandcenter.v1.GetGPInfo/GetGPHostsRunningQueries"
+	GetGPInfo_GetGPHostRunningQueries_FullMethodName  = "/apache.cloudberry.commandcenter.v1.GetGPInfo/GetGPHostRunningQueries"
+	GetGPInfo_GetGpPidProcInfo_FullMethodName         = "/apache.cloudberry.commandcenter.v1.GetGPInfo/GetGpPidProcInfo"
+	GetGPInfo_GetResourceManager_FullMethodName       = "/apache.cloudberry.commandcenter.v1.GetGPInfo/GetResourceManager"
 )
 
 // GetGPInfoClient is the client API for GetGPInfo service.
@@ -498,7 +498,7 @@ func _GetGPInfo_GetResourceManager_Handler(srv interface{}, ctx context.Context,
 // It's only intended for direct use with grpc.RegisterService,
 // and not to be introspected or modified (even as a copy)
 var GetGPInfo_ServiceDesc = grpc.ServiceDesc{
-	ServiceName: "yagpcc.GetGPInfo",
+	ServiceName: "apache.cloudberry.commandcenter.v1.GetGPInfo",
 	HandlerType: (*GetGPInfoServer)(nil),
 	Methods: []grpc.MethodDesc{
 		{
@@ -551,5 +551,5 @@ var GetGPInfo_ServiceDesc = grpc.ServiceDesc{
 		},
 	},
 	Streams:  []grpc.StreamDesc{},
-	Metadata: "api/proto/agent_coordinator/yagpcc_get_service.proto",
+	Metadata: "api/proto/agent_coordinator/get_service.proto",
 }

@@ -18,10 +18,10 @@ syntax = "proto3";
 
 import "google/protobuf/timestamp.proto";
 
-import "api/proto/common/yagpcc_metrics.proto";
+import "api/proto/common/metrics.proto";
 
-package yagpcc;
-option java_outer_classname = "SegmentYAGPCCAS";
+package apache.cloudberry.commandcenter.v1;
+option java_outer_classname = "SegmentSetServiceProto";
 option go_package = "github.com/apache/cloudberry-command-center/api/proto/agent_segment;agentsegment";
 
 service SetQueryInfo {

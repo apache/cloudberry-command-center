@@ -18,7 +18,7 @@
 // versions:
 // - protoc-gen-go-grpc v1.6.1
 // - protoc             (unknown)
-// source: api/proto/agent_segment/yagpcc_set_service.proto
+// source: api/proto/agent_segment/set_service.proto
 
 package agentsegment
 
@@ -35,7 +35,7 @@ import (
 const _ = grpc.SupportPackageIsVersion9
 
 const (
-	SetQueryInfo_SetMetricQuery_FullMethodName = "/yagpcc.SetQueryInfo/SetMetricQuery"
+	SetQueryInfo_SetMetricQuery_FullMethodName = "/apache.cloudberry.commandcenter.v1.SetQueryInfo/SetMetricQuery"
 )
 
 // SetQueryInfoClient is the client API for SetQueryInfo service.
@@ -124,7 +124,7 @@ func _SetQueryInfo_SetMetricQuery_Handler(srv interface{}, ctx context.Context, 
 // It's only intended for direct use with grpc.RegisterService,
 // and not to be introspected or modified (even as a copy)
 var SetQueryInfo_ServiceDesc = grpc.ServiceDesc{
-	ServiceName: "yagpcc.SetQueryInfo",
+	ServiceName: "apache.cloudberry.commandcenter.v1.SetQueryInfo",
 	HandlerType: (*SetQueryInfoServer)(nil),
 	Methods: []grpc.MethodDesc{
 		{
@@ -133,5 +133,5 @@ var SetQueryInfo_ServiceDesc = grpc.ServiceDesc{
 		},
 	},
 	Streams:  []grpc.StreamDesc{},
-	Metadata: "api/proto/agent_segment/yagpcc_set_service.proto",
+	Metadata: "api/proto/agent_segment/set_service.proto",
 }

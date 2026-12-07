@@ -18,11 +18,11 @@ syntax = "proto3";
 
 import "google/protobuf/timestamp.proto";
 
-import "api/proto/common/yagpcc_metrics.proto";
-import "api/proto/common/yagpcc_session.proto";
+import "api/proto/common/metrics.proto";
+import "api/proto/common/session.proto";
 
-package yagpcc;
-option java_outer_classname = "CoordinatorYAGPCCAG";
+package apache.cloudberry.commandcenter.v1;
+option java_outer_classname = "CoordinatorGetServiceProto";
 option go_package = "github.com/apache/cloudberry-command-center/api/proto/agent_coordinator;agentcoordinator";
 
 service GetGPInfo {

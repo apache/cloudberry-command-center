@@ -17,10 +17,10 @@
 syntax = "proto3";
 
 import "google/protobuf/timestamp.proto";
-import "api/proto/common/yagpcc_metrics.proto";
+import "api/proto/common/metrics.proto";
 
-package yagpcc;
-option java_outer_classname = "CoordinatorYAGPCCM";
+package apache.cloudberry.commandcenter.v1;
+option java_outer_classname = "CommonSessionProto";
 option go_package = "github.com/apache/cloudberry-command-center/api/proto/common;common";
 
 // SessionKey: represents compound cluster wide unique session identifier.

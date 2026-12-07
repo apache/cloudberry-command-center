@@ -18,7 +18,7 @@
 // versions:
 // 	protoc-gen-go v1.36.11
 // 	protoc        (unknown)
-// source: api/proto/common/yagpcc_session.proto
+// source: api/proto/common/session.proto
 
 package common
 
@@ -54,7 +54,7 @@ type SessionKey struct {
 
 func (x *SessionKey) Reset() {
 	*x = SessionKey{}
-	mi := &file_api_proto_common_yagpcc_session_proto_msgTypes[0]
+	mi := &file_api_proto_common_session_proto_msgTypes[0]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -66,7 +66,7 @@ func (x *SessionKey) String() string {
 func (*SessionKey) ProtoMessage() {}
 
 func (x *SessionKey) ProtoReflect() protoreflect.Message {
-	mi := &file_api_proto_common_yagpcc_session_proto_msgTypes[0]
+	mi := &file_api_proto_common_session_proto_msgTypes[0]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -79,7 +79,7 @@ func (x *SessionKey) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SessionKey.ProtoReflect.Descriptor instead.
 func (*SessionKey) Descriptor() ([]byte, []int) {
-	return file_api_proto_common_yagpcc_session_proto_rawDescGZIP(), []int{0}
+	return file_api_proto_common_session_proto_rawDescGZIP(), []int{0}
 }
 
 func (x *SessionKey) GetSessId() int64 {
@@ -188,7 +188,7 @@ type SessionInfo struct {
 
 func (x *SessionInfo) Reset() {
 	*x = SessionInfo{}
-	mi := &file_api_proto_common_yagpcc_session_proto_msgTypes[1]
+	mi := &file_api_proto_common_session_proto_msgTypes[1]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -200,7 +200,7 @@ func (x *SessionInfo) String() string {
 func (*SessionInfo) ProtoMessage() {}
 
 func (x *SessionInfo) ProtoReflect() protoreflect.Message {
-	mi := &file_api_proto_common_yagpcc_session_proto_msgTypes[1]
+	mi := &file_api_proto_common_session_proto_msgTypes[1]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -213,7 +213,7 @@ func (x *SessionInfo) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SessionInfo.ProtoReflect.Descriptor instead.
 func (*SessionInfo) Descriptor() ([]byte, []int) {
-	return file_api_proto_common_yagpcc_session_proto_rawDescGZIP(), []int{1}
+	return file_api_proto_common_session_proto_rawDescGZIP(), []int{1}
 }
 
 func (x *SessionInfo) GetPid() int64 {
@@ -400,7 +400,7 @@ type QueryDesc struct {
 	// query_info: various attributes of the query.
 	QueryInfo *QueryInfo `protobuf:"bytes,2,opt,name=query_info,json=queryInfo,proto3" json:"query_info,omitempty"`
 	// query_status: the query status.
-	QueryStatus QueryStatus `protobuf:"varint,3,opt,name=query_status,json=queryStatus,proto3,enum=yagpcc.QueryStatus" json:"query_status,omitempty"`
+	QueryStatus QueryStatus `protobuf:"varint,3,opt,name=query_status,json=queryStatus,proto3,enum=apache.cloudberry.commandcenter.v1.QueryStatus" json:"query_status,omitempty"`
 	// query_level: level of the query nesting.
 	QueryLevel int64 `protobuf:"varint,4,opt,name=query_level,json=queryLevel,proto3" json:"query_level,omitempty"`
 	// query_start: query start timestamp.
@@ -411,7 +411,7 @@ type QueryDesc struct {
 
 func (x *QueryDesc) Reset() {
 	*x = QueryDesc{}
-	mi := &file_api_proto_common_yagpcc_session_proto_msgTypes[2]
+	mi := &file_api_proto_common_session_proto_msgTypes[2]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -423,7 +423,7 @@ func (x *QueryDesc) String() string {
 func (*QueryDesc) ProtoMessage() {}
 
 func (x *QueryDesc) ProtoReflect() protoreflect.Message {
-	mi := &file_api_proto_common_yagpcc_session_proto_msgTypes[2]
+	mi := &file_api_proto_common_session_proto_msgTypes[2]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -436,7 +436,7 @@ func (x *QueryDesc) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use QueryDesc.ProtoReflect.Descriptor instead.
 func (*QueryDesc) Descriptor() ([]byte, []int) {
-	return file_api_proto_common_yagpcc_session_proto_rawDescGZIP(), []int{2}
+	return file_api_proto_common_session_proto_rawDescGZIP(), []int{2}
 }
 
 func (x *QueryDesc) GetQueryKey() *QueryKey {
@@ -492,7 +492,7 @@ type SessionState struct {
 	// running_query_info: various attributes of the currently executing query.
 	RunningQueryInfo *QueryInfo `protobuf:"bytes,7,opt,name=running_query_info,json=runningQueryInfo,proto3" json:"running_query_info,omitempty"`
 	// running_query_status: status of the currently executing query.
-	RunningQueryStatus QueryStatus `protobuf:"varint,8,opt,name=running_query_status,json=runningQueryStatus,proto3,enum=yagpcc.QueryStatus" json:"running_query_status,omitempty"`
+	RunningQueryStatus QueryStatus `protobuf:"varint,8,opt,name=running_query_status,json=runningQueryStatus,proto3,enum=apache.cloudberry.commandcenter.v1.QueryStatus" json:"running_query_status,omitempty"`
 	// total_metrics: various aggregated statistics for the whole session.
 	TotalMetrics *GPMetrics `protobuf:"bytes,9,opt,name=total_metrics,json=totalMetrics,proto3" json:"total_metrics,omitempty"`
 	// last_metrics: various aggregated statistics for the whole session within 1h time window (now() - 1h).
@@ -521,7 +521,7 @@ type SessionState struct {
 
 func (x *SessionState) Reset() {
 	*x = SessionState{}
-	mi := &file_api_proto_common_yagpcc_session_proto_msgTypes[3]
+	mi := &file_api_proto_common_session_proto_msgTypes[3]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -533,7 +533,7 @@ func (x *SessionState) String() string {
 func (*SessionState) ProtoMessage() {}
 
 func (x *SessionState) ProtoReflect() protoreflect.Message {
-	mi := &file_api_proto_common_yagpcc_session_proto_msgTypes[3]
+	mi := &file_api_proto_common_session_proto_msgTypes[3]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -546,7 +546,7 @@ func (x *SessionState) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SessionState.ProtoReflect.Descriptor instead.
 func (*SessionState) Descriptor() ([]byte, []int) {
-	return file_api_proto_common_yagpcc_session_proto_rawDescGZIP(), []int{3}
+	return file_api_proto_common_session_proto_rawDescGZIP(), []int{3}
 }
 
 func (x *SessionState) GetTime() *timestamppb.Timestamp {
@@ -682,11 +682,11 @@ func (x *SessionState) GetDataQuality() *DataQuality {
 	return nil
 }
 
-var File_api_proto_common_yagpcc_session_proto protoreflect.FileDescriptor
+var File_api_proto_common_session_proto protoreflect.FileDescriptor
 
-const file_api_proto_common_yagpcc_session_proto_rawDesc = "" +
+const file_api_proto_common_session_proto_rawDesc = "" +
 	"\n" +
-	"%api/proto/common/yagpcc_session.proto\x12\x06yagpcc\x1a\x1fgoogle/protobuf/timestamp.proto\x1a%api/proto/common/yagpcc_metrics.proto\":\n" +
+	"\x1eapi/proto/common/session.proto\x12\"apache.cloudberry.commandcenter.v1\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x1eapi/proto/common/metrics.proto\":\n" +
 	"\n" +
 	"SessionKey\x12\x17\n" +
 	"\asess_id\x18\x01 \x01(\x03R\x06sessId\x12\x13\n" +
@@ -725,89 +725,90 @@ const file_api_proto_common_yagpcc_session_proto_rawDesc = "" +
 	"lockedMode\x12\x1d\n" +
 	"\n" +
 	"wait_event\x18\x18 \x01(\tR\twaitEvent\x12&\n" +
-	"\x0fwait_event_type\x18\x19 \x01(\tR\rwaitEventType\"\x82\x02\n" +
-	"\tQueryDesc\x12-\n" +
-	"\tquery_key\x18\x01 \x01(\v2\x10.yagpcc.QueryKeyR\bqueryKey\x120\n" +
+	"\x0fwait_event_type\x18\x19 \x01(\tR\rwaitEventType\"\xd6\x02\n" +
+	"\tQueryDesc\x12I\n" +
+	"\tquery_key\x18\x01 \x01(\v2,.apache.cloudberry.commandcenter.v1.QueryKeyR\bqueryKey\x12L\n" +
 	"\n" +
-	"query_info\x18\x02 \x01(\v2\x11.yagpcc.QueryInfoR\tqueryInfo\x126\n" +
-	"\fquery_status\x18\x03 \x01(\x0e2\x13.yagpcc.QueryStatusR\vqueryStatus\x12\x1f\n" +
+	"query_info\x18\x02 \x01(\v2-.apache.cloudberry.commandcenter.v1.QueryInfoR\tqueryInfo\x12R\n" +
+	"\fquery_status\x18\x03 \x01(\x0e2/.apache.cloudberry.commandcenter.v1.QueryStatusR\vqueryStatus\x12\x1f\n" +
 	"\vquery_level\x18\x04 \x01(\x03R\n" +
 	"queryLevel\x12;\n" +
 	"\vquery_start\x18\x05 \x01(\v2\x1a.google.protobuf.TimestampR\n" +
-	"queryStart\"\x9b\b\n" +
+	"queryStart\"\xeb\n" +
+	"\n" +
 	"\fSessionState\x12.\n" +
 	"\x04time\x18\x01 \x01(\v2\x1a.google.protobuf.TimestampR\x04time\x12\x1d\n" +
 	"\n" +
 	"cluster_id\x18\x02 \x01(\tR\tclusterId\x12\x1a\n" +
-	"\bhostname\x18\x03 \x01(\tR\bhostname\x123\n" +
-	"\vsession_key\x18\x04 \x01(\v2\x12.yagpcc.SessionKeyR\n" +
-	"sessionKey\x126\n" +
-	"\fsession_info\x18\x05 \x01(\v2\x13.yagpcc.SessionInfoR\vsessionInfo\x125\n" +
-	"\rrunning_query\x18\x06 \x01(\v2\x10.yagpcc.QueryKeyR\frunningQuery\x12?\n" +
-	"\x12running_query_info\x18\a \x01(\v2\x11.yagpcc.QueryInfoR\x10runningQueryInfo\x12E\n" +
-	"\x14running_query_status\x18\b \x01(\x0e2\x13.yagpcc.QueryStatusR\x12runningQueryStatus\x126\n" +
-	"\rtotal_metrics\x18\t \x01(\v2\x11.yagpcc.GPMetricsR\ftotalMetrics\x124\n" +
+	"\bhostname\x18\x03 \x01(\tR\bhostname\x12O\n" +
+	"\vsession_key\x18\x04 \x01(\v2..apache.cloudberry.commandcenter.v1.SessionKeyR\n" +
+	"sessionKey\x12R\n" +
+	"\fsession_info\x18\x05 \x01(\v2/.apache.cloudberry.commandcenter.v1.SessionInfoR\vsessionInfo\x12Q\n" +
+	"\rrunning_query\x18\x06 \x01(\v2,.apache.cloudberry.commandcenter.v1.QueryKeyR\frunningQuery\x12[\n" +
+	"\x12running_query_info\x18\a \x01(\v2-.apache.cloudberry.commandcenter.v1.QueryInfoR\x10runningQueryInfo\x12a\n" +
+	"\x14running_query_status\x18\b \x01(\x0e2/.apache.cloudberry.commandcenter.v1.QueryStatusR\x12runningQueryStatus\x12R\n" +
+	"\rtotal_metrics\x18\t \x01(\v2-.apache.cloudberry.commandcenter.v1.GPMetricsR\ftotalMetrics\x12P\n" +
 	"\flast_metrics\x18\n" +
-	" \x01(\v2\x11.yagpcc.GPMetricsR\vlastMetrics\x126\n" +
-	"\rquery_metrics\x18\v \x01(\v2\x11.yagpcc.GPMetricsR\fqueryMetrics\x12.\n" +
-	"\x13running_query_level\x18\f \x01(\x03R\x11runningQueryLevel\x12E\n" +
-	"\x15running_queries_stack\x18\r \x03(\v2\x11.yagpcc.QueryDescR\x13runningQueriesStack\x122\n" +
+	" \x01(\v2-.apache.cloudberry.commandcenter.v1.GPMetricsR\vlastMetrics\x12R\n" +
+	"\rquery_metrics\x18\v \x01(\v2-.apache.cloudberry.commandcenter.v1.GPMetricsR\fqueryMetrics\x12.\n" +
+	"\x13running_query_level\x18\f \x01(\x03R\x11runningQueryLevel\x12a\n" +
+	"\x15running_queries_stack\x18\r \x03(\v2-.apache.cloudberry.commandcenter.v1.QueryDescR\x13runningQueriesStack\x122\n" +
 	"\x15blocked_session_level\x18\x0e \x01(\x03R\x13blockedSessionLevel\x12.\n" +
 	"\x13running_query_error\x18\x0f \x01(\tR\x11runningQueryError\x120\n" +
-	"\x14running_query_slices\x18\x10 \x01(\x03R\x12runningQuerySlices\x12H\n" +
-	"\x12aggregated_metrics\x18\x11 \x01(\v2\x19.yagpcc.AggregatedMetricsR\x11aggregatedMetrics\x12?\n" +
-	"\x0fruntime_metrics\x18\x12 \x01(\v2\x16.yagpcc.RuntimeMetricsR\x0eruntimeMetrics\x126\n" +
-	"\fdata_quality\x18\x13 \x01(\v2\x13.yagpcc.DataQualityR\vdataQualityBYB\x12CoordinatorYAGPCCMZCgithub.com/apache/cloudberry-command-center/api/proto/common;commonb\x06proto3"
+	"\x14running_query_slices\x18\x10 \x01(\x03R\x12runningQuerySlices\x12d\n" +
+	"\x12aggregated_metrics\x18\x11 \x01(\v25.apache.cloudberry.commandcenter.v1.AggregatedMetricsR\x11aggregatedMetrics\x12[\n" +
+	"\x0fruntime_metrics\x18\x12 \x01(\v22.apache.cloudberry.commandcenter.v1.RuntimeMetricsR\x0eruntimeMetrics\x12R\n" +
+	"\fdata_quality\x18\x13 \x01(\v2/.apache.cloudberry.commandcenter.v1.DataQualityR\vdataQualityBYB\x12CommonSessionProtoZCgithub.com/apache/cloudberry-command-center/api/proto/common;commonb\x06proto3"
 
 var (
-	file_api_proto_common_yagpcc_session_proto_rawDescOnce sync.Once
-	file_api_proto_common_yagpcc_session_proto_rawDescData []byte
+	file_api_proto_common_session_proto_rawDescOnce sync.Once
+	file_api_proto_common_session_proto_rawDescData []byte
 )
 
-func file_api_proto_common_yagpcc_session_proto_rawDescGZIP() []byte {
-	file_api_proto_common_yagpcc_session_proto_rawDescOnce.Do(func() {
-		file_api_proto_common_yagpcc_session_proto_rawDescData = protoimpl.X.CompressGZIP(unsafe.Slice(unsafe.StringData(file_api_proto_common_yagpcc_session_proto_rawDesc), len(file_api_proto_common_yagpcc_session_proto_rawDesc)))
+func file_api_proto_common_session_proto_rawDescGZIP() []byte {
+	file_api_proto_common_session_proto_rawDescOnce.Do(func() {
+		file_api_proto_common_session_proto_rawDescData = protoimpl.X.CompressGZIP(unsafe.Slice(unsafe.StringData(file_api_proto_common_session_proto_rawDesc), len(file_api_proto_common_session_proto_rawDesc)))
 	})
-	return file_api_proto_common_yagpcc_session_proto_rawDescData
+	return file_api_proto_common_session_proto_rawDescData
 }
 
-var file_api_proto_common_yagpcc_session_proto_msgTypes = make([]protoimpl.MessageInfo, 4)
-var file_api_proto_common_yagpcc_session_proto_goTypes = []any{
-	(*SessionKey)(nil),            // 0: yagpcc.SessionKey
-	(*SessionInfo)(nil),           // 1: yagpcc.SessionInfo
-	(*QueryDesc)(nil),             // 2: yagpcc.QueryDesc
-	(*SessionState)(nil),          // 3: yagpcc.SessionState
+var file_api_proto_common_session_proto_msgTypes = make([]protoimpl.MessageInfo, 4)
+var file_api_proto_common_session_proto_goTypes = []any{
+	(*SessionKey)(nil),            // 0: apache.cloudberry.commandcenter.v1.SessionKey
+	(*SessionInfo)(nil),           // 1: apache.cloudberry.commandcenter.v1.SessionInfo
+	(*QueryDesc)(nil),             // 2: apache.cloudberry.commandcenter.v1.QueryDesc
+	(*SessionState)(nil),          // 3: apache.cloudberry.commandcenter.v1.SessionState
 	(*timestamppb.Timestamp)(nil), // 4: google.protobuf.Timestamp
-	(*QueryKey)(nil),              // 5: yagpcc.QueryKey
-	(*QueryInfo)(nil),             // 6: yagpcc.QueryInfo
-	(QueryStatus)(0),              // 7: yagpcc.QueryStatus
-	(*GPMetrics)(nil),             // 8: yagpcc.GPMetrics
-	(*AggregatedMetrics)(nil),     // 9: yagpcc.AggregatedMetrics
-	(*RuntimeMetrics)(nil),        // 10: yagpcc.RuntimeMetrics
-	(*DataQuality)(nil),           // 11: yagpcc.DataQuality
+	(*QueryKey)(nil),              // 5: apache.cloudberry.commandcenter.v1.QueryKey
+	(*QueryInfo)(nil),             // 6: apache.cloudberry.commandcenter.v1.QueryInfo
+	(QueryStatus)(0),              // 7: apache.cloudberry.commandcenter.v1.QueryStatus
+	(*GPMetrics)(nil),             // 8: apache.cloudberry.commandcenter.v1.GPMetrics
+	(*AggregatedMetrics)(nil),     // 9: apache.cloudberry.commandcenter.v1.AggregatedMetrics
+	(*RuntimeMetrics)(nil),        // 10: apache.cloudberry.commandcenter.v1.RuntimeMetrics
+	(*DataQuality)(nil),           // 11: apache.cloudberry.commandcenter.v1.DataQuality
 }
-var file_api_proto_common_yagpcc_session_proto_depIdxs = []int32{
-	4,  // 0: yagpcc.SessionInfo.backend_start:type_name -> google.protobuf.Timestamp
-	4,  // 1: yagpcc.SessionInfo.xact_start:type_name -> google.protobuf.Timestamp
-	4,  // 2: yagpcc.SessionInfo.query_start:type_name -> google.protobuf.Timestamp
-	4,  // 3: yagpcc.SessionInfo.state_change:type_name -> google.protobuf.Timestamp
-	5,  // 4: yagpcc.QueryDesc.query_key:type_name -> yagpcc.QueryKey
-	6,  // 5: yagpcc.QueryDesc.query_info:type_name -> yagpcc.QueryInfo
-	7,  // 6: yagpcc.QueryDesc.query_status:type_name -> yagpcc.QueryStatus
-	4,  // 7: yagpcc.QueryDesc.query_start:type_name -> google.protobuf.Timestamp
-	4,  // 8: yagpcc.SessionState.time:type_name -> google.protobuf.Timestamp
-	0,  // 9: yagpcc.SessionState.session_key:type_name -> yagpcc.SessionKey
-	1,  // 10: yagpcc.SessionState.session_info:type_name -> yagpcc.SessionInfo
-	5,  // 11: yagpcc.SessionState.running_query:type_name -> yagpcc.QueryKey
-	6,  // 12: yagpcc.SessionState.running_query_info:type_name -> yagpcc.QueryInfo
-	7,  // 13: yagpcc.SessionState.running_query_status:type_name -> yagpcc.QueryStatus
-	8,  // 14: yagpcc.SessionState.total_metrics:type_name -> yagpcc.GPMetrics
-	8,  // 15: yagpcc.SessionState.last_metrics:type_name -> yagpcc.GPMetrics
-	8,  // 16: yagpcc.SessionState.query_metrics:type_name -> yagpcc.GPMetrics
-	2,  // 17: yagpcc.SessionState.running_queries_stack:type_name -> yagpcc.QueryDesc
-	9,  // 18: yagpcc.SessionState.aggregated_metrics:type_name -> yagpcc.AggregatedMetrics
-	10, // 19: yagpcc.SessionState.runtime_metrics:type_name -> yagpcc.RuntimeMetrics
-	11, // 20: yagpcc.SessionState.data_quality:type_name -> yagpcc.DataQuality
+var file_api_proto_common_session_proto_depIdxs = []int32{
+	4,  // 0: apache.cloudberry.commandcenter.v1.SessionInfo.backend_start:type_name -> google.protobuf.Timestamp
+	4,  // 1: apache.cloudberry.commandcenter.v1.SessionInfo.xact_start:type_name -> google.protobuf.Timestamp
+	4,  // 2: apache.cloudberry.commandcenter.v1.SessionInfo.query_start:type_name -> google.protobuf.Timestamp
+	4,  // 3: apache.cloudberry.commandcenter.v1.SessionInfo.state_change:type_name -> google.protobuf.Timestamp
+	5,  // 4: apache.cloudberry.commandcenter.v1.QueryDesc.query_key:type_name -> apache.cloudberry.commandcenter.v1.QueryKey
+	6,  // 5: apache.cloudberry.commandcenter.v1.QueryDesc.query_info:type_name -> apache.cloudberry.commandcenter.v1.QueryInfo
+	7,  // 6: apache.cloudberry.commandcenter.v1.QueryDesc.query_status:type_name -> apache.cloudberry.commandcenter.v1.QueryStatus
+	4,  // 7: apache.cloudberry.commandcenter.v1.QueryDesc.query_start:type_name -> google.protobuf.Timestamp
+	4,  // 8: apache.cloudberry.commandcenter.v1.SessionState.time:type_name -> google.protobuf.Timestamp
+	0,  // 9: apache.cloudberry.commandcenter.v1.SessionState.session_key:type_name -> apache.cloudberry.commandcenter.v1.SessionKey
+	1,  // 10: apache.cloudberry.commandcenter.v1.SessionState.session_info:type_name -> apache.cloudberry.commandcenter.v1.SessionInfo
+	5,  // 11: apache.cloudberry.commandcenter.v1.SessionState.running_query:type_name -> apache.cloudberry.commandcenter.v1.QueryKey
+	6,  // 12: apache.cloudberry.commandcenter.v1.SessionState.running_query_info:type_name -> apache.cloudberry.commandcenter.v1.QueryInfo
+	7,  // 13: apache.cloudberry.commandcenter.v1.SessionState.running_query_status:type_name -> apache.cloudberry.commandcenter.v1.QueryStatus
+	8,  // 14: apache.cloudberry.commandcenter.v1.SessionState.total_metrics:type_name -> apache.cloudberry.commandcenter.v1.GPMetrics
+	8,  // 15: apache.cloudberry.commandcenter.v1.SessionState.last_metrics:type_name -> apache.cloudberry.commandcenter.v1.GPMetrics
+	8,  // 16: apache.cloudberry.commandcenter.v1.SessionState.query_metrics:type_name -> apache.cloudberry.commandcenter.v1.GPMetrics
+	2,  // 17: apache.cloudberry.commandcenter.v1.SessionState.running_queries_stack:type_name -> apache.cloudberry.commandcenter.v1.QueryDesc
+	9,  // 18: apache.cloudberry.commandcenter.v1.SessionState.aggregated_metrics:type_name -> apache.cloudberry.commandcenter.v1.AggregatedMetrics
+	10, // 19: apache.cloudberry.commandcenter.v1.SessionState.runtime_metrics:type_name -> apache.cloudberry.commandcenter.v1.RuntimeMetrics
+	11, // 20: apache.cloudberry.commandcenter.v1.SessionState.data_quality:type_name -> apache.cloudberry.commandcenter.v1.DataQuality
 	21, // [21:21] is the sub-list for method output_type
 	21, // [21:21] is the sub-list for method input_type
 	21, // [21:21] is the sub-list for extension type_name
@@ -815,27 +816,27 @@ var file_api_proto_common_yagpcc_session_proto_depIdxs = []int32{
 	0,  // [0:21] is the sub-list for field type_name
 }
 
-func init() { file_api_proto_common_yagpcc_session_proto_init() }
-func file_api_proto_common_yagpcc_session_proto_init() {
-	if File_api_proto_common_yagpcc_session_proto != nil {
+func init() { file_api_proto_common_session_proto_init() }
+func file_api_proto_common_session_proto_init() {
+	if File_api_proto_common_session_proto != nil {
 		return
 	}
-	file_api_proto_common_yagpcc_metrics_proto_init()
+	file_api_proto_common_metrics_proto_init()
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
-			RawDescriptor: unsafe.Slice(unsafe.StringData(file_api_proto_common_yagpcc_session_proto_rawDesc), len(file_api_proto_common_yagpcc_session_proto_rawDesc)),
+			RawDescriptor: unsafe.Slice(unsafe.StringData(file_api_proto_common_session_proto_rawDesc), len(file_api_proto_common_session_proto_rawDesc)),
 			NumEnums:      0,
 			NumMessages:   4,
 			NumExtensions: 0,
 			NumServices:   0,
 		},
-		GoTypes:           file_api_proto_common_yagpcc_session_proto_goTypes,
-		DependencyIndexes: file_api_proto_common_yagpcc_session_proto_depIdxs,
-		MessageInfos:      file_api_proto_common_yagpcc_session_proto_msgTypes,
+		GoTypes:           file_api_proto_common_session_proto_goTypes,
+		DependencyIndexes: file_api_proto_common_session_proto_depIdxs,
+		MessageInfos:      file_api_proto_common_session_proto_msgTypes,
 	}.Build()
-	File_api_proto_common_yagpcc_session_proto = out.File
-	file_api_proto_common_yagpcc_session_proto_goTypes = nil
-	file_api_proto_common_yagpcc_session_proto_depIdxs = nil
+	File_api_proto_common_session_proto = out.File
+	file_api_proto_common_session_proto_goTypes = nil
+	file_api_proto_common_session_proto_depIdxs = nil
 }

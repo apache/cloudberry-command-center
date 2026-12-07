@@ -16,8 +16,8 @@
 
 syntax = "proto3";
 
-package yagpcc;
-option java_outer_classname = "SegmentYAGPCCM";
+package apache.cloudberry.commandcenter.v1;
+option java_outer_classname = "CommonMetricsProto";
 option go_package = "github.com/apache/cloudberry-command-center/api/proto/common;common";
 
 import "google/protobuf/timestamp.proto";
@@ -152,7 +152,7 @@ message SegmentKey {
 // SystemStat: statistics collected from procfs for query or session (depending on context).
 message SystemStat {
     // runningTimeSeconds: sum of userTimeSeconds and kernelTimeSeconds
-    // theese value is ignored by yagpcc and calculated using userTimeSeconds and kernelTimeSeconds once again
+    // these values are ignored by Command Center and calculated using userTimeSeconds and kernelTimeSeconds once again
     //
     // Importance: major
     // Aggregation: sum

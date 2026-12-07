@@ -18,7 +18,7 @@
 // versions:
 // - protoc-gen-go-grpc v1.6.1
 // - protoc             (unknown)
-// source: api/proto/agent_segment/yagpcc_control_service.proto
+// source: api/proto/agent_segment/control_service.proto
 
 package agentsegment
 
@@ -35,8 +35,8 @@ import (
 const _ = grpc.SupportPackageIsVersion9
 
 const (
-	AgentControl_ResetStat_FullMethodName    = "/yagpcc.AgentControl/ResetStat"
-	AgentControl_GetAgentInfo_FullMethodName = "/yagpcc.AgentControl/GetAgentInfo"
+	AgentControl_ResetStat_FullMethodName    = "/apache.cloudberry.commandcenter.v1.AgentControl/ResetStat"
+	AgentControl_GetAgentInfo_FullMethodName = "/apache.cloudberry.commandcenter.v1.AgentControl/GetAgentInfo"
 )
 
 // AgentControlClient is the client API for AgentControl service.
@@ -158,7 +158,7 @@ func _AgentControl_GetAgentInfo_Handler(srv interface{}, ctx context.Context, de
 // It's only intended for direct use with grpc.RegisterService,
 // and not to be introspected or modified (even as a copy)
 var AgentControl_ServiceDesc = grpc.ServiceDesc{
-	ServiceName: "yagpcc.AgentControl",
+	ServiceName: "apache.cloudberry.commandcenter.v1.AgentControl",
 	HandlerType: (*AgentControlServer)(nil),
 	Methods: []grpc.MethodDesc{
 		{
@@ -171,5 +171,5 @@ var AgentControl_ServiceDesc = grpc.ServiceDesc{
 		},
 	},
 	Streams:  []grpc.StreamDesc{},
-	Metadata: "api/proto/agent_segment/yagpcc_control_service.proto",
+	Metadata: "api/proto/agent_segment/control_service.proto",
 }

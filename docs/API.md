@@ -20,7 +20,7 @@
 
 This document describes the gRPC API exposed by the Command Center agent coordinator, based on the definitions in `api/proto/agent_coordinator/*.proto` and the common types in `api/proto/common/`.
 
-For detailed metric descriptions, see the [Metrics reference](#metrics-reference) and `api/proto/common/yagpcc_metrics.proto`.
+For detailed metric descriptions, see the [Metrics reference](#metrics-reference) and `api/proto/common/metrics.proto`.
 
 ---
 
@@ -30,10 +30,10 @@ The agent coordinator exposes two gRPC services:
 
 | Service        | Proto file                  | Purpose                          |
 |----------------|-----------------------------|----------------------------------|
-| **GetGPInfo**  | `yagpcc_get_service.proto`  | Read sessions, queries, and stats |
-| **ActionService** | `yagpcc_action_service.proto` | Terminate sessions/queries, move query to resource group |
+| **GetGPInfo**  | `get_service.proto`  | Read sessions, queries, and stats |
+| **ActionService** | `action_service.proto` | Terminate sessions/queries, move query to resource group |
 
-All definitions use package Command Center and depend on `api/proto/common/yagpcc_metrics.proto` and `api/proto/common/yagpcc_session.proto`.
+All definitions use package `apache.cloudberry.commandcenter.v1` and depend on `api/proto/common/metrics.proto` and `api/proto/common/session.proto`.
 
 ---
 
@@ -313,7 +313,7 @@ Service for terminating sessions/queries and moving a query to a resource group.
 
 ## Common types (session and keys)
 
-Defined in `api/proto/common/yagpcc_session.proto`.
+Defined in `api/proto/common/session.proto`.
 
 ### SessionKey
 
@@ -391,7 +391,7 @@ Full session snapshot returned by GetGPSessions / GetGPSession.
 
 ## Common types (metrics and query keys)
 
-Defined in `api/proto/common/yagpcc_metrics.proto`.
+Defined in `api/proto/common/metrics.proto`.
 
 ### QueryKey
 
@@ -511,7 +511,7 @@ CPU-time skew information across segments.
 
 ## Metrics reference
 
-Metric semantics and aggregation are documented in `api/proto/common/yagpcc_metrics.proto`. The following sections describe the metrics collected by Apache Cloudberry Command Center.
+Metric semantics and aggregation are documented in `api/proto/common/metrics.proto`. The following sections describe the metrics collected by Apache Cloudberry Command Center.
 
 ### SystemStat (procfs)
 
@@ -842,11 +842,11 @@ ui_port: 1441
 ```
 api/proto/
 ├── agent_coordinator/
-│   ├── yagpcc_get_service.proto   # GetGPInfo
-│   └── yagpcc_action_service.proto # ActionService
+│   ├── get_service.proto   # GetGPInfo
+│   └── action_service.proto # ActionService
 └── common/
-    ├── yagpcc_metrics.proto       # GPMetrics, QueryKey, SegmentKey, QueryInfo, GpPidProcInfo, RuntimeMetrics, DataQuality, Skew
-    └── yagpcc_session.proto      # SessionKey, SessionInfo, SessionState, QueryDesc
+    ├── metrics.proto       # GPMetrics, QueryKey, SegmentKey, QueryInfo, GpPidProcInfo, RuntimeMetrics, DataQuality, Skew
+    └── session.proto      # SessionKey, SessionInfo, SessionState, QueryDesc
 ```
 
 All timestamps use `google.protobuf.Timestamp` (RFC 3339 / Unix time).

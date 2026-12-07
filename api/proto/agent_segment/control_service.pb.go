@@ -18,7 +18,7 @@
 // versions:
 // 	protoc-gen-go v1.36.11
 // 	protoc        (unknown)
-// source: api/proto/agent_segment/yagpcc_control_service.proto
+// source: api/proto/agent_segment/control_service.proto
 
 package agentsegment
 
@@ -71,11 +71,11 @@ func (x ControlResponseStatusCode) String() string {
 }
 
 func (ControlResponseStatusCode) Descriptor() protoreflect.EnumDescriptor {
-	return file_api_proto_agent_segment_yagpcc_control_service_proto_enumTypes[0].Descriptor()
+	return file_api_proto_agent_segment_control_service_proto_enumTypes[0].Descriptor()
 }
 
 func (ControlResponseStatusCode) Type() protoreflect.EnumType {
-	return &file_api_proto_agent_segment_yagpcc_control_service_proto_enumTypes[0]
+	return &file_api_proto_agent_segment_control_service_proto_enumTypes[0]
 }
 
 func (x ControlResponseStatusCode) Number() protoreflect.EnumNumber {
@@ -84,7 +84,7 @@ func (x ControlResponseStatusCode) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use ControlResponseStatusCode.Descriptor instead.
 func (ControlResponseStatusCode) EnumDescriptor() ([]byte, []int) {
-	return file_api_proto_agent_segment_yagpcc_control_service_proto_rawDescGZIP(), []int{0}
+	return file_api_proto_agent_segment_control_service_proto_rawDescGZIP(), []int{0}
 }
 
 type ResetStatReq struct {
@@ -95,7 +95,7 @@ type ResetStatReq struct {
 
 func (x *ResetStatReq) Reset() {
 	*x = ResetStatReq{}
-	mi := &file_api_proto_agent_segment_yagpcc_control_service_proto_msgTypes[0]
+	mi := &file_api_proto_agent_segment_control_service_proto_msgTypes[0]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -107,7 +107,7 @@ func (x *ResetStatReq) String() string {
 func (*ResetStatReq) ProtoMessage() {}
 
 func (x *ResetStatReq) ProtoReflect() protoreflect.Message {
-	mi := &file_api_proto_agent_segment_yagpcc_control_service_proto_msgTypes[0]
+	mi := &file_api_proto_agent_segment_control_service_proto_msgTypes[0]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -120,7 +120,7 @@ func (x *ResetStatReq) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ResetStatReq.ProtoReflect.Descriptor instead.
 func (*ResetStatReq) Descriptor() ([]byte, []int) {
-	return file_api_proto_agent_segment_yagpcc_control_service_proto_rawDescGZIP(), []int{0}
+	return file_api_proto_agent_segment_control_service_proto_rawDescGZIP(), []int{0}
 }
 
 type GetInfoReq struct {
@@ -131,7 +131,7 @@ type GetInfoReq struct {
 
 func (x *GetInfoReq) Reset() {
 	*x = GetInfoReq{}
-	mi := &file_api_proto_agent_segment_yagpcc_control_service_proto_msgTypes[1]
+	mi := &file_api_proto_agent_segment_control_service_proto_msgTypes[1]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -143,7 +143,7 @@ func (x *GetInfoReq) String() string {
 func (*GetInfoReq) ProtoMessage() {}
 
 func (x *GetInfoReq) ProtoReflect() protoreflect.Message {
-	mi := &file_api_proto_agent_segment_yagpcc_control_service_proto_msgTypes[1]
+	mi := &file_api_proto_agent_segment_control_service_proto_msgTypes[1]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -156,7 +156,7 @@ func (x *GetInfoReq) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetInfoReq.ProtoReflect.Descriptor instead.
 func (*GetInfoReq) Descriptor() ([]byte, []int) {
-	return file_api_proto_agent_segment_yagpcc_control_service_proto_rawDescGZIP(), []int{1}
+	return file_api_proto_agent_segment_control_service_proto_rawDescGZIP(), []int{1}
 }
 
 type InfoRepsonse struct {
@@ -177,7 +177,7 @@ type InfoRepsonse struct {
 
 func (x *InfoRepsonse) Reset() {
 	*x = InfoRepsonse{}
-	mi := &file_api_proto_agent_segment_yagpcc_control_service_proto_msgTypes[2]
+	mi := &file_api_proto_agent_segment_control_service_proto_msgTypes[2]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -189,7 +189,7 @@ func (x *InfoRepsonse) String() string {
 func (*InfoRepsonse) ProtoMessage() {}
 
 func (x *InfoRepsonse) ProtoReflect() protoreflect.Message {
-	mi := &file_api_proto_agent_segment_yagpcc_control_service_proto_msgTypes[2]
+	mi := &file_api_proto_agent_segment_control_service_proto_msgTypes[2]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -202,7 +202,7 @@ func (x *InfoRepsonse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use InfoRepsonse.ProtoReflect.Descriptor instead.
 func (*InfoRepsonse) Descriptor() ([]byte, []int) {
-	return file_api_proto_agent_segment_yagpcc_control_service_proto_rawDescGZIP(), []int{2}
+	return file_api_proto_agent_segment_control_service_proto_rawDescGZIP(), []int{2}
 }
 
 func (x *InfoRepsonse) GetVersion() string {
@@ -277,7 +277,7 @@ func (x *InfoRepsonse) GetNumSysGc() uint32 {
 
 type ControlResponse struct {
 	state         protoimpl.MessageState    `protogen:"open.v1"`
-	ErrorCode     ControlResponseStatusCode `protobuf:"varint,1,opt,name=error_code,json=errorCode,proto3,enum=yagpcc.ControlResponseStatusCode" json:"error_code,omitempty"`
+	ErrorCode     ControlResponseStatusCode `protobuf:"varint,1,opt,name=error_code,json=errorCode,proto3,enum=apache.cloudberry.commandcenter.v1.ControlResponseStatusCode" json:"error_code,omitempty"`
 	ErrorText     string                    `protobuf:"bytes,2,opt,name=error_text,json=errorText,proto3" json:"error_text,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -285,7 +285,7 @@ type ControlResponse struct {
 
 func (x *ControlResponse) Reset() {
 	*x = ControlResponse{}
-	mi := &file_api_proto_agent_segment_yagpcc_control_service_proto_msgTypes[3]
+	mi := &file_api_proto_agent_segment_control_service_proto_msgTypes[3]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -297,7 +297,7 @@ func (x *ControlResponse) String() string {
 func (*ControlResponse) ProtoMessage() {}
 
 func (x *ControlResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_api_proto_agent_segment_yagpcc_control_service_proto_msgTypes[3]
+	mi := &file_api_proto_agent_segment_control_service_proto_msgTypes[3]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -310,7 +310,7 @@ func (x *ControlResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ControlResponse.ProtoReflect.Descriptor instead.
 func (*ControlResponse) Descriptor() ([]byte, []int) {
-	return file_api_proto_agent_segment_yagpcc_control_service_proto_rawDescGZIP(), []int{3}
+	return file_api_proto_agent_segment_control_service_proto_rawDescGZIP(), []int{3}
 }
 
 func (x *ControlResponse) GetErrorCode() ControlResponseStatusCode {
@@ -327,11 +327,11 @@ func (x *ControlResponse) GetErrorText() string {
 	return ""
 }
 
-var File_api_proto_agent_segment_yagpcc_control_service_proto protoreflect.FileDescriptor
+var File_api_proto_agent_segment_control_service_proto protoreflect.FileDescriptor
 
-const file_api_proto_agent_segment_yagpcc_control_service_proto_rawDesc = "" +
+const file_api_proto_agent_segment_control_service_proto_rawDesc = "" +
 	"\n" +
-	"4api/proto/agent_segment/yagpcc_control_service.proto\x12\x06yagpcc\x1a\x1fgoogle/protobuf/timestamp.proto\"\x0e\n" +
+	"-api/proto/agent_segment/control_service.proto\x12\"apache.cloudberry.commandcenter.v1\x1a\x1fgoogle/protobuf/timestamp.proto\"\x0e\n" +
 	"\fResetStatReq\"\f\n" +
 	"\n" +
 	"GetInfoReq\"\xf8\x02\n" +
@@ -350,49 +350,49 @@ const file_api_proto_agent_segment_yagpcc_control_service_proto_rawDesc = "" +
 	"heap_alloc\x18\t \x01(\x04R\theapAlloc\x12\x1c\n" +
 	"\n" +
 	"num_sys_gc\x18\n" +
-	" \x01(\rR\bnumSysGc\"r\n" +
-	"\x0fControlResponse\x12@\n" +
+	" \x01(\rR\bnumSysGc\"\x8e\x01\n" +
+	"\x0fControlResponse\x12\\\n" +
 	"\n" +
-	"error_code\x18\x01 \x01(\x0e2!.yagpcc.ControlResponseStatusCodeR\terrorCode\x12\x1d\n" +
+	"error_code\x18\x01 \x01(\x0e2=.apache.cloudberry.commandcenter.v1.ControlResponseStatusCodeR\terrorCode\x12\x1d\n" +
 	"\n" +
 	"error_text\x18\x02 \x01(\tR\terrorText*\x9b\x01\n" +
 	"\x19ControlResponseStatusCode\x12,\n" +
 	"(CONTROL_RESPONSE_STATUS_CODE_UNSPECIFIED\x10\x00\x12(\n" +
 	"$CONTROL_RESPONSE_STATUS_CODE_SUCCESS\x10\x01\x12&\n" +
-	"\"CONTROL_RESPONSE_STATUS_CODE_ERROR\x10\x022\x88\x01\n" +
-	"\fAgentControl\x12<\n" +
-	"\tResetStat\x12\x14.yagpcc.ResetStatReq\x1a\x17.yagpcc.ControlResponse\"\x00\x12:\n" +
-	"\fGetAgentInfo\x12\x12.yagpcc.GetInfoReq\x1a\x14.yagpcc.InfoRepsonse\"\x00BcB\x0fSegmentYAGPCCACZPgithub.com/apache/cloudberry-command-center/api/proto/agent_segment;agentsegmentb\x06proto3"
+	"\"CONTROL_RESPONSE_STATUS_CODE_ERROR\x10\x022\xf8\x01\n" +
+	"\fAgentControl\x12t\n" +
+	"\tResetStat\x120.apache.cloudberry.commandcenter.v1.ResetStatReq\x1a3.apache.cloudberry.commandcenter.v1.ControlResponse\"\x00\x12r\n" +
+	"\fGetAgentInfo\x12..apache.cloudberry.commandcenter.v1.GetInfoReq\x1a0.apache.cloudberry.commandcenter.v1.InfoRepsonse\"\x00BnB\x1aSegmentControlServiceProtoZPgithub.com/apache/cloudberry-command-center/api/proto/agent_segment;agentsegmentb\x06proto3"
 
 var (
-	file_api_proto_agent_segment_yagpcc_control_service_proto_rawDescOnce sync.Once
-	file_api_proto_agent_segment_yagpcc_control_service_proto_rawDescData []byte
+	file_api_proto_agent_segment_control_service_proto_rawDescOnce sync.Once
+	file_api_proto_agent_segment_control_service_proto_rawDescData []byte
 )
 
-func file_api_proto_agent_segment_yagpcc_control_service_proto_rawDescGZIP() []byte {
-	file_api_proto_agent_segment_yagpcc_control_service_proto_rawDescOnce.Do(func() {
-		file_api_proto_agent_segment_yagpcc_control_service_proto_rawDescData = protoimpl.X.CompressGZIP(unsafe.Slice(unsafe.StringData(file_api_proto_agent_segment_yagpcc_control_service_proto_rawDesc), len(file_api_proto_agent_segment_yagpcc_control_service_proto_rawDesc)))
+func file_api_proto_agent_segment_control_service_proto_rawDescGZIP() []byte {
+	file_api_proto_agent_segment_control_service_proto_rawDescOnce.Do(func() {
+		file_api_proto_agent_segment_control_service_proto_rawDescData = protoimpl.X.CompressGZIP(unsafe.Slice(unsafe.StringData(file_api_proto_agent_segment_control_service_proto_rawDesc), len(file_api_proto_agent_segment_control_service_proto_rawDesc)))
 	})
-	return file_api_proto_agent_segment_yagpcc_control_service_proto_rawDescData
+	return file_api_proto_agent_segment_control_service_proto_rawDescData
 }
 
-var file_api_proto_agent_segment_yagpcc_control_service_proto_enumTypes = make([]protoimpl.EnumInfo, 1)
-var file_api_proto_agent_segment_yagpcc_control_service_proto_msgTypes = make([]protoimpl.MessageInfo, 4)
-var file_api_proto_agent_segment_yagpcc_control_service_proto_goTypes = []any{
-	(ControlResponseStatusCode)(0), // 0: yagpcc.ControlResponseStatusCode
-	(*ResetStatReq)(nil),           // 1: yagpcc.ResetStatReq
-	(*GetInfoReq)(nil),             // 2: yagpcc.GetInfoReq
-	(*InfoRepsonse)(nil),           // 3: yagpcc.InfoRepsonse
-	(*ControlResponse)(nil),        // 4: yagpcc.ControlResponse
+var file_api_proto_agent_segment_control_service_proto_enumTypes = make([]protoimpl.EnumInfo, 1)
+var file_api_proto_agent_segment_control_service_proto_msgTypes = make([]protoimpl.MessageInfo, 4)
+var file_api_proto_agent_segment_control_service_proto_goTypes = []any{
+	(ControlResponseStatusCode)(0), // 0: apache.cloudberry.commandcenter.v1.ControlResponseStatusCode
+	(*ResetStatReq)(nil),           // 1: apache.cloudberry.commandcenter.v1.ResetStatReq
+	(*GetInfoReq)(nil),             // 2: apache.cloudberry.commandcenter.v1.GetInfoReq
+	(*InfoRepsonse)(nil),           // 3: apache.cloudberry.commandcenter.v1.InfoRepsonse
+	(*ControlResponse)(nil),        // 4: apache.cloudberry.commandcenter.v1.ControlResponse
 	(*timestamppb.Timestamp)(nil),  // 5: google.protobuf.Timestamp
 }
-var file_api_proto_agent_segment_yagpcc_control_service_proto_depIdxs = []int32{
-	5, // 0: yagpcc.InfoRepsonse.reset_time:type_name -> google.protobuf.Timestamp
-	0, // 1: yagpcc.ControlResponse.error_code:type_name -> yagpcc.ControlResponseStatusCode
-	1, // 2: yagpcc.AgentControl.ResetStat:input_type -> yagpcc.ResetStatReq
-	2, // 3: yagpcc.AgentControl.GetAgentInfo:input_type -> yagpcc.GetInfoReq
-	4, // 4: yagpcc.AgentControl.ResetStat:output_type -> yagpcc.ControlResponse
-	3, // 5: yagpcc.AgentControl.GetAgentInfo:output_type -> yagpcc.InfoRepsonse
+var file_api_proto_agent_segment_control_service_proto_depIdxs = []int32{
+	5, // 0: apache.cloudberry.commandcenter.v1.InfoRepsonse.reset_time:type_name -> google.protobuf.Timestamp
+	0, // 1: apache.cloudberry.commandcenter.v1.ControlResponse.error_code:type_name -> apache.cloudberry.commandcenter.v1.ControlResponseStatusCode
+	1, // 2: apache.cloudberry.commandcenter.v1.AgentControl.ResetStat:input_type -> apache.cloudberry.commandcenter.v1.ResetStatReq
+	2, // 3: apache.cloudberry.commandcenter.v1.AgentControl.GetAgentInfo:input_type -> apache.cloudberry.commandcenter.v1.GetInfoReq
+	4, // 4: apache.cloudberry.commandcenter.v1.AgentControl.ResetStat:output_type -> apache.cloudberry.commandcenter.v1.ControlResponse
+	3, // 5: apache.cloudberry.commandcenter.v1.AgentControl.GetAgentInfo:output_type -> apache.cloudberry.commandcenter.v1.InfoRepsonse
 	4, // [4:6] is the sub-list for method output_type
 	2, // [2:4] is the sub-list for method input_type
 	2, // [2:2] is the sub-list for extension type_name
@@ -400,27 +400,27 @@ var file_api_proto_agent_segment_yagpcc_control_service_proto_depIdxs = []int32{
 	0, // [0:2] is the sub-list for field type_name
 }
 
-func init() { file_api_proto_agent_segment_yagpcc_control_service_proto_init() }
-func file_api_proto_agent_segment_yagpcc_control_service_proto_init() {
-	if File_api_proto_agent_segment_yagpcc_control_service_proto != nil {
+func init() { file_api_proto_agent_segment_control_service_proto_init() }
+func file_api_proto_agent_segment_control_service_proto_init() {
+	if File_api_proto_agent_segment_control_service_proto != nil {
 		return
 	}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
-			RawDescriptor: unsafe.Slice(unsafe.StringData(file_api_proto_agent_segment_yagpcc_control_service_proto_rawDesc), len(file_api_proto_agent_segment_yagpcc_control_service_proto_rawDesc)),
+			RawDescriptor: unsafe.Slice(unsafe.StringData(file_api_proto_agent_segment_control_service_proto_rawDesc), len(file_api_proto_agent_segment_control_service_proto_rawDesc)),
 			NumEnums:      1,
 			NumMessages:   4,
 			NumExtensions: 0,
 			NumServices:   1,
 		},
-		GoTypes:           file_api_proto_agent_segment_yagpcc_control_service_proto_goTypes,
-		DependencyIndexes: file_api_proto_agent_segment_yagpcc_control_service_proto_depIdxs,
-		EnumInfos:         file_api_proto_agent_segment_yagpcc_control_service_proto_enumTypes,
-		MessageInfos:      file_api_proto_agent_segment_yagpcc_control_service_proto_msgTypes,
+		GoTypes:           file_api_proto_agent_segment_control_service_proto_goTypes,
+		DependencyIndexes: file_api_proto_agent_segment_control_service_proto_depIdxs,
+		EnumInfos:         file_api_proto_agent_segment_control_service_proto_enumTypes,
+		MessageInfos:      file_api_proto_agent_segment_control_service_proto_msgTypes,
 	}.Build()
-	File_api_proto_agent_segment_yagpcc_control_service_proto = out.File
-	file_api_proto_agent_segment_yagpcc_control_service_proto_goTypes = nil
-	file_api_proto_agent_segment_yagpcc_control_service_proto_depIdxs = nil
+	File_api_proto_agent_segment_control_service_proto = out.File
+	file_api_proto_agent_segment_control_service_proto_goTypes = nil
+	file_api_proto_agent_segment_control_service_proto_depIdxs = nil
 }
