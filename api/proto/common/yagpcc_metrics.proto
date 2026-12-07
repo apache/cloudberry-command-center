@@ -110,7 +110,7 @@ enum PlanGenerator
     PLAN_GENERATOR_OPTIMIZER = 2;
 }
 
-// GPMetrics: collection of system and Greenplum related statistics
+// GPMetrics: collection of system and Apache Cloudberry related statistics
 // associated with the session or the query (depending on context).
 message GPMetrics {
     // systemStat: statistics collected from procfs for query or session (depending on context)
@@ -865,11 +865,11 @@ message GpPidProcInfo {
     ProcIO proc_io         = 8;
     ProcSpill proc_spill   = 9;
 
-    // Greenplum command count parsed from cmdline while collecting procfs data.
+    // Apache Cloudberry command count parsed from cmdline while collecting procfs data.
     // Set to -1 when the backend cmdline does not contain command count information.
     int32 ccnt             = 10;
 
-    // Greenplum slice identifier parsed from cmdline while collecting procfs data.
+    // Apache Cloudberry slice identifier parsed from cmdline while collecting procfs data.
     // Set to -1 when the backend cmdline does not contain slice information
     // (for example, an idle session that is not attached to a running query).
     int64 slice_id         = 11;

@@ -1,4 +1,4 @@
-# Apache Cloudberry (Incubating) Command Center
+# Command Center for Apache Cloudberry (Incubating)
 
 **Apache Cloudberry Command Center** is a diagnostic and monitoring agent for [Apache Cloudberry](https://cloudberry.apache.org/) clusters. It collects query and session telemetry from the database (via the **gp_stats_collector** extension), aggregates it across Coordinator and Segment hosts, and exposes it over gRPC for real-time and historical use.
 

@@ -19,7 +19,7 @@
 -->
 <!--
 This pom.xml file only defines the Apache RAT license check for the
-source tree of Apache Cloudberry Command Center (Incubating). The
+source tree of Command Center for Apache Cloudberry (Incubating). The
 project itself is built with Go and npm, see the Makefile.
 
 Run the check locally with:
@@ -38,7 +38,7 @@ impossible or wrong for the file, and document the reason next to it.
   <artifactId>apache-cloudberry-command-center-incubating</artifactId>
   <version>0.1.0-incubating</version>
   <packaging>pom</packaging>
-  <name>Apache Cloudberry Command Center (Incubating)</name>
+  <name>Command Center for Apache Cloudberry (Incubating)</name>
   <description>Command Center for Apache Cloudberry (Incubating)</description>
 
   <build>
