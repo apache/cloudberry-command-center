@@ -35,7 +35,6 @@ import { DownloadOutlined, PlayCircleOutlined, ReloadOutlined } from "@ant-desig
 import Editor from "react-simple-code-editor";
 import Prism from "prismjs";
 import "prismjs/components/prism-sql";
-import "prismjs/themes/prism-tomorrow.css";
 import {
   executeSql,
   getSqlHistory,
@@ -280,7 +279,7 @@ export default function SqlEditorPage() {
         <Space wrap style={{ marginTop: 12 }}>
           <Button type="primary" icon={<PlayCircleOutlined />} loading={running === "none"}
             disabled={!meta?.enabled || running !== null} onClick={() => runQuery("none")}>
-            Run <Text type="secondary">(⌘/Ctrl+Enter)</Text>
+            Run <span style={{ opacity: 0.72 }}>(⌘/Ctrl+Enter)</span>
           </Button>
           <Button loading={running === "plan"} disabled={!meta?.enabled || running !== null}
             onClick={() => runQuery("plan")}>Explain</Button>

@@ -55,24 +55,62 @@ function shortTime(value: string | undefined): string {
   return Number.isNaN(date.getTime()) ? value : date.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
 }
 
+type ScaleMode = "auto" | "percent" | "count" | "bytes";
+
+function niceCeiling(value: number, minimum = 1): number {
+  if (!Number.isFinite(value) || value <= 0) return minimum;
+  const exponent = Math.floor(Math.log10(value));
+  const fraction = value / 10 ** exponent;
+  const nice = fraction <= 1 ? 1 : fraction <= 2 ? 2 : fraction <= 5 ? 5 : 10;
+  return Math.max(nice * 10 ** exponent, minimum);
+}
+
+function compactBytes(value: number): string {
+  if (value >= 1073741824) return `${Number((value / 1073741824).toFixed(1))}GB`;
+  if (value >= 1048576) return `${Number((value / 1048576).toFixed(1))}MB`;
+  if (value >= 1024) return `${Number((value / 1024).toFixed(1))}KB`;
+  return `${Math.round(value)}B`;
+}
+
+function scaleMaximum(values: number[], scaleMode: ScaleMode): number {
+  const rawMax = Math.max(...values, 0);
+  if (scaleMode === "percent") return Math.max(100, rawMax);
+  if (scaleMode === "bytes") return Math.max(1024, niceCeiling(rawMax * 1.15, 1024));
+  if (scaleMode === "count") return Math.max(2, niceCeiling(rawMax * 1.15, 2));
+  return rawMax > 0 ? rawMax : 1;
+}
+
+function scaleLabel(value: number, scaleMode: ScaleMode, fallback: (value: number) => string): string {
+  if (scaleMode === "percent") return `${Math.round(value)}%`;
+  if (scaleMode === "count") return Math.round(value).toLocaleString();
+  if (scaleMode === "bytes") return compactBytes(value);
+  return fallback(value);
+}
+
 function MetricLineChart({
   title,
   times,
   series,
   formatValue,
+  scaleMode = "auto",
 }: {
   title: string;
   times: string[];
   series: ChartSeries[];
   formatValue: (value: number) => string;
+  scaleMode?: ScaleMode;
 }) {
   const values = series.flatMap((item) => item.values).filter((value): value is number => value !== null);
-  const max = Math.max(...values, 0);
-  const scale = max > 0 ? max : 1;
+  const scaleMax = scaleMaximum(values, scaleMode);
   const width = 600;
   const height = 120;
-  const pad = 6;
-  const step = times.length > 1 ? (width - pad * 2) / (times.length - 1) : 0;
+  const padY = 6;
+  const left = 46;
+  const right = 6;
+  const plotHeight = height - padY * 2;
+  const step = times.length > 1 ? (width - left - right) / (times.length - 1) : 0;
+  const yFor = (value: number) =>
+    height - padY - (Math.min(Math.max(value, 0), scaleMax) / scaleMax) * plotHeight;
 
   return (
     <Card size="small" style={{ height: "100%" }}>
@@ -104,17 +142,42 @@ function MetricLineChart({
         width="100%"
         height={120}
         role="img"
-        aria-label={`${title} trend, maximum ${formatValue(max)}`}
+        aria-label={`${title} trend, Y axis 0 to ${scaleLabel(scaleMax, scaleMode, formatValue)}`}
         preserveAspectRatio="none"
       >
-        <line x1={pad} x2={width - pad} y1={height - pad} y2={height - pad} stroke="#51606d" strokeWidth="1" />
+        {[0, 0.5, 1].map((fraction) => {
+          const y = padY + plotHeight * fraction;
+          return (
+            <g key={fraction}>
+              <line
+                x1={left}
+                x2={width - right}
+                y1={y}
+                y2={y}
+                stroke="var(--cc-border)"
+                strokeWidth={1}
+                strokeDasharray={fraction === 0.5 ? "2 3" : undefined}
+                strokeOpacity={0.8}
+                vectorEffect="non-scaling-stroke"
+              />
+              <text
+                x={left - 5}
+                y={y + 3}
+                textAnchor="end"
+                fontSize={10}
+                fill="var(--cc-text-secondary)"
+              >
+                {scaleLabel(scaleMax * (1 - fraction), scaleMode, formatValue)}
+              </text>
+            </g>
+          );
+        })}
         {series.map((item) => {
           const points = item.values
             .map((value, index) => {
               if (value === null) return null;
-              const x = times.length > 1 ? pad + index * step : width / 2;
-              const y = height - pad - (Math.max(0, value) / scale) * (height - pad * 2);
-              return `${x.toFixed(1)},${y.toFixed(1)}`;
+              const x = times.length > 1 ? left + index * step : (left + width - right) / 2;
+              return `${x.toFixed(1)},${yFor(value).toFixed(1)}`;
             })
             .filter((point): point is string => point !== null)
             .join(" ");
@@ -134,7 +197,7 @@ function MetricLineChart({
       </svg>
       <div style={{ display: "flex", justifyContent: "space-between", marginTop: 2 }}>
         <Text type="secondary" style={{ fontSize: 11 }}>{shortTime(times[0])}</Text>
-        <Text type="secondary" style={{ fontSize: 11 }}>max {formatValue(max)}</Text>
+        <Text type="secondary" style={{ fontSize: 11 }}>scale 0–{scaleLabel(scaleMax, scaleMode, formatValue)}</Text>
         <Text type="secondary" style={{ fontSize: 11 }}>{shortTime(times[times.length - 1])}</Text>
       </div>
     </Card>
@@ -164,18 +227,21 @@ function ClusterTrendsContent({ frames }: { frames: MetricsTrendFrame[] }) {
           { name: "max", color: SERIES_COLORS[1], values: frames.map((frame) => frame.cluster.cpuUsageMax) },
         ]}
         formatValue={formatPercent}
+        scaleMode="percent"
       />
       <MetricLineChart
         title="Host memory used"
         times={times}
         series={[{ name: "used", color: SERIES_COLORS[0], values: memoryPercent }]}
         formatValue={formatPercent}
+        scaleMode="percent"
       />
       <MetricLineChart
         title="Active queries"
         times={times}
         series={[{ name: "queries", color: SERIES_COLORS[2], values: frames.map((frame) => frame.cluster.activeQueries) }]}
         formatValue={formatCount}
+        scaleMode="count"
       />
       <MetricLineChart
         title="Disk I/O per sample"
@@ -185,12 +251,14 @@ function ClusterTrendsContent({ frames }: { frames: MetricsTrendFrame[] }) {
           { name: "write", color: SERIES_COLORS[1], values: diskWrite },
         ]}
         formatValue={formatBytes}
+        scaleMode="bytes"
       />
       <MetricLineChart
         title="Query spill"
         times={times}
         series={[{ name: "spill", color: SERIES_COLORS[1], values: frames.map((frame) => frame.cluster.spillBytes) }]}
         formatValue={formatBytes}
+        scaleMode="bytes"
       />
     </div>
   );
@@ -208,6 +276,7 @@ function HostTrendsContent({ frames, hostName }: { frames: MetricsTrendFrame[]; 
         times={times}
         series={[{ name: hostName, color: SERIES_COLORS[0], values: points.map((point) => point?.cpuUsage ?? null) }]}
         formatValue={formatPercent}
+        scaleMode="percent"
       />
       <MetricLineChart
         title="Host memory used"
@@ -222,6 +291,7 @@ function HostTrendsContent({ frames, hostName }: { frames: MetricsTrendFrame[]; 
           },
         ]}
         formatValue={formatPercent}
+        scaleMode="percent"
       />
       <MetricLineChart
         title="Active queries / slices"
@@ -231,6 +301,7 @@ function HostTrendsContent({ frames, hostName }: { frames: MetricsTrendFrame[]; 
           { name: "slices", color: SERIES_COLORS[2], values: points.map((point) => point?.activeSlices ?? null) },
         ]}
         formatValue={formatCount}
+        scaleMode="count"
       />
       <MetricLineChart
         title="Disk I/O per sample"
@@ -240,6 +311,7 @@ function HostTrendsContent({ frames, hostName }: { frames: MetricsTrendFrame[]; 
           { name: "write", color: SERIES_COLORS[1], values: points.map((point) => point?.diskWriteBytes ?? null) },
         ]}
         formatValue={formatBytes}
+        scaleMode="bytes"
       />
     </div>
   );
