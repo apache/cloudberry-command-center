@@ -158,6 +158,26 @@ func (ps *ProcfsGatherStorage) processHostStatRequest(ctx context.Context, hostn
 	if cpuUsage := response.GetCpuUsage(); cpuUsage != nil {
 		result.CPUUsage = cpuUsage.GetCpuUsage()
 	}
+	result.MemoryTotalBytes = response.GetMemoryTotalBytes()
+	result.SwapTotalBytes = response.GetSwapTotalBytes()
+	if osConfig := response.GetOs(); osConfig != nil {
+		result.OSConfig = osConfig.GetValues()
+	}
+	if pxf := response.GetPxf(); pxf != nil {
+		result.PXF = &storage.PXFServiceStatus{
+			Reachable:            pxf.GetReachable(),
+			Status:               pxf.GetStatus(),
+			Version:              pxf.GetVersion(),
+			APIVersion:           pxf.GetApiVersion(),
+			BuildTime:            pxf.GetBuildTime(),
+			Error:                pxf.GetError(),
+			JVMMemoryUsedBytes:   pxf.GetJvmMemoryUsedBytes(),
+			ProcessCPUUsage:      pxf.GetProcessCpuUsage(),
+			ProcessUptimeSeconds: pxf.GetProcessUptimeSeconds(),
+			MetricCount:          pxf.GetMetricCount(),
+			PXFMetricNames:       pxf.GetPxfMetricNames(),
+		}
+	}
 	if len(response.GetFilesystems()) > 0 {
 		result.Filesystems = make([]storage.HostFilesystem, 0, len(response.GetFilesystems()))
 		for _, fs := range response.GetFilesystems() {

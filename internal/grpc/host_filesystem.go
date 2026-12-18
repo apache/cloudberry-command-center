@@ -31,6 +31,7 @@ type hostMountPoint struct {
 	Device     string
 	MountPoint string
 	FSType     string
+	Options    string
 }
 
 func unescapeMountPath(value string) string {
@@ -55,10 +56,15 @@ func parseHostMounts(data string) []hostMountPoint {
 		if len(fields) < 3 {
 			continue
 		}
+		options := ""
+		if len(fields) > 3 {
+			options = fields[3]
+		}
 		mounts = append(mounts, hostMountPoint{
 			Device:     unescapeMountPath(fields[0]),
 			MountPoint: unescapeMountPath(fields[1]),
 			FSType:     fields[2],
+			Options:    options,
 		})
 	}
 	return mounts

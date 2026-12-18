@@ -33,17 +33,19 @@ import (
 	pbm "github.com/apache/cloudberry-command-center/api/proto/agent_coordinator"
 	ygrpc "github.com/apache/cloudberry-command-center/internal/grpc"
 	"github.com/apache/cloudberry-command-center/internal/queryhistory"
+	"github.com/apache/cloudberry-command-center/internal/recommendations"
 	"go.uber.org/zap"
 )
 
 // Server serves the web UI and its JSON API.
 type Server struct {
-	logger          *zap.SugaredLogger
-	grpcServer      *ygrpc.GetCoordinatorInfoServer
-	actionServer    *ygrpc.ActionsServer
-	clusterID       string
-	resourceManager func(context.Context) (string, error)
-	history         *queryhistory.Service
+	logger                *zap.SugaredLogger
+	grpcServer            *ygrpc.GetCoordinatorInfoServer
+	actionServer          *ygrpc.ActionsServer
+	clusterID             string
+	resourceManager       func(context.Context) (string, error)
+	history               *queryhistory.Service
+	recommendationService *recommendations.Service
 }
 
 // NewServer creates a new UI server that delegates data retrieval to the given
@@ -78,6 +80,12 @@ func (s *Server) SetHistoryService(history *queryhistory.Service) {
 	s.history = history
 }
 
+// SetRecommendationsService attaches the optional cached maintenance
+// recommendation service.
+func (s *Server) SetRecommendationsService(service *recommendations.Service) {
+	s.recommendationService = service
+}
+
 // RegisterRoutes registers all UI and API routes on the given mux.
 func (s *Server) RegisterRoutes(mux *http.ServeMux) {
 	// JSON API — read endpoints
@@ -101,6 +109,11 @@ func (s *Server) RegisterRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("/api/cluster/health", s.handleGetClusterHealth)
 	mux.HandleFunc("/api/configuration", s.handleGetConfiguration)
 	mux.HandleFunc("/api/storage", s.handleGetStorage)
+	mux.HandleFunc("/api/recommendations", s.handleGetRecommendations)
+	mux.HandleFunc("/api/config-advisor", s.handleGetConfigAdvisor)
+	mux.HandleFunc("/api/config-advisor/os", s.handleGetHostConfigAdvisor)
+	mux.HandleFunc("/api/pxf", s.handleGetPXF)
+	mux.HandleFunc("/api/backups", s.handleGetBackups)
 
 	// JSON API — action endpoints
 	mux.HandleFunc("/api/action/terminate-session", s.handleTerminateSession)

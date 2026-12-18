@@ -423,6 +423,33 @@ func (s *GetCoordinatorInfoServer) GetHostFilesystems() ([]*storage.HostFilesyst
 	return s.backgroundStorage.GetHostFilesystems()
 }
 
+// GetHostMemoryInfo returns the latest physical memory and swap totals
+// reported by the segment agents for the Config Advisor.
+func (s *GetCoordinatorInfoServer) GetHostMemoryInfo() ([]*storage.HostMemoryInfo, error) {
+	if s.backgroundStorage == nil {
+		return nil, fmt.Errorf("background storage is not initialized")
+	}
+	return s.backgroundStorage.GetHostMemoryInfo()
+}
+
+// GetHostPXFStatuses returns the latest local PXF service probes from the
+// host agents for the PXF monitoring UI.
+func (s *GetCoordinatorInfoServer) GetHostPXFStatuses() ([]*storage.HostPXFStatusInfo, error) {
+	if s.backgroundStorage == nil {
+		return nil, fmt.Errorf("background storage is not initialized")
+	}
+	return s.backgroundStorage.GetHostPXFStatuses()
+}
+
+// GetHostOSConfigs returns the latest host OS configuration snapshots from
+// the host agents for the Config Advisor.
+func (s *GetCoordinatorInfoServer) GetHostOSConfigs() ([]*storage.HostOSInfo, error) {
+	if s.backgroundStorage == nil {
+		return nil, fmt.Errorf("background storage is not initialized")
+	}
+	return s.backgroundStorage.GetHostOSConfigs()
+}
+
 func (s *GetCoordinatorInfoServer) GetGPHostRunningQueries(ctx context.Context, in *pbm.GetGPHostRunningQueriesReq) (*pbm.GetGPHostRunningQueriesResponse, error) {
 	s.logger.Debugf("got get host running queries request %v", in)
 	start := time.Now()

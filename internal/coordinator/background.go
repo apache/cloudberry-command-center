@@ -595,6 +595,27 @@ func (bs *BackgroundStorage) GetHostFilesystems() ([]*storage.HostFilesystemInfo
 	return bs.procfsStorage.GetHostFilesystems()
 }
 
+func (bs *BackgroundStorage) GetHostMemoryInfo() ([]*storage.HostMemoryInfo, error) {
+	if bs.procfsStorage == nil {
+		return nil, fmt.Errorf("procfs storage is nil")
+	}
+	return bs.procfsStorage.GetHostMemoryInfo()
+}
+
+func (bs *BackgroundStorage) GetHostPXFStatuses() ([]*storage.HostPXFStatusInfo, error) {
+	if bs.procfsStorage == nil {
+		return nil, fmt.Errorf("procfs storage is nil")
+	}
+	return bs.procfsStorage.GetHostPXFStatuses()
+}
+
+func (bs *BackgroundStorage) GetHostOSConfigs() ([]*storage.HostOSInfo, error) {
+	if bs.procfsStorage == nil {
+		return nil, fmt.Errorf("procfs storage is nil")
+	}
+	return bs.procfsStorage.GetHostOSConfigs()
+}
+
 func (bs *BackgroundStorage) GetHostRunningQueries(hostname string) (*storage.HostRunningQueriesDetailInfo, error) {
 	if bs.procfsStorage == nil {
 		return nil, fmt.Errorf("procfs storage is nil")

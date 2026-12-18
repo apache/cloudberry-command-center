@@ -95,6 +95,36 @@ type WriterTarget struct {
 	TLS      ClickhouseTLSConfig `config:"tls" yaml:"tls"`
 }
 
+// RecommendationsConfig controls when a table becomes a maintenance
+// recommendation and how long a generated recommendation snapshot is cached.
+type RecommendationsConfig struct {
+	CacheTTL                  time.Duration `config:"cache_ttl" yaml:"cache_ttl" json:"cacheTtl"`
+	VacuumMinDeadTuples       int64         `config:"vacuum_min_dead_tuples" yaml:"vacuum_min_dead_tuples" json:"vacuumMinDeadTuples"`
+	VacuumDeadTuplePercent    float64       `config:"vacuum_dead_tuple_percent" yaml:"vacuum_dead_tuple_percent" json:"vacuumDeadTuplePercent"`
+	VacuumBloatPercent        float64       `config:"vacuum_bloat_percent" yaml:"vacuum_bloat_percent" json:"vacuumBloatPercent"`
+	VacuumAOInvisiblePercent  float64       `config:"vacuum_ao_invisible_percent" yaml:"vacuum_ao_invisible_percent" json:"vacuumAoInvisiblePercent"`
+	AnalyzeMinModifiedRows    int64         `config:"analyze_min_modified_rows" yaml:"analyze_min_modified_rows" json:"analyzeMinModifiedRows"`
+	AnalyzeModifiedPercent    float64       `config:"analyze_modified_percent" yaml:"analyze_modified_percent" json:"analyzeModifiedPercent"`
+	AnalyzeNeverMinTableBytes int64         `config:"analyze_never_min_table_bytes" yaml:"analyze_never_min_table_bytes" json:"analyzeNeverMinTableBytes"`
+	SkewMinCoefficient        float64       `config:"skew_min_coefficient" yaml:"skew_min_coefficient" json:"skewMinCoefficient"`
+	SkewMinRows               int64         `config:"skew_min_rows" yaml:"skew_min_rows" json:"skewMinRows"`
+}
+
+func DefaultRecommendationsConfig() RecommendationsConfig {
+	return RecommendationsConfig{
+		CacheTTL:                  5 * time.Minute,
+		VacuumMinDeadTuples:       1000,
+		VacuumDeadTuplePercent:    20,
+		VacuumBloatPercent:        30,
+		VacuumAOInvisiblePercent:  10,
+		AnalyzeMinModifiedRows:    1000,
+		AnalyzeModifiedPercent:    20,
+		AnalyzeNeverMinTableBytes: 1024 * 1024,
+		SkewMinCoefficient:        50,
+		SkewMinRows:               1000,
+	}
+}
+
 // ClickhouseConfig builds a ClickhouseConfig for a Type=="clickhouse" target,
 // filling connection defaults and applying the password env override. Direct
 // batch inserts run synchronously, so async_insert is disabled.
@@ -119,50 +149,51 @@ func (t *WriterTarget) ClickhouseConfig() ClickhouseConfig {
 
 // Config contains all Command Center agent configuration
 type Config struct {
-	App                             BaseConfig         `json:"app" yaml:"app"`
-	SocketFile                      string             `config:"socket_file" yaml:"socket_file"`
-	UDSFile                         string             `config:"uds_file" yaml:"uds_file"`
-	UDSBuffer                       uint32             `config:"uds_buffer" yaml:"uds_buffer"`
-	ListenPort                      uint32             `config:"listen_port" yaml:"listen_port"`
-	PingPort                        uint32             `config:"ping_port" yaml:"ping_port"`
-	CSVPort                         uint32             `config:"csv_port" yaml:"csv_port"`
-	UIPort                          uint32             `config:"ui_port" yaml:"ui_port"`
-	DebugPort                       uint32             `config:"debug_port" yaml:"debug_port"`
-	DebugMinutes                    int                `config:"debug_minutes" yaml:"debug_minutes"`
-	Lockfile                        string             `config:"lockfile" yaml:"lockfile"`
-	Role                            string             `config:"role" yaml:"role"`
-	ClearDeletedSessions            bool               `config:"clear_deleted_sessions" yaml:"clear_deleted_sessions"`
-	CoordinatorConnection           PGConfig           `config:"coordinator_connection" yaml:"coordinator_connection"`
-	CoordinatorConnectionTries      uint32             `config:"coordinator_connection_tries" yaml:"coordinator_connection_tries"`
-	CoordinatorConnectionFirstTries uint32             `config:"coordinator_connection_first_tries" yaml:"coordinator_connection_first_tries"`
-	IgnoreDatabaseError             bool               `config:"ignore_database_error" yaml:"ignore_database_error"`
-	MinimumQueryDurationSec         uint32             `config:"minimum_query_duration_sec" yaml:"minimum_query_duration_sec"`
-	MaxShortQueriesPerUser          uint32             `config:"max_short_queris_per_user" yaml:"max_short_queris_per_user"`
-	ShortAggInterval                time.Duration      `config:"short_agg_interval" yaml:"short_agg_interval"`
-	SessionRefreshInterval          time.Duration      `config:"session_refresh_interval" yaml:"session_refresh_interval"`
-	QueriesRefreshInterval          time.Duration      `config:"session_refresh_interval" yaml:"queries_refresh_interval"`
-	ProcfsEnabled                   bool               `config:"procfs_enabled" yaml:"procfs_enabled"`
-	ProcfsRefreshInterval           time.Duration      `config:"procfs_refresh_interval" yaml:"procfs_refresh_interval"`
-	ExtendedProcfsStat              bool               `config:"extended_procfs_stat" yaml:"extended_procfs_stat"`
-	SessionSendMetricInterval       time.Duration      `config:"session_send_metric_interval" yaml:"session_send_metric_interval"`
-	MinFreePercent                  uint32             `config:"min_free_percent" yaml:"min_free_percent"`
-	CustomSegmentList               *SegmentList       `config:"custom_segment_list" yaml:"custom_segment_list"`
-	SegmentPullRateSec              float64            `config:"segment_pull_rate_sec" yaml:"segment_pull_rate_sec"`
-	SegmentPullThreads              uint32             `config:"segment_pull_threads" yaml:"segment_pull_threads"`
-	SegmentConnectTimeoutSec        float64            `config:"segment_connect_timeout_sec" yaml:"segment_connect_timeout_sec"`
-	SegmentGetTimeoutSec            float64            `config:"segment_get_timeout_sec" yaml:"segment_get_timeout_sec"`
-	SegmentLogWorkAmount            bool               `config:"segment_log_work_amount" yaml:"segment_log_work_amount"`
-	ConfigCacheDurabilitySec        float64            `config:"config_cache_durability_sec" yaml:"config_cache_durability_sec"`
-	StatActivityDurabilitySec       float64            `config:"stat_activity_durability_sec" yaml:"stat_activity_durability_sec"`
-	ExtensionsCacheTTL              float64            `config:"extensions_cache_ttl_sec" yaml:"extensions_cache_ttl_sec"`
-	ArchiverConfig                  ArchiverConfigType `json:"arch_config" yaml:"arch_config"`
-	Writers                         *WriterConfig      `json:"writers" yaml:"writers"`
-	ClusterID                       string             `config:"cluster_id" yaml:"cluster_id"`
-	ConnectorEnabled                bool               `config:"connector_enabled" yaml:"connector_enabled"`
-	MaxMessageSize                  int64              `config:"max_message_size" yaml:"max_message_size"`
-	MaxOuterMessageSize             int64              `config:"max_outer_message_size" yaml:"max_outer_message_size"`
-	MaximumStoredQueries            uint32             `config:"maximum_stored_queries" yaml:"maximum_stored_queries"`
-	Clickhouse                      ClickhouseConfig   `json:"clickhouse" yaml:"clickhouse"`
+	App                             BaseConfig            `json:"app" yaml:"app"`
+	SocketFile                      string                `config:"socket_file" yaml:"socket_file"`
+	UDSFile                         string                `config:"uds_file" yaml:"uds_file"`
+	UDSBuffer                       uint32                `config:"uds_buffer" yaml:"uds_buffer"`
+	ListenPort                      uint32                `config:"listen_port" yaml:"listen_port"`
+	PingPort                        uint32                `config:"ping_port" yaml:"ping_port"`
+	CSVPort                         uint32                `config:"csv_port" yaml:"csv_port"`
+	UIPort                          uint32                `config:"ui_port" yaml:"ui_port"`
+	DebugPort                       uint32                `config:"debug_port" yaml:"debug_port"`
+	DebugMinutes                    int                   `config:"debug_minutes" yaml:"debug_minutes"`
+	Lockfile                        string                `config:"lockfile" yaml:"lockfile"`
+	Role                            string                `config:"role" yaml:"role"`
+	ClearDeletedSessions            bool                  `config:"clear_deleted_sessions" yaml:"clear_deleted_sessions"`
+	CoordinatorConnection           PGConfig              `config:"coordinator_connection" yaml:"coordinator_connection"`
+	CoordinatorConnectionTries      uint32                `config:"coordinator_connection_tries" yaml:"coordinator_connection_tries"`
+	CoordinatorConnectionFirstTries uint32                `config:"coordinator_connection_first_tries" yaml:"coordinator_connection_first_tries"`
+	IgnoreDatabaseError             bool                  `config:"ignore_database_error" yaml:"ignore_database_error"`
+	MinimumQueryDurationSec         uint32                `config:"minimum_query_duration_sec" yaml:"minimum_query_duration_sec"`
+	MaxShortQueriesPerUser          uint32                `config:"max_short_queris_per_user" yaml:"max_short_queris_per_user"`
+	ShortAggInterval                time.Duration         `config:"short_agg_interval" yaml:"short_agg_interval"`
+	SessionRefreshInterval          time.Duration         `config:"session_refresh_interval" yaml:"session_refresh_interval"`
+	QueriesRefreshInterval          time.Duration         `config:"session_refresh_interval" yaml:"queries_refresh_interval"`
+	ProcfsEnabled                   bool                  `config:"procfs_enabled" yaml:"procfs_enabled"`
+	ProcfsRefreshInterval           time.Duration         `config:"procfs_refresh_interval" yaml:"procfs_refresh_interval"`
+	ExtendedProcfsStat              bool                  `config:"extended_procfs_stat" yaml:"extended_procfs_stat"`
+	SessionSendMetricInterval       time.Duration         `config:"session_send_metric_interval" yaml:"session_send_metric_interval"`
+	MinFreePercent                  uint32                `config:"min_free_percent" yaml:"min_free_percent"`
+	CustomSegmentList               *SegmentList          `config:"custom_segment_list" yaml:"custom_segment_list"`
+	SegmentPullRateSec              float64               `config:"segment_pull_rate_sec" yaml:"segment_pull_rate_sec"`
+	SegmentPullThreads              uint32                `config:"segment_pull_threads" yaml:"segment_pull_threads"`
+	SegmentConnectTimeoutSec        float64               `config:"segment_connect_timeout_sec" yaml:"segment_connect_timeout_sec"`
+	SegmentGetTimeoutSec            float64               `config:"segment_get_timeout_sec" yaml:"segment_get_timeout_sec"`
+	SegmentLogWorkAmount            bool                  `config:"segment_log_work_amount" yaml:"segment_log_work_amount"`
+	ConfigCacheDurabilitySec        float64               `config:"config_cache_durability_sec" yaml:"config_cache_durability_sec"`
+	StatActivityDurabilitySec       float64               `config:"stat_activity_durability_sec" yaml:"stat_activity_durability_sec"`
+	ExtensionsCacheTTL              float64               `config:"extensions_cache_ttl_sec" yaml:"extensions_cache_ttl_sec"`
+	ArchiverConfig                  ArchiverConfigType    `json:"arch_config" yaml:"arch_config"`
+	Writers                         *WriterConfig         `json:"writers" yaml:"writers"`
+	ClusterID                       string                `config:"cluster_id" yaml:"cluster_id"`
+	ConnectorEnabled                bool                  `config:"connector_enabled" yaml:"connector_enabled"`
+	MaxMessageSize                  int64                 `config:"max_message_size" yaml:"max_message_size"`
+	MaxOuterMessageSize             int64                 `config:"max_outer_message_size" yaml:"max_outer_message_size"`
+	MaximumStoredQueries            uint32                `config:"maximum_stored_queries" yaml:"maximum_stored_queries"`
+	Clickhouse                      ClickhouseConfig      `json:"clickhouse" yaml:"clickhouse"`
+	Recommendations                 RecommendationsConfig `json:"recommendations" yaml:"recommendations"`
 }
 
 var _ AppConfig = &Config{}
@@ -313,6 +344,7 @@ func DefaultConfig() (*Config, error) {
 		MaxOuterMessageSize:             4 * 1024 * 1024,
 		MaximumStoredQueries:            50 * 1000,
 		Clickhouse:                      DefaultClickhouseConfig(),
+		Recommendations:                 DefaultRecommendationsConfig(),
 	}
 	config.normalizeWriters()
 	return &config, nil
@@ -419,6 +451,20 @@ func (cfg *Config) Validate() error {
 		if err := cfg.Clickhouse.Validate(); err != nil {
 			return err
 		}
+	}
+	if cfg.Recommendations.CacheTTL <= 0 {
+		return fmt.Errorf("recommendations.cache_ttl must be > 0")
+	}
+	if cfg.Recommendations.VacuumMinDeadTuples < 0 ||
+		cfg.Recommendations.VacuumDeadTuplePercent < 0 ||
+		cfg.Recommendations.VacuumBloatPercent < 0 ||
+		cfg.Recommendations.VacuumAOInvisiblePercent < 0 ||
+		cfg.Recommendations.AnalyzeMinModifiedRows < 0 ||
+		cfg.Recommendations.AnalyzeModifiedPercent < 0 ||
+		cfg.Recommendations.AnalyzeNeverMinTableBytes < 0 ||
+		cfg.Recommendations.SkewMinCoefficient < 0 ||
+		cfg.Recommendations.SkewMinRows < 0 {
+		return fmt.Errorf("recommendations thresholds must be >= 0")
 	}
 	return nil
 }
