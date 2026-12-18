@@ -120,6 +120,10 @@ export function getQueryRunningMetrics(ssid: number, ccnt: number) {
   return get<QueryRunningMetricsResponse>(`/api/query/${ssid}/${ccnt}/running-metrics`);
 }
 
+export function getQueryRuntimeReplay(ssid: number, ccnt: number) {
+  return get<QueryRuntimeReplayResponse>(`/api/query/${ssid}/${ccnt}/replay`);
+}
+
 export interface GetPidProcInfoParams {
   hostname?: string;
   ssid: number;
@@ -612,6 +616,33 @@ export interface QueryRunningMetricsResponse {
   runtimeMetrics: RuntimeMetricsCell[];
   skew: SkewInfo | null;
   dataQuality: DataQuality | null;
+}
+
+export interface QueryReplayTotal {
+  cpuTicks: number;
+  rssBytes: number;
+  spillBytes: number;
+  readBytes: number;
+  writeBytes: number;
+  cellCount: number;
+}
+
+export interface QueryReplayFrame {
+  time: string;
+  cells: RuntimeMetricsCell[];
+  dataQuality: DataQuality | null;
+  total: QueryReplayTotal;
+}
+
+export interface QueryRuntimeReplayResponse {
+  available: boolean;
+  message?: string;
+  queryKey: { ssid: number; ccnt: number };
+  frames: QueryReplayFrame[];
+  sliceIds: number[];
+  segindexes: number[];
+  firstSample?: string;
+  lastSample?: string;
 }
 
 export interface SegmentKey {

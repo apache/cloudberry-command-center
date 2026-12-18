@@ -378,6 +378,18 @@ func (s *GetCoordinatorInfoServer) GetGPQueryRunningMatrics(ctx context.Context,
 	return response, nil
 }
 
+// GetQueryRuntimeReplay returns retained per-slice runtime snapshots for a
+// query. It is used by the Query Detail / History plan replay UI.
+func (s *GetCoordinatorInfoServer) GetQueryRuntimeReplay(queryKey *pbc.QueryKey) (*storage.QueryRuntimeReplay, error) {
+	if queryKey == nil {
+		return nil, fmt.Errorf("query key cannot be nil")
+	}
+	if s.backgroundStorage == nil {
+		return nil, fmt.Errorf("background storage is not initialized")
+	}
+	return s.backgroundStorage.GetQueryRuntimeReplay(queryKey)
+}
+
 func (s *GetCoordinatorInfoServer) GetGPHostsRunningQueries(ctx context.Context, in *pbm.GetGPHostsRunningQueriesReq) (*pbm.GetGPHostsRunningQueriesResponse, error) {
 	s.logger.Debugf("got get hosts running queries request %v", in)
 	start := time.Now()
