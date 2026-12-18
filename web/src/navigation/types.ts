@@ -23,6 +23,12 @@ export interface NavigationItem {
   label: string;
   icon?: ReactNode;
   path: string;
+  /**
+   * True when the page is planned but not implemented yet.
+   * Planned items stay visible for discoverability, show a "Soon" badge
+   * and are disabled in the sidebar menu.
+   */
+  planned?: boolean;
 }
 
 export interface NavigationGroup {

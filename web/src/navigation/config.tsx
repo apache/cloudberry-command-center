@@ -79,7 +79,8 @@ export const navigationConfig: NavigationConfig = {
           key: "locks",
           label: "Locks",
           icon: <UnlockOutlined />,
-          path: "/locks", // TODO: #61
+          path: "/locks",
+          planned: true,
         },
         {
           key: "hosts",
@@ -91,7 +92,8 @@ export const navigationConfig: NavigationConfig = {
           key: "alerts",
           label: "Alerts",
           icon: <AlertOutlined />,
-          path: "/alerts", // TODO: #60
+          path: "/alerts",
+          planned: true,
         },
       ],
     },
@@ -103,19 +105,22 @@ export const navigationConfig: NavigationConfig = {
           key: "databases",
           label: "Databases & Tables",
           icon: <DatabaseOutlined />,
-          path: "/databases", // TODO: #63
+          path: "/databases",
+          planned: true,
         },
         {
           key: "storage",
           label: "Storage",
           icon: <DatabaseOutlined />,
-          path: "/storage", // TODO: #62
+          path: "/storage",
+          planned: true,
         },
         {
           key: "sql-editor",
           label: "SQL Editor",
           icon: <CodeOutlined />,
-          path: "/sql-editor", // TODO: #65
+          path: "/sql-editor",
+          planned: true,
         },
       ],
     },
@@ -127,13 +132,15 @@ export const navigationConfig: NavigationConfig = {
           key: "resource-groups",
           label: "Resource Groups",
           icon: <AppstoreOutlined />,
-          path: "/resource-groups", // TODO: #79
+          path: "/resource-groups",
+          planned: true,
         },
         {
           key: "workload-rules",
           label: "Workload Rules",
           icon: <SettingOutlined />,
-          path: "/workload-rules", // TODO: #79
+          path: "/workload-rules",
+          planned: true,
         },
       ],
     },
@@ -145,13 +152,15 @@ export const navigationConfig: NavigationConfig = {
           key: "recommendations",
           label: "Recommendations",
           icon: <AppstoreOutlined />,
-          path: "/recommendations", // TODO: #80
+          path: "/recommendations",
+          planned: true,
         },
         {
           key: "config-advisor",
           label: "Config Advisor",
           icon: <SettingOutlined />,
-          path: "/config-advisor", // TODO: #78
+          path: "/config-advisor",
+          planned: true,
         },
       ],
     },
@@ -163,25 +172,26 @@ export const navigationConfig: NavigationConfig = {
           key: "cluster",
           label: "Cluster",
           icon: <ClusterOutlined />,
-          path: "/cluster", // TODO: #58
+          path: "/cluster",
         },
         {
           key: "configuration",
           label: "Configuration",
           icon: <SettingOutlined />,
-          path: "/configuration", // TODO: #64
+          path: "/configuration",
         },
         {
           key: "backups",
           label: "Backups",
           icon: <AppstoreOutlined />,
-          path: "/backups", // TODO: #83
+          path: "/backups",
+          planned: true,
         },
         {
           key: "components",
           label: "Components",
           icon: <AppstoreOutlined />,
-          path: "/components", // TODO: #87 & #74
+          path: "/components",
         },
       ],
     },
@@ -193,19 +203,22 @@ export const navigationConfig: NavigationConfig = {
           key: "users",
           label: "Users & Roles",
           icon: <UserOutlined />,
-          path: "/users", // TODO: #46
+          path: "/users",
+          planned: true,
         },
         {
           key: "audit-log",
           label: "Audit Log",
           icon: <AppstoreOutlined />,
-          path: "/audit-log", // TODO: #46
+          path: "/audit-log",
+          planned: true,
         },
         {
           key: "settings",
           label: "Settings",
           icon: <SettingOutlined />,
-          path: "/settings", // TODO: alert channels, AI, archive, etc.
+          path: "/settings",
+          planned: true,
         },
       ],
     },

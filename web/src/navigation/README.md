@@ -10,6 +10,8 @@ The navigation system provides a structured, grouped navigation layout that orga
 - **Flexible routing**: Easy to add new pages and organize them into groups
 - **Active state detection**: Automatically determines which navigation item is active based on the current route
 - **Detail page support**: Partial URL matching for detail pages (e.g., `/query/123` selects the Queries item)
+- **Planned items**: Pages that are not implemented yet stay visible with a
+  `Soon` badge and are disabled, so they cannot be clicked
 
 ## Architecture
 
@@ -89,11 +91,17 @@ const group = getNavGroupForItem("queries"); // Returns the "monitoring" group
   label: "My Page",
   icon: <MyIcon />,
   path: "/my-page",
+  planned: true,
 }
 ```
 
-2. Update routing in `App.tsx` and `Layout.tsx`
-3. The navigation system will automatically show the new item
+2. Add the page component and route in `App.tsx`.
+3. Remove `planned: true` once the page is available. Without the flag the
+   item is clickable; with it the sidebar shows a `Soon` badge and the
+   menu item is disabled.
+
+The `planned` flag also makes the page's missing route explicit: no click
+handler is bound while the page is not implemented.
 
 ### Updating Active Page Detection
 
