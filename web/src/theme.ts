@@ -178,6 +178,7 @@ export function getSessionStateColors(mode: ThemeMode): Record<string, string> {
     "idle in transaction (aborted)": c.red,
     fastpath: c.primary,
     disabled: c.textSecondary,
+    blocked: c.red,
   };
 }
 
@@ -199,6 +200,7 @@ export function getDashboardStateIcons(mode: ThemeMode): Record<string, string> 
     active: c.green,
     idle: c.textSecondary,
     "idle in transaction": c.yellow,
+    blocked: c.red,
   };
 }
 

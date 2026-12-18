@@ -45,6 +45,7 @@ import (
 	"github.com/apache/cloudberry-command-center/internal/httpcsv"
 	"github.com/apache/cloudberry-command-center/internal/httpui"
 	"github.com/apache/cloudberry-command-center/internal/metrics"
+	"github.com/apache/cloudberry-command-center/internal/queryhistory"
 	"github.com/apache/cloudberry-command-center/internal/storage"
 	"github.com/apache/cloudberry-command-center/internal/uds"
 	"go.uber.org/zap"
@@ -404,6 +405,7 @@ func (app *AgentApp) RunCSVHandler() error {
 // RunUIHandler starts the HTTP server that serves the web UI and JSON API endpoints.
 func (app *AgentApp) RunUIHandler() error {
 	uiServer := httpui.NewServer(app.L(), app.getCoordinatorServer, app.actionServer, app.Config.ClusterID)
+	uiServer.SetHistoryService(queryhistory.NewService(app.Config))
 	uiAddr := fmt.Sprintf("[::1]:%d", app.Config.UIPort)
 	app.uiHttp = httpui.NewHTTPServer(uiAddr, uiServer)
 	if err := baseapp.Serve(app.uiHttp, app.L()); err != nil {

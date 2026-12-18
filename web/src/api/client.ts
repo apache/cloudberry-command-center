@@ -146,6 +146,83 @@ export function getSessionStats() {
   return get<SessionStatsResponse>("/api/stats/sessions");
 }
 
+export function getLocks() {
+  return get<LocksResponse>("/api/locks");
+}
+
+export interface QueryHistoryParams {
+  from?: string;
+  to?: string;
+  user?: string;
+  database?: string;
+  status?: string;
+  statKind?: string;
+  queryText?: string;
+  minDurationSec?: number;
+  maxDurationSec?: number;
+  showSystem?: boolean;
+  page?: number;
+  pageSize?: number;
+}
+
+export function getQueryHistory(params: QueryHistoryParams = {}) {
+  const q = new URLSearchParams();
+  if (params.from) q.set("from", params.from);
+  if (params.to) q.set("to", params.to);
+  if (params.user) q.set("user", params.user);
+  if (params.database) q.set("database", params.database);
+  if (params.status) q.set("status", params.status);
+  if (params.statKind) q.set("stat_kind", params.statKind);
+  if (params.queryText) q.set("q", params.queryText);
+  if (params.minDurationSec !== undefined) {
+    q.set("min_duration_sec", String(params.minDurationSec));
+  }
+  if (params.maxDurationSec !== undefined) {
+    q.set("max_duration_sec", String(params.maxDurationSec));
+  }
+  if (params.showSystem) q.set("show_system", "true");
+  if (params.page) q.set("page", String(params.page));
+  if (params.pageSize) q.set("page_size", String(params.pageSize));
+  const qs = q.toString();
+  return get<QueryHistoryResponse>(`/api/history/queries${qs ? "?" + qs : ""}`);
+}
+
+export interface QueryHistoryDetailParams {
+  ssid: number;
+  tmId: number;
+  ccnt: number;
+  collectTime: string;
+  queryId: string;
+  planId: string;
+  statKind: string;
+}
+
+export function getQueryHistoryDetail(params: QueryHistoryDetailParams) {
+  const q = new URLSearchParams({
+    ssid: String(params.ssid),
+    tm_id: String(params.tmId),
+    ccnt: String(params.ccnt),
+    collect_time: params.collectTime,
+    query_id: params.queryId,
+    plan_id: params.planId,
+  });
+  if (params.statKind) q.set("stat_kind", params.statKind);
+  return get<QueryHistoryDetailResponse>(`/api/history/query?${q.toString()}`);
+}
+
+export function getStorage() {
+  return get<StorageOverviewResponse>("/api/storage");
+}
+
+export function getDatabaseTree() {
+  return get<DatabaseTreeResponse>("/api/databases/tree");
+}
+
+export function getTableDetail(params: { database: string; schema: string; table: string }) {
+  const q = new URLSearchParams(params);
+  return get<TableDetailResponse>(`/api/databases/table?${q.toString()}`);
+}
+
 export function getExtensions(databaseName?: string) {
   const q = databaseName ? `?database_name=${encodeURIComponent(databaseName)}` : "";
   return get<ExtensionsResponse>(`/api/extensions${q}`);
@@ -558,6 +635,320 @@ export interface QueryResponse {
 
 export interface SessionStatsResponse {
   stats: SessionStat[];
+}
+
+export interface LockQueryKey {
+  ssid: number;
+  ccnt: number;
+}
+
+export interface LockTreeNode {
+  sessionId: number;
+  tmId: number;
+  pid: number;
+  user: string;
+  database: string;
+  host: string;
+  applicationName: string;
+  state: string;
+  blocked: boolean;
+  blockedBySessId: number;
+  blockedLevel: number;
+  waitSeconds: number;
+  waitMode: string;
+  lockedItem: string;
+  lockedMode: string;
+  queryText: string;
+  queryKey?: LockQueryKey;
+  children: LockTreeNode[];
+}
+
+export interface LockDetail {
+  database: string;
+  segmentId: number;
+  sessionId: number;
+  pid: number;
+  lockType: string;
+  relation: string;
+  schema: string;
+  relationOid: string;
+  mode: string;
+  granted: boolean;
+  transactionId: string;
+  virtualXid: string;
+  virtualTransaction: string;
+}
+
+export interface LocksResponse {
+  summary: {
+    blockedSessions: number;
+    blockingChains: number;
+    waitingLocks: number;
+    totalLocks: number;
+  };
+  tree: LockTreeNode[];
+  locks: LockDetail[];
+}
+
+export interface HistoryQuery {
+  clusterId: string;
+  hostname: string;
+  ssid: number;
+  tmId: number;
+  ccnt: number;
+  queryId: string;
+  planId: string;
+  user: string;
+  database: string;
+  rsgName: string;
+  statKind: string;
+  queryStatus: string;
+  startTime: string;
+  endTime: string;
+  collectTime: string;
+  completed: boolean;
+  queryText: string;
+  querySlices: number;
+  calls: number;
+  durationSeconds: number;
+  totalRunningSeconds: number;
+  totalRss: number;
+  totalSpillTotalBytes: number;
+  totalNtuples: number;
+  totalNloops: number;
+}
+
+export interface QueryHistoryDetail extends HistoryQuery {
+  planText: string;
+  planJson: string;
+  analyzeJson: string;
+  templateQueryText: string;
+  totalUserSeconds: number;
+  totalKernelSeconds: number;
+  totalVsize: number;
+  totalVmPeakKb: number;
+  totalReadBytes: number;
+  totalWriteBytes: number;
+  totalTupleCount: number;
+  totalFirstTuple: number;
+  totalStartup: number;
+  totalSpillFileCount: number;
+  totalSharedBlksHit: number;
+  totalSharedBlksRead: number;
+  totalTempBlksRead: number;
+  totalTempBlksWritten: number;
+  totalBlkReadTime: number;
+  totalBlkWriteTime: number;
+  minTime: number;
+  maxTime: number;
+  meanTime: number;
+  stddevTime: number;
+  totalTime: number;
+  totalSentTotalBytes: number;
+  totalReceiveTotalBytes: number;
+  totalStartupTime: number;
+  totalTotalCost: number;
+}
+
+export interface QueryHistoryResponse {
+  available: boolean;
+  message?: string;
+  queries: HistoryQuery[];
+  total: number;
+  page: number;
+  pageSize: number;
+}
+
+export interface QueryHistoryDetailResponse {
+  query: QueryHistoryDetail;
+}
+
+export interface StorageDatabase {
+  name: string;
+  sizeBytes: number;
+}
+
+export interface StorageSchema {
+  database: string;
+  schema: string;
+  tableBytes: number;
+  indexBytes: number;
+}
+
+export interface StorageTable {
+  database: string;
+  schema: string;
+  table: string;
+  oid: number;
+  tableBytes: number;
+  indexBytes: number;
+  dataBytes: number;
+  toastBytes: number;
+  additionalBytes: number;
+}
+
+export interface StorageSkewSegment {
+  segmentId: number;
+  rowCount: number;
+  sizeBytes: number;
+}
+
+export interface StorageSkew {
+  database: string;
+  schema: string;
+  table: string;
+  oid: number;
+  coefficient: number;
+  segments: StorageSkewSegment[];
+}
+
+export interface StorageWorkfileSegment {
+  segmentId: number;
+  hostname: string;
+  sizeBytes: number;
+  numFiles: number;
+}
+
+export interface StorageWorkfileQuery {
+  database: string;
+  pid: number;
+  ssid: number;
+  ccnt: number;
+  user: string;
+  queryText: string;
+  segmentId: number;
+  sizeBytes: number;
+  numFiles: number;
+}
+
+export interface HostFilesystem {
+  mountPoint: string;
+  device: string;
+  fsType: string;
+  totalBytes: number;
+  usedBytes: number;
+  freeBytes: number;
+  availableBytes: number;
+  usedPercent: number;
+}
+
+export interface HostFilesystemInfo {
+  hostname: string;
+  filesystems: HostFilesystem[];
+}
+
+export interface StorageOverviewResponse {
+  databases: StorageDatabase[];
+  schemas: StorageSchema[];
+  tables: StorageTable[];
+  skew: StorageSkew[];
+  workfileSegments: StorageWorkfileSegment[];
+  workfileQueries: StorageWorkfileQuery[];
+  collectedAt: string;
+  hostDisks: HostFilesystemInfo[];
+  hostDisksError?: string;
+}
+
+export interface TableObjectNode {
+  name: string;
+  oid: number;
+  relKind: string;
+  isPartition: boolean;
+}
+
+export interface SchemaObjectNode {
+  name: string;
+  tables: TableObjectNode[];
+}
+
+export interface DatabaseObjectNode {
+  name: string;
+  schemas: SchemaObjectNode[];
+}
+
+export interface DatabaseTreeResponse {
+  databases: DatabaseObjectNode[];
+  collectedAt: string;
+}
+
+export interface TableColumn {
+  position: number;
+  name: string;
+  dataType: string;
+  notNull: boolean;
+  defaultExpr: string;
+}
+
+export interface TableSegment {
+  segmentId: number;
+  hostname: string;
+  rowCount: number;
+  sizeBytes: number;
+}
+
+export interface TableIndex {
+  oid: number;
+  name: string;
+  isUnique: boolean;
+  isPrimary: boolean;
+  isValid: boolean;
+  definition: string;
+  sizeBytes: number;
+  scanCount: number;
+  tuplesRead: number;
+  tuplesFetched: number;
+}
+
+export interface TablePartition {
+  oid: number;
+  name: string;
+  level: number;
+  isLeaf: boolean;
+  bound: string;
+}
+
+export interface TableDetail {
+  database: string;
+  schema: string;
+  name: string;
+  oid: number;
+  owner: string;
+  relKind: string;
+  isPartition: boolean;
+  relTuples: number;
+  relPages: number;
+  distribution: string;
+  partitionKey: string;
+  partitionBound: string;
+  accessMethod: string;
+  storageType: string;
+  compression: string;
+  columns: TableColumn[];
+  ddl: string;
+  tableBytes: number;
+  indexBytes: number;
+  dataBytes: number;
+  toastBytes: number;
+  additionalBytes: number;
+  totalBytes: number;
+  rowEstimate: number;
+  deadTuples: number;
+  lastVacuum: string | null;
+  lastAutovacuum: string | null;
+  lastAnalyze: string | null;
+  lastAutoanalyze: string | null;
+  bloatActualPages: number;
+  bloatExpectedPages: number;
+  bloatRatioPercent: number;
+  bloatBytes: number;
+  bloatDiagnosis: string;
+  segments: TableSegment[];
+  indexes: TableIndex[];
+  partitions: TablePartition[];
+}
+
+export interface TableDetailResponse {
+  table: TableDetail;
 }
 
 export interface PgExtensionInfo {

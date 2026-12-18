@@ -588,6 +588,13 @@ func (bs *BackgroundStorage) GetHostsRunningQueries() ([]*storage.HostRunningQue
 	return bs.procfsStorage.GetHostsRunningQueries()
 }
 
+func (bs *BackgroundStorage) GetHostFilesystems() ([]*storage.HostFilesystemInfo, error) {
+	if bs.procfsStorage == nil {
+		return nil, fmt.Errorf("procfs storage is nil")
+	}
+	return bs.procfsStorage.GetHostFilesystems()
+}
+
 func (bs *BackgroundStorage) GetHostRunningQueries(hostname string) (*storage.HostRunningQueriesDetailInfo, error) {
 	if bs.procfsStorage == nil {
 		return nil, fmt.Errorf("procfs storage is nil")

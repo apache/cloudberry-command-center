@@ -80,7 +80,6 @@ export const navigationConfig: NavigationConfig = {
           label: "Locks",
           icon: <UnlockOutlined />,
           path: "/locks",
-          planned: true,
         },
         {
           key: "hosts",
@@ -106,14 +105,12 @@ export const navigationConfig: NavigationConfig = {
           label: "Databases & Tables",
           icon: <DatabaseOutlined />,
           path: "/databases",
-          planned: true,
         },
         {
           key: "storage",
           label: "Storage",
           icon: <DatabaseOutlined />,
           path: "/storage",
-          planned: true,
         },
         {
           key: "sql-editor",

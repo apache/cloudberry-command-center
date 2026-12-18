@@ -97,11 +97,28 @@ type (
 	}
 
 	HostStat struct {
-		LoadAvg  *HostLoadAvg
-		CPUUsage float64
+		LoadAvg     *HostLoadAvg
+		CPUUsage    float64
+		Filesystems []HostFilesystem
 	}
 
 	HostStatMap map[string]*HostStat
+
+	HostFilesystem struct {
+		MountPoint     string  `json:"mountPoint"`
+		Device         string  `json:"device"`
+		FSType         string  `json:"fsType"`
+		TotalBytes     uint64  `json:"totalBytes"`
+		UsedBytes      uint64  `json:"usedBytes"`
+		FreeBytes      uint64  `json:"freeBytes"`
+		AvailableBytes uint64  `json:"availableBytes"`
+		UsedPercent    float64 `json:"usedPercent"`
+	}
+
+	HostFilesystemInfo struct {
+		Hostname    string           `json:"hostname"`
+		Filesystems []HostFilesystem `json:"filesystems"`
+	}
 
 	HostRunningQueriesInfo struct {
 		HostName      string
@@ -932,6 +949,41 @@ func (p *ProcfsStorage) GetHostsRunningQueries() ([]*HostRunningQueriesInfo, err
 		}
 		seenHosts[hostname] = struct{}{}
 		result = append(result, byHost[hostname].result())
+	}
+	return result, nil
+}
+
+// GetHostFilesystems returns the latest mounted-filesystem usage reported by
+// each host agent in the procfs snapshots. Hosts without a response are
+// skipped; callers can compare this list with GetHostsRunningQueries to show
+// missing hosts.
+func (p *ProcfsStorage) GetHostFilesystems() ([]*HostFilesystemInfo, error) {
+	_, last, err := p.get5Min()
+	if err != nil {
+		return nil, fmt.Errorf("fail in get 5 min: %w", err)
+	}
+	if last == nil || len(last.hostStat) == 0 {
+		return make([]*HostFilesystemInfo, 0), nil
+	}
+
+	hostnames := make([]string, 0, len(last.hostStat))
+	for hostname, hostStat := range last.hostStat {
+		if hostStat == nil || len(hostStat.Filesystems) == 0 {
+			continue
+		}
+		hostnames = append(hostnames, hostname)
+	}
+	sort.Strings(hostnames)
+
+	result := make([]*HostFilesystemInfo, 0, len(hostnames))
+	for _, hostname := range hostnames {
+		filesystems := last.hostStat[hostname].Filesystems
+		copied := make([]HostFilesystem, len(filesystems))
+		copy(copied, filesystems)
+		result = append(result, &HostFilesystemInfo{
+			Hostname:    hostname,
+			Filesystems: copied,
+		})
 	}
 	return result, nil
 }
