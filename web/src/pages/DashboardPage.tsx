@@ -31,6 +31,7 @@ import { useLiveRefresh } from "../hooks/useLiveRefresh";
 import { getSessionStats, getSessions, type SessionStat } from "../api/client";
 import ErrorAlert from "../components/ErrorAlert";
 import { ClusterTrendsPanel } from "../components/MetricTrendCharts";
+import ClusterTopology from "../components/ClusterTopology";
 import SessionStateBadge from "../components/SessionStateBadge";
 import { useTheme } from "../contexts/ThemeContext";
 import { getDashboardStateIcons } from "../theme";
@@ -80,6 +81,8 @@ export default function DashboardPage() {
 
       <ErrorAlert error={stats.error} />
       <ErrorAlert error={recentSessions.error} />
+
+      <ClusterTopology />
 
       <ClusterTrendsPanel />
 
