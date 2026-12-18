@@ -664,9 +664,7 @@ func fillTablePartitions(ctx context.Context, conn *Connection, detail *TableDet
 		return fmt.Errorf("query table partitions: %w", err)
 	}
 	for _, row := range rows {
-		detail.Partitions = append(detail.Partitions, TablePartition{
-			OID: row.OID, Name: row.Name, Level: row.Level, IsLeaf: row.IsLeaf, Bound: row.Bound,
-		})
+		detail.Partitions = append(detail.Partitions, TablePartition(row))
 	}
 	return nil
 }

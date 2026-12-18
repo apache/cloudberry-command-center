@@ -305,14 +305,6 @@ func osSeverityFromCounts(failed, unknown, total int) string {
 	return "ok"
 }
 
-func osHostDetails(hosts []*osAdvisorHost, fn func(*osAdvisorHost) string) []ConfigAdvisorDetail {
-	result := make([]ConfigAdvisorDetail, 0, len(hosts))
-	for _, host := range hosts {
-		result = append(result, ConfigAdvisorDetail{Label: host.Hostname, Value: fn(host)})
-	}
-	return result
-}
-
 func osSharedMemoryCheck(hosts []*osAdvisorHost) ConfigAdvisorCheck {
 	failed, unknown := 0, 0
 	details := make([]ConfigAdvisorDetail, 0, len(hosts))
@@ -387,7 +379,7 @@ func osOvercommitCheck(hosts []*osAdvisorHost) ConfigAdvisorCheck {
 			failed++
 		}
 		if !ok && len(firstFix) == 0 {
-			firstFix = []string{fmt.Sprintf("vm.overcommit_memory = 2"), fmt.Sprintf("vm.overcommit_ratio = %d", recommendedRatio)}
+			firstFix = []string{"vm.overcommit_memory = 2", fmt.Sprintf("vm.overcommit_ratio = %d", recommendedRatio)}
 		}
 		details = append(details, ConfigAdvisorDetail{
 			Label: host.Hostname,
@@ -516,7 +508,7 @@ func osPortRangeCheck(hosts []*osAdvisorHost, ports []int) ConfigAdvisorCheck {
 		if !ok {
 			failed++
 		}
-		value := fmt.Sprintf("%s", strings.Join(fields, " "))
+		value := strings.Join(fields, " ")
 		if len(conflicts) > 0 {
 			value += fmt.Sprintf(" overlaps cluster ports: %s", strings.Join(conflicts, ", "))
 		}

@@ -121,7 +121,7 @@ func GetBackupHistory(ctx context.Context) (*BackupHistoryReport, error) {
 		return nil, err
 	}
 	dataDirs := make([]backupDataDirRow, 0)
-	if err := queryOnDB(ctx, currentDB, `SELECT current_setting('data_directory') AS data_directory`, &dataDirs); err != nil {
+	if err = queryOnDB(ctx, currentDB, `SELECT current_setting('data_directory') AS data_directory`, &dataDirs); err != nil {
 		return nil, fmt.Errorf("query coordinator data directory: %w", err)
 	}
 	if len(dataDirs) == 0 || dataDirs[0].DataDirectory == "" {
@@ -134,7 +134,7 @@ func GetBackupHistory(ctx context.Context) (*BackupHistoryReport, error) {
 		Backups:     make([]BackupRecord, 0),
 	}
 
-	if _, err := os.Stat(historyFile); err != nil {
+	if _, err = os.Stat(historyFile); err != nil {
 		if os.IsNotExist(err) {
 			report.Message = "No gpbackup history database was found. Run gpbackup to create it."
 			return report, nil
@@ -161,7 +161,7 @@ func loadBackupHistory(ctx context.Context, historyFile string) ([]BackupRecord,
 	if err != nil {
 		return nil, fmt.Errorf("open backup history database: %w", err)
 	}
-	defer db.Close()
+	defer func() { _ = db.Close() }()
 	db.SetMaxOpenConns(1)
 	_, _ = db.ExecContext(ctx, "PRAGMA busy_timeout = 2000")
 
@@ -169,7 +169,7 @@ func loadBackupHistory(ctx context.Context, historyFile string) ([]BackupRecord,
 	if err != nil {
 		return nil, fmt.Errorf("query backup history database: %w", err)
 	}
-	defer rows.Close()
+	defer func() { _ = rows.Close() }()
 
 	records := make([]BackupRecord, 0)
 	for rows.Next() {

@@ -27,15 +27,15 @@ import (
 )
 
 type Entry struct {
-	ID        string    `json:"id"`
-	Time      time.Time `json:"time"`
-	User      string    `json:"user"`
-	Role      string    `json:"role"`
-	Action    string    `json:"action"`
-	Target    string    `json:"target"`
-	Outcome   string    `json:"outcome"`
-	Status    int       `json:"status"`
-	ClientIP  string    `json:"clientIp"`
+	ID       string    `json:"id"`
+	Time     time.Time `json:"time"`
+	User     string    `json:"user"`
+	Role     string    `json:"role"`
+	Action   string    `json:"action"`
+	Target   string    `json:"target"`
+	Outcome  string    `json:"outcome"`
+	Status   int       `json:"status"`
+	ClientIP string    `json:"clientIp"`
 }
 
 // Logger keeps a bounded in-memory audit ring and optionally appends each
@@ -64,7 +64,7 @@ func (l *Logger) load() {
 	if err != nil {
 		return
 	}
-	defer file.Close()
+	defer func() { _ = file.Close() }()
 	scanner := bufio.NewScanner(file)
 	for scanner.Scan() {
 		var entry Entry
@@ -107,7 +107,7 @@ func (l *Logger) Append(entry Entry) error {
 	if err != nil {
 		return fmt.Errorf("open audit log: %w", err)
 	}
-	defer file.Close()
+	defer func() { _ = file.Close() }()
 	data, err := json.Marshal(entry)
 	if err != nil {
 		return fmt.Errorf("encode audit entry: %w", err)

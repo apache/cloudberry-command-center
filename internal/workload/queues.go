@@ -61,7 +61,7 @@ func ListQueues(ctx context.Context, pg config.PGConfig) ([]ResourceQueue, error
 	if err != nil {
 		return nil, fmt.Errorf("connect to coordinator database: %w", err)
 	}
-	defer conn.Close(context.Background())
+	defer func() { _ = conn.Close(context.Background()) }()
 
 	rows, err := conn.Query(ctx, `
 SELECT q.oid::bigint, q.rsqname::text,
@@ -82,7 +82,7 @@ ORDER BY q.rsqname`)
 	queues := make([]ResourceQueue, 0)
 	for rows.Next() {
 		var queue ResourceQueue
-		if err := rows.Scan(
+		if err = rows.Scan(
 			&queue.OID, &queue.Name, &queue.CountLimit, &queue.CostLimit, &queue.Overcommit,
 			&queue.IgnoreCostLimit, &queue.Usage.CountValue, &queue.Usage.CostValue,
 			&queue.Usage.MemoryLimit, &queue.Usage.MemoryValue, &queue.Usage.Waiters, &queue.Usage.Holders,
@@ -94,7 +94,7 @@ ORDER BY q.rsqname`)
 		queue.Attributes = make([]QueueAttribute, 0)
 		queues = append(queues, queue)
 	}
-	if err := rows.Err(); err != nil {
+	if err = rows.Err(); err != nil {
 		rows.Close()
 		return nil, fmt.Errorf("read resource queues: %w", err)
 	}
@@ -118,7 +118,7 @@ ORDER BY rolname`)
 	for roleRows.Next() {
 		var name string
 		var queueOID uint64
-		if err := roleRows.Scan(&name, &queueOID); err != nil {
+		if err = roleRows.Scan(&name, &queueOID); err != nil {
 			roleRows.Close()
 			return nil, fmt.Errorf("scan resource queue role: %w", err)
 		}
@@ -126,7 +126,7 @@ ORDER BY rolname`)
 			queues[index].Roles = append(queues[index].Roles, name)
 		}
 	}
-	if err := roleRows.Err(); err != nil {
+	if err = roleRows.Err(); err != nil {
 		roleRows.Close()
 		return nil, fmt.Errorf("read resource queue roles: %w", err)
 	}
