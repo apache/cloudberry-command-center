@@ -468,6 +468,7 @@ func (app *AgentApp) RunUIHandler() error {
 	uiServer.SetAlertsService(app.alertService)
 	uiServer.SetSQLEditorService(app.sqlEditorService)
 	uiServer.SetWorkloadRuleService(app.workloadRuleService)
+	uiServer.SetSettingsConfig(app.Config)
 	uiAddr := fmt.Sprintf("[::1]:%d", app.Config.UIPort)
 	app.uiHttp = httpui.NewHTTPServer(uiAddr, uiServer)
 	if app.Config.UITLS.Enabled {

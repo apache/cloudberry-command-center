@@ -206,7 +206,6 @@ export const navigationConfig: NavigationConfig = {
           label: "Settings",
           icon: <SettingOutlined />,
           path: "/settings",
-          planned: true,
         },
       ],
     },

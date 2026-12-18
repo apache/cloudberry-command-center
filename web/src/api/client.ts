@@ -1721,3 +1721,80 @@ export interface ExtensionConsistencyResponse {
 export function getExtensionConsistency() {
   return get<ExtensionConsistencyResponse>("/api/extensions/consistency-check");
 }
+
+// ---------------------------------------------------------------------------
+// Command Center settings (read-only)
+// ---------------------------------------------------------------------------
+
+export interface SettingsBuildInfo {
+  version: string;
+  revision?: string;
+  buildTime?: string;
+  goVersion: string;
+  vcsModified: boolean;
+}
+
+export interface SettingsInstanceInfo {
+  clusterId: string;
+  role: string;
+  uptimeSeconds: number;
+  uiPort: number;
+  grpcPort: number;
+  csvPort: number;
+  grpcListenAddress: string;
+  csvListenAddress: string;
+  build: SettingsBuildInfo;
+}
+
+export interface SettingsSecurityInfo {
+  authEnabled: boolean;
+  sessionTtlSeconds: number;
+  adminRoles: string[];
+  operatorRoles: string[];
+  auditLogLimit: number;
+  uiTlsEnabled: boolean;
+  grpcTlsEnabled: boolean;
+  grpcClientCertRequired: boolean;
+  csvTlsEnabled: boolean;
+}
+
+export interface SettingsMonitoringInfo {
+  procfsEnabled: boolean;
+  procfsRefreshSeconds: number;
+  procfsRetentionSeconds: number;
+  sessionRefreshSeconds: number;
+  queriesRefreshSeconds: number;
+  alertsEnabled: boolean;
+  alertEvaluationSeconds: number;
+  alertHistoryLimit: number;
+  alertRuleCount: number;
+  enabledAlertRuleCount: number;
+  workloadRulesEnabled: boolean;
+  workloadRuleEvaluationSeconds: number;
+  workloadRuleHistoryLimit: number;
+  workloadRuleCount: number;
+  workloadRuleEnabledCount: number;
+  workloadRuleDryRunCount: number;
+  workloadRuleEnforceCount: number;
+}
+
+export interface SettingsSQLEditorInfo {
+  enabled: boolean;
+  maxRows: number;
+  statementTimeoutSeconds: number;
+  historyLimit: number;
+  writeRoles: string[];
+}
+
+export interface SettingsResponse {
+  generatedAt: string;
+  readOnly: boolean;
+  instance: SettingsInstanceInfo;
+  security: SettingsSecurityInfo;
+  monitoring: SettingsMonitoringInfo;
+  sqlEditor: SettingsSQLEditorInfo;
+}
+
+export function getSettings() {
+  return get<SettingsResponse>("/api/settings");
+}

@@ -24,6 +24,7 @@ import { LiveUpdatesProvider } from "./contexts/LiveUpdatesContext";
 import LoginPage from "./pages/LoginPage";
 import AuditLogPage from "./pages/AuditLogPage";
 import UsersRolesPage from "./pages/UsersRolesPage";
+import SettingsPage from "./pages/SettingsPage";
 import AlertsPage from "./pages/AlertsPage";
 import SqlEditorPage from "./pages/SqlEditorPage";
 import WorkloadPage from "./pages/WorkloadPage";
@@ -76,6 +77,7 @@ export default function App() {
         <Route path="/backups" element={<BackupsPage />} />
         <Route path="/audit-log" element={<AuditLogPage />} />
         <Route path="/users" element={<UsersRolesPage />} />
+        <Route path="/settings" element={<SettingsPage />} />
         <Route path="/alerts" element={<AlertsPage />} />
         <Route path="/sql-editor" element={<SqlEditorPage />} />
         <Route path="/resource-groups" element={<WorkloadPage />} />

@@ -29,6 +29,7 @@ import (
 	"context"
 	"fmt"
 	"net/http"
+	"time"
 
 	pbm "github.com/apache/cloudberry-command-center/api/proto/agent_coordinator"
 	"github.com/apache/cloudberry-command-center/internal/alerts"
@@ -59,6 +60,8 @@ type Server struct {
 	alerts                *alerts.Service
 	sqlEditor             *sqleditor.Service
 	workloadRules         *workload.RuleService
+	settings              *settingsSnapshot
+	startedAt             time.Time
 }
 
 // NewServer creates a new UI server that delegates data retrieval to the given
@@ -74,6 +77,7 @@ func NewServer(
 		grpcServer:   grpcServer,
 		actionServer: actionServer,
 		clusterID:    clusterID,
+		startedAt:    time.Now(),
 		auditLog:     audit.NewLogger("", 1000),
 		resourceManager: func(ctx context.Context) (string, error) {
 			if grpcServer == nil {
@@ -138,6 +142,7 @@ func (s *Server) RegisterRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("/api/audit-log", s.handleGetAuditLog)
 	mux.HandleFunc("/api/roles", s.handleGetRoles)
 	mux.HandleFunc("/api/alerts", s.handleGetAlerts)
+	mux.HandleFunc("/api/settings", s.handleGetSettings)
 
 	// JSON API — action endpoints, role-gated and audit logged.
 	mux.HandleFunc("/api/action/terminate-session", s.withActionAudit("terminate-session", s.handleTerminateSession))
