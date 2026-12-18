@@ -28,6 +28,7 @@ import {
 import { useTheme } from "../contexts/ThemeContext";
 import { getColors, SIDEBAR_WIDTH, SIDEBAR_COLLAPSED_WIDTH, FONT_MONO } from "../theme";
 import { navigationConfig, getAllNavigationItems, getActiveNavItem } from "../navigation";
+import TimeRangeSelector from "./TimeRangeSelector";
 
 const { Sider, Content, Footer } = AntLayout;
 
@@ -241,12 +242,30 @@ export default function Layout() {
       >
         <Content
           style={{
-            padding: 24,
             minHeight: "calc(100vh - 48px)",
             background: c.bgMain,
           }}
         >
-          <Outlet />
+          {navigationConfig.topBarItems?.timeRange && (
+            <div
+              style={{
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "flex-end",
+                padding: "10px 24px",
+                borderBottom: `1px solid ${c.border}`,
+                background: c.bgMain,
+                position: "sticky",
+                top: 0,
+                zIndex: 8,
+              }}
+            >
+              <TimeRangeSelector />
+            </div>
+          )}
+          <div style={{ padding: 24 }}>
+            <Outlet />
+          </div>
         </Content>
         <Footer
           style={{
