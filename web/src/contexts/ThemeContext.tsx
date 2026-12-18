@@ -25,11 +25,11 @@ interface ThemeContextValue {
 }
 
 const ThemeContext = createContext<ThemeContextValue>({
-  mode: "dark",
+  mode: "light",
   toggle: () => {},
 });
 
-const STORAGE_KEY = "cloudberry-command-center-theme";
+const STORAGE_KEY = "cloudberry-command-center-theme-v2";
 
 function getInitialMode(): ThemeMode {
   try {
@@ -38,7 +38,7 @@ function getInitialMode(): ThemeMode {
   } catch {
     // localStorage may be unavailable
   }
-  return "dark";
+  return "light";
 }
 
 export function ThemeProvider({ children }: { children: ReactNode }) {

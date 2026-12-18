@@ -26,7 +26,7 @@ import {
   MoonOutlined,
 } from "@ant-design/icons";
 import { useTheme } from "../contexts/ThemeContext";
-import { getColors, SIDEBAR_WIDTH, SIDEBAR_COLLAPSED_WIDTH, FONT_MONO } from "../theme";
+import { getColors, SIDEBAR_WIDTH, SIDEBAR_COLLAPSED_WIDTH, FONT_UI } from "../theme";
 import { navigationConfig, getAllNavigationItems, getActiveNavItem } from "../navigation";
 import TimeRangeSelector from "./TimeRangeSelector";
 import LiveUpdatesControl from "./LiveUpdatesControl";
@@ -143,31 +143,42 @@ export default function Layout() {
           <div
             style={{
               flexShrink: 0,
-              padding: collapsed ? "20px 0" : "20px 16px",
+              padding: collapsed ? "14px 0" : "14px 16px 12px",
               textAlign: collapsed ? "center" : "left",
               borderBottom: `1px solid ${c.border}`,
-              marginBottom: 8,
+              marginBottom: 6,
               cursor: "pointer",
             }}
             onClick={() => navigate("/")}
           >
-            <span
-              style={{
-                color: c.cyan,
-                fontSize: collapsed ? 20 : 16,
-                fontWeight: 700,
-                fontFamily: FONT_MONO,
-                whiteSpace: "nowrap",
-                letterSpacing: collapsed ? 0 : 1,
-              }}
-            >
-              {collapsed ? "🐘" : (
-                <>
-                  <span style={{ display: "block" }}>Apache Cloudberry</span>
-                  <span style={{ display: "block", fontSize: 12, letterSpacing: 0 }}>Command Center</span>
-                </>
-              )}
-            </span>
+            {collapsed ? (
+              <img
+                src="/cloudberry-mark.svg"
+                alt="Apache Cloudberry"
+                style={{ width: 30, height: "auto", display: "inline-block" }}
+              />
+            ) : (
+              <>
+                <img
+                  src={mode === "dark" ? "/cloudberry-logo-dark.svg" : "/cloudberry-logo-light.svg"}
+                  alt="Apache Cloudberry"
+                  style={{ width: 172, maxWidth: "100%", height: "auto", display: "block" }}
+                />
+                <span
+                  style={{
+                    display: "block",
+                    marginTop: 6,
+                    color: c.textSecondary,
+                    fontSize: 11,
+                    fontFamily: FONT_UI,
+                    fontWeight: 500,
+                    letterSpacing: 0.2,
+                  }}
+                >
+                  Command Center
+                </span>
+              </>
+            )}
           </div>
 
           {/* Navigation menu: scrolls independently above the bottom controls */}
@@ -193,7 +204,6 @@ export default function Layout() {
               style={{
                 background: "transparent",
                 borderRight: "none",
-                fontFamily: FONT_MONO,
               }}
             />
           </div>
@@ -258,9 +268,10 @@ export default function Layout() {
                 display: "flex",
                 alignItems: "center",
                 justifyContent: "flex-end",
-                padding: "10px 24px",
+                minHeight: 48,
+                padding: "7px 20px",
                 borderBottom: `1px solid ${c.border}`,
-                background: c.bgMain,
+                background: c.bgCard,
                 position: "sticky",
                 top: 0,
                 zIndex: 8,
@@ -273,7 +284,7 @@ export default function Layout() {
               </Space>
             </div>
           )}
-          <div style={{ padding: 24 }}>
+          <div style={{ padding: "16px 20px 24px" }}>
             <Outlet />
           </div>
         </Content>
@@ -282,9 +293,9 @@ export default function Layout() {
             textAlign: "center",
             color: c.textSecondary,
             background: "transparent",
-            padding: "12px 24px",
-            fontFamily: FONT_MONO,
-            fontSize: 12,
+            padding: "10px 20px",
+            fontFamily: FONT_UI,
+            fontSize: 11,
             borderTop: `1px solid ${c.border}`,
           }}
         >

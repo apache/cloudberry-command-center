@@ -114,7 +114,7 @@ export default function WorkloadRulesPage() {
       <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(150px, 1fr))", gap: 12, marginBottom: 16 }}>
         <Stat label="Rules" value={summary?.total ?? 0} />
         <Stat label="Enabled" value={summary?.enabled ?? 0} />
-        <Stat label="Dry-run" value={summary?.dryRun ?? 0} color="#5ba4cf" />
+        <Stat label="Dry-run" value={summary?.dryRun ?? 0} color="#c2410c" />
         <Stat label="Enforce" value={summary?.enforce ?? 0} color="#d4915a" />
         <Stat label="Action history" value={summary?.events ?? history.length} />
         <Stat label="Errors" value={summary?.errors ?? 0} color={summary?.errors ? "#cf6b6b" : undefined} />

@@ -118,7 +118,7 @@ function UsersRolesContent() {
         <Stat label="Database roles" value={roles.length} />
         <Stat label="Can login" value={loginRoles.length} />
         <Stat label="Admin" value={admins.length} color="#d4a95a" />
-        <Stat label="Operator" value={operators.length} color="#5ba4cf" />
+        <Stat label="Operator" value={operators.length} color="#c2410c" />
         <Stat label="Basic (read-only)" value={basics.length} />
       </div>
 

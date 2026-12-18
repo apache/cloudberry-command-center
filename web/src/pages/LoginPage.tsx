@@ -22,7 +22,7 @@ import { LockOutlined, UserOutlined } from "@ant-design/icons";
 import { ApiError } from "../api/client";
 import { useAuth } from "../contexts/AuthContext";
 import { useTheme } from "../contexts/ThemeContext";
-import { getColors, FONT_MONO } from "../theme";
+import { getColors, FONT_UI } from "../theme";
 
 const { Title, Text } = Typography;
 
@@ -65,7 +65,7 @@ export default function LoginPage() {
     >
       <Card style={{ width: 400 }} styles={{ body: { padding: 32 } }}>
         <Space direction="vertical" size={6} style={{ width: "100%", marginBottom: 24 }}>
-          <Text style={{ color: colors.cyan, fontFamily: FONT_MONO, fontWeight: 700 }}>
+          <Text style={{ color: colors.brandOrange, fontFamily: FONT_UI, fontWeight: 700 }}>
             Apache Cloudberry
           </Text>
           <Title level={2} style={{ margin: 0 }}>
