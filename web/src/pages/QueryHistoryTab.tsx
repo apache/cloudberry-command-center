@@ -46,6 +46,9 @@ import {
 } from "../api/client";
 import ErrorAlert from "../components/ErrorAlert";
 import PlanText from "../components/PlanText";
+import PlanReplayPanel from "../components/PlanReplayPanel";
+import QueryDiagnosisPanel from "../components/QueryDiagnosisPanel";
+import { diagnosisSourceFromHistory } from "../diagnosis";
 import QueryStatusBadge from "../components/QueryStatusBadge";
 import { useTheme } from "../contexts/ThemeContext";
 import { useTimeRange } from "../contexts/TimeRangeContext";
@@ -202,6 +205,18 @@ function QueryHistoryDetailDrawer({
                 )}
               </Descriptions>
             </Card>
+
+            {query.ssid > 0 && (
+              <>
+                <QueryDiagnosisPanel
+                  source={diagnosisSourceFromHistory(detail)}
+                  ssid={query.ssid}
+                  ccnt={query.ccnt}
+                  completed
+                />
+                <PlanReplayPanel ssid={query.ssid} ccnt={query.ccnt} completed />
+              </>
+            )}
 
             <Card title="Plan" style={{ marginBottom: 16 }} size="small">
               {detail.planText ? (

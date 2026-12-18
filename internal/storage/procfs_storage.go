@@ -210,11 +210,10 @@ type (
 type ProcfsOption = func(*ProcfsStorage)
 
 const (
-	// defaultStoredPoints keeps ~6 minutes of history at the default 60s
-	// ProcfsRefreshInterval. All production consumers (GetHostsRunningQueries,
-	// GetQueryRunningMetrics, GetGpPidProcInfoRows, GetProcfsSessions) use
-	// get5Min, so 6 points provide a comfortable safety margin.
-	defaultStoredPoints           = 6
+	// defaultStoredPoints keeps roughly 30 minutes of history at the default
+	// 60s ProcfsRefreshInterval. The 5-minute baseline consumers still use
+	// get5Min, while Query Detail's plan replay reads the full retained window.
+	defaultStoredPoints           = 30
 	procfsQueryCoordinatorSliceID = int64(0)
 	procfsQuerySegmentSliceID     = utils.ProcfsQuerySegmentSliceID
 )

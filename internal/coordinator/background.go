@@ -581,6 +581,13 @@ func (bs *BackgroundStorage) GetQueryRunningMetrics(queryKey *pbc.QueryKey) ([]*
 	return bs.procfsStorage.GetQueryRunningMetrics(queryKey)
 }
 
+func (bs *BackgroundStorage) GetQueryRuntimeReplay(queryKey *pbc.QueryKey) (*storage.QueryRuntimeReplay, error) {
+	if bs.procfsStorage == nil {
+		return nil, fmt.Errorf("procfs storage is nil")
+	}
+	return bs.procfsStorage.GetQueryRuntimeReplay(queryKey)
+}
+
 func (bs *BackgroundStorage) GetHostsRunningQueries() ([]*storage.HostRunningQueriesInfo, error) {
 	if bs.procfsStorage == nil {
 		return nil, fmt.Errorf("procfs storage is nil")

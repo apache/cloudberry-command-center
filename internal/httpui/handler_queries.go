@@ -418,6 +418,62 @@ func (s *Server) handleGetQueryRunningMetrics(w http.ResponseWriter, r *http.Req
 	})
 }
 
+func (s *Server) handleGetQueryReplay(w http.ResponseWriter, r *http.Request, ssid int32, ccnt int32) {
+	replay, err := s.grpcServer.GetQueryRuntimeReplay(&pbc.QueryKey{Ssid: ssid, Ccnt: ccnt})
+	if err != nil {
+		s.logger.Errorf("UI GetQueryRuntimeReplay error: %v", err)
+		writeJSONError(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+
+	frames := make([]map[string]interface{}, 0, len(replay.Frames))
+	for _, frame := range replay.Frames {
+		cells := make([]map[string]interface{}, 0, len(frame.Cells))
+		var cpuTicks, rssBytes, spillBytes, readBytes, writeBytes int64
+		for _, cell := range frame.Cells {
+			metrics := cell.RuntimeMetrics
+			cpuTicks += metrics.GetUtime() + metrics.GetStime()
+			rssBytes += metrics.GetVmRss()
+			spillBytes += metrics.GetProcSpill().GetSize()
+			readBytes += metrics.GetProcIo().GetReadBytes()
+			writeBytes += metrics.GetProcIo().GetWriteBytes()
+			cells = append(cells, map[string]interface{}{
+				"sliceId":        cell.SliceID,
+				"segindex":       cell.Segindex,
+				"runtimeMetrics": convertRuntimeMetrics(metrics),
+			})
+		}
+		frames = append(frames, map[string]interface{}{
+			"time":        frame.Time,
+			"cells":       cells,
+			"dataQuality": convertDataQuality(frame.DataQuality),
+			"total": map[string]interface{}{
+				"cpuTicks":   cpuTicks,
+				"rssBytes":   rssBytes,
+				"spillBytes": spillBytes,
+				"readBytes":  readBytes,
+				"writeBytes": writeBytes,
+				"cellCount":  len(cells),
+			},
+		})
+	}
+
+	response := map[string]interface{}{
+		"available":  len(frames) > 0,
+		"queryKey":   map[string]interface{}{"ssid": ssid, "ccnt": ccnt},
+		"frames":     frames,
+		"sliceIds":   replay.SliceIDs,
+		"segindexes": replay.Segindexes,
+	}
+	if len(frames) > 0 {
+		response["firstSample"] = replay.FirstSample
+		response["lastSample"] = replay.LastSample
+	} else {
+		response["message"] = "No retained procfs snapshots were found for this query. Replay covers the in-memory procfs window only."
+	}
+	writeJSON(w, http.StatusOK, response)
+}
+
 // handleGetQuery handles GET /api/query/{ssid}/{ccnt}
 func (s *Server) handleGetQuery(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodGet {
@@ -448,6 +504,10 @@ func (s *Server) handleGetQuery(w http.ResponseWriter, r *http.Request) {
 	}
 	if len(parts) >= 3 && parts[2] == "running-metrics" {
 		s.handleGetQueryRunningMetrics(w, r, int32(ssid), int32(ccnt))
+		return
+	}
+	if len(parts) >= 3 && parts[2] == "replay" {
+		s.handleGetQueryReplay(w, r, int32(ssid), int32(ccnt))
 		return
 	}
 

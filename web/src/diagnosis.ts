@@ -1,0 +1,448 @@
+/*
+ * Licensed to the Apache Software Foundation (ASF) under one or more
+ * contributor license agreements. See the NOTICE file distributed
+ * with this work for additional information regarding copyright
+ * ownership. The ASF licenses this file to You under the Apache
+ * License, Version 2.0 (the "License"); you may not use this file
+ * except in compliance with the License. You may obtain a copy of the
+ * License at
+ *
+ *    http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or
+ * implied. See the License for the specific language governing
+ * permissions and limitations under the License.
+ */
+
+import type {
+  QueryHistoryDetail,
+  QueryInfo,
+  QueryRuntimeReplayResponse,
+  SegmentMetricsInfo,
+} from "./api/client";
+import { tableBrowserPath } from "./tableLinks";
+
+export type DiagnosisSeverity = "critical" | "warning" | "info";
+
+export interface DiagnosisLink {
+  label: string;
+  to: string;
+}
+
+export interface DiagnosisFinding {
+  id: string;
+  category: "spill" | "skew" | "wait" | "motion" | "cpu";
+  severity: DiagnosisSeverity;
+  title: string;
+  summary: string;
+  evidence: string[];
+  suggestion: string;
+  links: DiagnosisLink[];
+}
+
+export interface ReplayHotspot {
+  sliceId: number;
+  label: string;
+  cpuTicks: number;
+  sharePercent: number;
+}
+
+export interface DiagnosisReport {
+  findings: DiagnosisFinding[];
+  hotspots: ReplayHotspot[];
+  frameTime?: string;
+  expectedSegments: number | null;
+  observedSegments: number[];
+  notEvaluated: string[];
+}
+
+export interface QueryDiagnosisSource {
+  queryText: string;
+  database: string;
+  planText: string;
+  analyzeText: string;
+  status: string;
+  durationSeconds: number;
+  userSeconds: number;
+  kernelSeconds: number;
+  spillBytes: number;
+  spillFiles: number;
+  totalTupleCount: number;
+  totalNtuples: number;
+  totalNloops: number;
+  querySlices: number;
+  networkSentBytes: number;
+  blockedBySessId: number;
+  waitMode: string;
+  waitEventType: string;
+  waitEvent: string;
+  rsgName: string;
+  segmentMetrics: SegmentMetricsInfo[];
+}
+
+function numberOrZero(value: unknown): number {
+  return typeof value === "number" && Number.isFinite(value) ? value : 0;
+}
+
+export function diagnosisSourceFromQuery(query: QueryInfo): QueryDiagnosisSource {
+  const metrics = query.metrics;
+  const systemStat = metrics?.systemStat;
+  const instrumentation = metrics?.instrumentation;
+  let spillBytes = numberOrZero(metrics?.spill?.totalBytes);
+  let spillFiles = numberOrZero(metrics?.spill?.fileCount);
+  const segments = query.segmentMetrics ?? [];
+  if (spillBytes === 0) {
+    for (const segment of segments) {
+      spillBytes += numberOrZero(segment.metrics?.spill?.totalBytes);
+      spillFiles += numberOrZero(segment.metrics?.spill?.fileCount);
+    }
+  }
+  return {
+    queryText: query.queryText ?? "",
+    database: query.database ?? "",
+    planText: query.queryInfo?.planText ?? "",
+    analyzeText: query.queryInfo?.analyzeText ?? "",
+    status: query.status ?? "",
+    durationSeconds: numberOrZero(query.queryDurationSeconds),
+    userSeconds: numberOrZero(systemStat?.userTimeSeconds ?? instrumentation?.total),
+    kernelSeconds: numberOrZero(systemStat?.kernelTimeSeconds),
+    spillBytes,
+    spillFiles,
+    totalTupleCount: numberOrZero(instrumentation?.tuplecount),
+    totalNtuples: numberOrZero(instrumentation?.ntuples),
+    totalNloops: numberOrZero(instrumentation?.nloops),
+    querySlices: numberOrZero(query.slices),
+    networkSentBytes: numberOrZero(metrics?.networkSent ?? instrumentation?.sent?.totalBytes),
+    blockedBySessId: numberOrZero(query.blockedBySessId),
+    waitMode: query.waitMode ?? "",
+    waitEventType: query.waitEventType ?? "",
+    waitEvent: query.waitEvent ?? "",
+    rsgName: query.rsgName ?? "",
+    segmentMetrics: segments,
+  };
+}
+
+export function diagnosisSourceFromHistory(detail: QueryHistoryDetail): QueryDiagnosisSource {
+  return {
+    queryText: detail.queryText ?? "",
+    database: detail.database ?? "",
+    planText: detail.planText ?? "",
+    analyzeText: detail.analyzeJson ?? "",
+    status: detail.queryStatus ?? "",
+    durationSeconds: numberOrZero(detail.durationSeconds),
+    userSeconds: numberOrZero(detail.totalUserSeconds),
+    kernelSeconds: numberOrZero(detail.totalKernelSeconds),
+    spillBytes: numberOrZero(detail.totalSpillTotalBytes),
+    spillFiles: numberOrZero(detail.totalSpillFileCount),
+    totalTupleCount: numberOrZero(detail.totalTupleCount),
+    totalNtuples: numberOrZero(detail.totalNtuples),
+    totalNloops: numberOrZero(detail.totalNloops),
+    querySlices: numberOrZero(detail.querySlices),
+    networkSentBytes: numberOrZero(detail.totalSentTotalBytes),
+    blockedBySessId: 0,
+    waitMode: "",
+    waitEventType: "",
+    waitEvent: "",
+    rsgName: detail.rsgName ?? "",
+    segmentMetrics: [],
+  };
+}
+
+function formatBytes(value: number): string {
+  if (value >= 1073741824) return `${(value / 1073741824).toFixed(2)} GB`;
+  if (value >= 1048576) return `${(value / 1048576).toFixed(2)} MB`;
+  if (value >= 1024) return `${(value / 1024).toFixed(2)} KB`;
+  return `${value} B`;
+}
+
+function formatPercent(value: number): string {
+  return `${(value * 100).toFixed(1)}%`;
+}
+
+function cellCPU(cell: { runtimeMetrics: { utime: number; stime: number } | null }): number {
+  return numberOrZero(cell.runtimeMetrics?.utime) + numberOrZero(cell.runtimeMetrics?.stime);
+}
+
+function parseExpectedSegments(planText: string): number | null {
+  const match = planText.match(/segments:\s*(\d+)/i);
+  if (!match?.[1]) return null;
+  const value = Number(match[1]);
+  return Number.isFinite(value) && value > 0 ? value : null;
+}
+
+function planSliceLabels(planText: string): Map<number, string> {
+  const labels = new Map<number, string>();
+  for (const line of planText.split(/\r?\n/)) {
+    const match = line.match(/slice\s*(\d+)/i);
+    if (!match?.[1]) continue;
+    const sliceId = Number(match[1]);
+    if (!Number.isFinite(sliceId) || labels.has(sliceId)) continue;
+    const label = line
+      .split(/\(slice/i)[0]
+      ?.replace(/^\s*(?:->\s*)?/, "")
+      .replace(/\(cost=.*$/i, "")
+      .trim();
+    if (label) labels.set(sliceId, label);
+  }
+  return labels;
+}
+
+export function findTableFromPlan(planText: string): { schema: string; table: string } | null {
+  const match = planText.match(
+    /(?:Seq Scan|Index Scan|Index Only Scan|Bitmap Heap Scan)[^\n]*?\bon\s+([A-Za-z_"][\w$".]*)/i,
+  );
+  if (!match?.[1]) return null;
+  const parts = match[1].replace(/"/g, "").split(".");
+  if (parts.length >= 2) return { schema: parts[0] ?? "public", table: parts[1] ?? "" };
+  return { schema: "public", table: parts[0] ?? "" };
+}
+
+function tableLink(source: QueryDiagnosisSource, planText: string): DiagnosisLink[] {
+  const table = findTableFromPlan(planText);
+  if (!table?.table || !source.database) return [];
+  return [
+    {
+      label: `Open table ${table.schema}.${table.table}`,
+      to: tableBrowserPath(source.database, table.schema, table.table),
+    },
+  ];
+}
+
+function latestFrame(replay: QueryRuntimeReplayResponse | null | undefined) {
+  if (!replay || replay.frames.length === 0) return null;
+  return replay.frames[replay.frames.length - 1] ?? null;
+}
+
+function replayHotspots(
+  replay: QueryRuntimeReplayResponse | null | undefined,
+  planText: string,
+): ReplayHotspot[] {
+  const frame = latestFrame(replay);
+  if (!frame) return [];
+  const bySlice = new Map<number, number>();
+  for (const cell of frame.cells) {
+    bySlice.set(cell.sliceId, (bySlice.get(cell.sliceId) ?? 0) + cellCPU(cell));
+  }
+  const total = Array.from(bySlice.values()).reduce((sum, value) => sum + value, 0);
+  if (total <= 0) return [];
+  const labels = planSliceLabels(planText);
+  return Array.from(bySlice.entries())
+    .sort((left, right) => right[1] - left[1])
+    .map(([sliceId, cpuTicks]) => ({
+      sliceId,
+      cpuTicks,
+      sharePercent: (cpuTicks / total) * 100,
+      label: labels.get(sliceId) ?? `slice ${sliceId}`,
+    }));
+}
+
+function spillFinding(
+  source: QueryDiagnosisSource,
+  replay: QueryRuntimeReplayResponse | null | undefined,
+): DiagnosisFinding | null {
+  const frame = latestFrame(replay);
+  const replaySpill = replay?.frames.reduce((max, item) => Math.max(max, item.total.spillBytes), 0) ?? 0;
+  const spillBytes = Math.max(source.spillBytes, replaySpill);
+  if (spillBytes <= 0) return null;
+  const spillFiles = Math.max(source.spillFiles, frame?.cells.reduce((sum, cell) => sum + numberOrZero(cell.runtimeMetrics?.procSpill?.files), 0) ?? 0);
+  const severity: DiagnosisSeverity =
+    spillBytes >= 1073741824 ? "critical" : spillBytes >= 10485760 ? "warning" : "info";
+  return {
+    id: "diagnosis-spill",
+    category: "spill",
+    severity,
+    title: "Spill to workfiles detected",
+    summary: `The query spilled ${formatBytes(spillBytes)} across ${spillFiles} file${spillFiles === 1 ? "" : "s"}.`,
+    evidence: [
+      `Spill total: ${formatBytes(spillBytes)} (${spillFiles} file${spillFiles === 1 ? "" : "s"}).`,
+      replaySpill > 0
+        ? `Peak retained procfs spill: ${formatBytes(replaySpill)}.`
+        : "Spill is reported by the query metrics.",
+    ],
+    suggestion: "Review statement_mem and the resource group memory limit; inspect the plan for the operator producing the workfiles.",
+    links: [
+      { label: "Open Configuration", to: "/configuration" },
+      { label: "Open Config Advisor", to: "/config-advisor" },
+    ],
+  };
+}
+
+function segmentRowSkewFinding(source: QueryDiagnosisSource): DiagnosisFinding | null {
+  if (source.segmentMetrics.length < 2) return null;
+  const rows = source.segmentMetrics
+    .map((segment) => ({
+      segindex: segment.segmentKey?.segindex,
+      rows: numberOrZero(segment.metrics?.instrumentation?.tuplecount),
+    }))
+    .filter((item) => item.segindex !== undefined && item.rows > 0);
+  if (rows.length < 2) return null;
+  const total = rows.reduce((sum, item) => sum + item.rows, 0);
+  let max = rows[0];
+  if (!max) return null;
+  for (const item of rows.slice(1)) {
+    if (item.rows > max.rows) max = item;
+  }
+  if (total <= 0) return null;
+  const ratio = max.rows / (total / rows.length);
+  if (ratio < 2) return null;
+  return {
+    id: "diagnosis-segment-rows",
+    category: "skew",
+    severity: "warning",
+    title: "Processing skew across segments",
+    summary: `Segment ${max.segindex} processed ${max.rows.toLocaleString()} reported tuples (${ratio.toFixed(1)}× the ${rows.length}-segment average).`,
+    evidence: [
+      `Segments ${rows.map((item) => item.segindex).join(", ")} reported rows.`,
+      `Largest segment: ${max.segindex} with ${max.rows.toLocaleString()} tuples; average ${Math.round(total / rows.length).toLocaleString()}.`,
+    ],
+    suggestion: "Check the distribution key and data distribution for the tables in this query.",
+    links: tableLink(source, source.planText),
+  };
+}
+
+function replayCPUSkewFinding(
+  source: QueryDiagnosisSource,
+  replay: QueryRuntimeReplayResponse | null | undefined,
+  expectedSegments: number | null,
+): DiagnosisFinding | null {
+  const frame = latestFrame(replay);
+  if (!frame) return null;
+  const bySegment = new Map<number, number>();
+  for (const cell of frame.cells) {
+    if (cell.segindex < 0) continue;
+    bySegment.set(cell.segindex, (bySegment.get(cell.segindex) ?? 0) + cellCPU(cell));
+  }
+  if (bySegment.size === 0) return null;
+  const total = Array.from(bySegment.values()).reduce((sum, value) => sum + value, 0);
+  if (total <= 0) return null;
+  const [segindex, cpuTicks] = Array.from(bySegment.entries()).sort((left, right) => right[1] - left[1])[0] ?? [];
+  if (segindex === undefined || cpuTicks === undefined) return null;
+  const targetSegments = expectedSegments ?? bySegment.size;
+  if (targetSegments < 2) return null;
+  const average = total / targetSegments;
+  if (average <= 0) return null;
+  const ratio = cpuTicks / average;
+  if (ratio < 2) return null;
+  return {
+    id: "diagnosis-segment-cpu-skew",
+    category: "skew",
+    severity: "warning",
+    title: "CPU skew across segments",
+    summary: `Segment ${segindex} handled ${formatPercent(cpuTicks / total)} of worker CPU (${ratio.toFixed(1)}× the ${targetSegments}-segment average).`,
+    evidence: [
+      `Observed ${bySegment.size} of ${targetSegments} expected segment${targetSegments === 1 ? "" : "s"} in the latest replay frame.`,
+      `segment ${segindex}: ${cpuTicks} CPU ticks; worker total ${total} ticks.`,
+    ],
+    suggestion: "Check the distribution key and current data distribution for the largest table in this query.",
+    links: tableLink(source, source.planText),
+  };
+}
+
+function waitFinding(source: QueryDiagnosisSource): DiagnosisFinding | null {
+  if (source.blockedBySessId > 0) {
+    return {
+      id: "diagnosis-lock-wait",
+      category: "wait",
+      severity: "warning",
+      title: "Blocked on a lock",
+      summary: `The query is blocked by session ${source.blockedBySessId}.`,
+      evidence: [
+        `blockedBySessId=${source.blockedBySessId}`,
+        `waitMode=${source.waitMode || "—"}, waitEvent=${source.waitEvent || "—"}`,
+      ],
+      suggestion: "Inspect the blocking session and the lock chain before terminating anything.",
+      links: [{ label: "Open Locks", to: "/locks" }],
+    };
+  }
+  const parts = [source.waitMode, source.waitEventType, source.waitEvent].filter(Boolean);
+  if (parts.length === 0) return null;
+  return {
+    id: "diagnosis-type-wait",
+    category: "wait",
+    severity: "info",
+    title: "Wait event observed",
+    summary: `The query reports ${parts.join(" / ")}.`,
+    evidence: parts.map((part) => `wait signal: ${part}`),
+    suggestion: "Check whether the query is waiting for a lock, resource group slot, network or client.",
+    links: [{ label: "Open Locks", to: "/locks" }],
+  };
+}
+
+function lowCPUFinding(source: QueryDiagnosisSource): DiagnosisFinding | null {
+  if (source.status === "QUERY_STATUS_CANCELED" || source.status === "QUERY_STATUS_ERROR") return null;
+  if (source.durationSeconds < 5) return null;
+  const cpuSeconds = source.userSeconds + source.kernelSeconds;
+  const ratio = cpuSeconds / source.durationSeconds;
+  if (ratio >= 0.05) return null;
+  return {
+    id: "diagnosis-low-cpu",
+    category: "cpu",
+    severity: "info",
+    title: "Most elapsed time was not CPU",
+    summary: `CPU time was ${cpuSeconds.toFixed(2)}s over ${source.durationSeconds.toFixed(1)}s elapsed (${formatPercent(ratio)}).`,
+    evidence: [
+      `user=${source.userSeconds.toFixed(2)}s, kernel=${source.kernelSeconds.toFixed(2)}s, elapsed=${source.durationSeconds.toFixed(1)}s.`,
+      "A large non-CPU share can come from locks, resource group queueing, network/client waits or intentional sleeps.",
+    ],
+    suggestion: "Check Locks, resource group queueing, wait events and the query text before blaming the plan.",
+    links: [
+      { label: "Open Locks", to: "/locks" },
+      { label: "Open Queries", to: "/queries" },
+    ],
+  };
+}
+
+function motionFinding(source: QueryDiagnosisSource): DiagnosisFinding | null {
+  const line = source.planText
+    .split(/\r?\n/)
+    .map((value) => value.trim())
+    .find((value) => /Broadcast Motion/i.test(value));
+  if (!line) return null;
+  return {
+    id: "diagnosis-broadcast-motion",
+    category: "motion",
+    severity: "info",
+    title: "Broadcast Motion in plan",
+    summary: "The plan contains a Broadcast Motion.",
+    evidence: [line.length > 400 ? `${line.slice(0, 397)}…` : line],
+    suggestion: "Check the build-side size, join order and row statistics; a large broadcast multiplies interconnect traffic.",
+    links: [
+      { label: "Open Recommendations", to: "/recommendations" },
+      ...tableLink(source, source.planText),
+    ],
+  };
+}
+
+export function diagnoseQuery(
+  source: QueryDiagnosisSource,
+  replay: QueryRuntimeReplayResponse | null | undefined,
+): DiagnosisReport {
+  const expectedSegments = parseExpectedSegments(source.planText);
+  const frame = latestFrame(replay);
+  const observedSegments = frame
+    ? Array.from(new Set(frame.cells.filter((cell) => cell.segindex >= 0).map((cell) => cell.segindex))).sort(
+        (left, right) => left - right,
+      )
+    : [];
+  const findings = [
+    spillFinding(source, replay),
+    segmentRowSkewFinding(source),
+    replayCPUSkewFinding(source, replay, expectedSegments),
+    waitFinding(source),
+    lowCPUFinding(source),
+    motionFinding(source),
+  ].filter((finding): finding is DiagnosisFinding => finding !== null);
+  const order: Record<DiagnosisSeverity, number> = { critical: 0, warning: 1, info: 2 };
+  findings.sort((left, right) => order[left.severity] - order[right.severity]);
+  const notEvaluated = ["Per-node estimated-vs-actual rows: structured EXPLAIN ANALYZE data is not available."];
+  return {
+    findings,
+    hotspots: replayHotspots(replay, source.planText),
+    frameTime: frame?.time,
+    expectedSegments,
+    observedSegments,
+    notEvaluated,
+  };
+}
