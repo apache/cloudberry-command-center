@@ -53,6 +53,7 @@ import (
 	"github.com/apache/cloudberry-command-center/internal/sqleditor"
 	"github.com/apache/cloudberry-command-center/internal/storage"
 	"github.com/apache/cloudberry-command-center/internal/uds"
+	"github.com/apache/cloudberry-command-center/internal/workload"
 	"go.uber.org/zap"
 
 	"github.com/prometheus/client_golang/prometheus"
@@ -72,6 +73,7 @@ type AgentApp struct {
 	authManager          *authn.Manager
 	alertService         *alerts.Service
 	sqlEditorService     *sqleditor.Service
+	workloadRuleService  *workload.RuleService
 	filelock             *flock.Flock
 }
 
@@ -353,12 +355,13 @@ func NewApp(
 	}
 	s := gogrpc.NewServer(serverOptions...)
 	agentApp := &AgentApp{
-		App:              baseApp,
-		Config:           config,
-		GrpcServer:       s,
-		authManager:      authn.NewManager(config.Auth.SessionSecret, config.Auth.SessionTTL),
-		alertService:     alerts.NewService(config.Alerts, baseApp.L()),
-		sqlEditorService: sqleditor.NewService(config.SQLEditor, config.CoordinatorConnection, baseApp.L()),
+		App:                 baseApp,
+		Config:              config,
+		GrpcServer:          s,
+		authManager:         authn.NewManager(config.Auth.SessionSecret, config.Auth.SessionTTL),
+		alertService:        alerts.NewService(config.Alerts, baseApp.L()),
+		sqlEditorService:    sqleditor.NewService(config.SQLEditor, config.CoordinatorConnection, baseApp.L()),
+		workloadRuleService: workload.NewRuleService(config.WorkloadRules, baseApp.L()),
 	}
 	if config.Role == "segment" {
 		agentApp.SetQIServer = &grpc.SetQueryInfoServer{Logger: baseApp.L(), LogWorkAmount: config.SegmentLogWorkAmount, RQStorage: backgroundStorage.RQStorage, SessionsStorage: backgroundStorage.SessionStorage}
@@ -464,6 +467,7 @@ func (app *AgentApp) RunUIHandler() error {
 	uiServer.SetAuthManager(app.authManager)
 	uiServer.SetAlertsService(app.alertService)
 	uiServer.SetSQLEditorService(app.sqlEditorService)
+	uiServer.SetWorkloadRuleService(app.workloadRuleService)
 	uiAddr := fmt.Sprintf("[::1]:%d", app.Config.UIPort)
 	app.uiHttp = httpui.NewHTTPServer(uiAddr, uiServer)
 	if app.Config.UITLS.Enabled {
@@ -738,6 +742,7 @@ func Run(ctx context.Context, configFile string) error {
 		ctxC, ctxF := context.WithCancel(ctx)
 		defer ctxF()
 		agentApp.RunAlerts(ctxC)
+		agentApp.RunWorkloadRules(ctxC)
 		if err = coordinator.InitBG(ctxC, logger, coordinatorSentinel, cfg, backgroundStorage); err != nil {
 			logger.Fatal(err.Error())
 			return err

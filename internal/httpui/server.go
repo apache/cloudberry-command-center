@@ -39,6 +39,7 @@ import (
 	"github.com/apache/cloudberry-command-center/internal/queryhistory"
 	"github.com/apache/cloudberry-command-center/internal/recommendations"
 	"github.com/apache/cloudberry-command-center/internal/sqleditor"
+	"github.com/apache/cloudberry-command-center/internal/workload"
 	"go.uber.org/zap"
 )
 
@@ -57,6 +58,7 @@ type Server struct {
 	auditLog              *audit.Logger
 	alerts                *alerts.Service
 	sqlEditor             *sqleditor.Service
+	workloadRules         *workload.RuleService
 }
 
 // NewServer creates a new UI server that delegates data retrieval to the given
@@ -146,6 +148,8 @@ func (s *Server) RegisterRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("/api/sql/meta", s.handleGetSQLMeta)
 	mux.HandleFunc("/api/sql/history", s.handleGetSQLHistory)
 	mux.HandleFunc("/api/sql/execute", s.handleSQLExecute)
+	mux.HandleFunc("/api/workload/queues", s.handleGetWorkloadQueues)
+	mux.HandleFunc("/api/workload/rules", s.handleGetWorkloadRules)
 
 	// Static files — SPA fallback
 	mux.Handle("/", spaHandler())
