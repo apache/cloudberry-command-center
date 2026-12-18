@@ -51,11 +51,20 @@ EOF
 "$root/devbin/cloudberry-command-center" --config-path "$PWD" > agent.log 2>&1 &
 agent_pid=$!
 trap 'kill "$agent_pid" 2>/dev/null || true; wait "$agent_pid" 2>/dev/null || true' EXIT
+# Authentication is enabled by default. Log in as the database role running
+# this script (gpadmin in CI, a member of the default admin_roles) and use the
+# session cookie for the API checks below.
+cookie_jar="$PWD/cookies.txt"
+login_payload=$(printf '{"username":"%s","password":""}' "$(id -un)")
 # A successful process start alone does not establish database connectivity.
 # This endpoint goes through the coordinator gRPC service to the real catalog.
 for attempt in {1..60}; do
   kill -0 "$agent_pid"
-  if curl --noproxy '*' --fail --silent --max-time 5 'http://[::1]:1441/api/databases' > databases.json; then
+  if curl --noproxy '*' --fail --silent --max-time 5 \
+      -c "$cookie_jar" -H 'Content-Type: application/json' \
+      -d "$login_payload" 'http://[::1]:1441/api/auth/login' > login.json \
+    && curl --noproxy '*' --fail --silent --max-time 5 \
+      -b "$cookie_jar" 'http://[::1]:1441/api/databases' > databases.json; then
     if python3 -c 'import json; assert "postgres" in json.load(open("databases.json"))["databases"]'; then
       curl --noproxy '*' --fail --silent --max-time 5 'http://[::1]:1441/' > index.html
       grep -q '<html' index.html
