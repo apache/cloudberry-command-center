@@ -85,6 +85,10 @@ impossible or wrong for the file, and document the reason next to it.
             <exclude>web/package-lock.json</exclude>
             <exclude>web/tsconfig*.json</exclude>
             <exclude>web/public/vite.svg</exclude>
+            <!-- Official Apache Cloudberry logo assets; excluded from RAT like vite.svg. -->
+            <exclude>web/public/cloudberry-logo-light.svg</exclude>
+            <exclude>web/public/cloudberry-logo-dark.svg</exclude>
+            <exclude>web/public/cloudberry-mark.svg</exclude>
 
             <!-- Embedded Web UI assets: build output copied from web/dist by
                  make build-ui. A placeholder is committed for go:embed. -->
