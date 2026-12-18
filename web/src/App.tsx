@@ -42,6 +42,7 @@ export default function App() {
         <Route path="/configuration" element={<ConfigurationPage />} />
         <Route path="/hosts" element={<HostsPage />} />
         <Route path="/procfs/pid-proc-info" element={<PidProcInfoPage />} />
+        <Route path="/components" element={<ExtensionsPage />} />
         <Route path="/extensions" element={<ExtensionsPage />} />
       </Route>
     </Routes>

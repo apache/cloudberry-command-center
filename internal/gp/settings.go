@@ -23,13 +23,13 @@ import (
 )
 
 type GpSetting struct {
-	Name      string `json:"name"`
-	Setting   string `json:"setting"`
-	Unit      string `json:"unit"`
-	Category  string `json:"category"`
-	ShortDesc string `json:"short_desc"`
-	Default   string `json:"default_setting"`
-	Source    string `json:"source"` // default, configuration file, ALTER SYSTEM, etc.
+	Name      string `json:"name" db:"name"`
+	Setting   string `json:"setting" db:"setting"`
+	Unit      string `json:"unit" db:"unit"`
+	Category  string `json:"category" db:"category"`
+	ShortDesc string `json:"short_desc" db:"short_desc"`
+	Default   string `json:"default_setting" db:"default_setting"`
+	Source    string `json:"source" db:"source"` // default, configuration file, ALTER SYSTEM, etc.
 }
 
 type GpSettingsConfiguration []GpSetting
@@ -37,14 +37,14 @@ type GpSettingsConfiguration []GpSetting
 const (
 	GpSettingsConfig = "GpSettingsConfig"
 	SettingsQ        = `
-SELECT 
-  name, 
-  setting, 
-  unit, 
-  category, 
-  short_desc, 
-  boot_val AS default_setting,
-  source
+SELECT
+  name,
+  setting,
+  COALESCE(unit, '') AS unit,
+  COALESCE(category, '') AS category,
+  COALESCE(short_desc, '') AS short_desc,
+  COALESCE(boot_val, '') AS default_setting,
+  COALESCE(source, '') AS source
 FROM pg_settings
 ORDER BY category, name
 `
