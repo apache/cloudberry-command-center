@@ -26,6 +26,8 @@ import AuditLogPage from "./pages/AuditLogPage";
 import UsersRolesPage from "./pages/UsersRolesPage";
 import AlertsPage from "./pages/AlertsPage";
 import SqlEditorPage from "./pages/SqlEditorPage";
+import WorkloadPage from "./pages/WorkloadPage";
+import WorkloadRulesPage from "./pages/WorkloadRulesPage";
 import DashboardPage from "./pages/DashboardPage";
 import SessionsPage from "./pages/SessionsPage";
 import SessionDetailPage from "./pages/SessionDetailPage";
@@ -76,6 +78,8 @@ export default function App() {
         <Route path="/users" element={<UsersRolesPage />} />
         <Route path="/alerts" element={<AlertsPage />} />
         <Route path="/sql-editor" element={<SqlEditorPage />} />
+        <Route path="/resource-groups" element={<WorkloadPage />} />
+        <Route path="/workload-rules" element={<WorkloadRulesPage />} />
         <Route path="/hosts" element={<HostsPage />} />
         <Route path="/procfs/pid-proc-info" element={<PidProcInfoPage />} />
         <Route path="/components" element={<ExtensionsPage />} />

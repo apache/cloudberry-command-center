@@ -202,6 +202,7 @@ type Config struct {
 	GRPCTLS                         GRPCTLSConfig         `config:"grpc_tls" yaml:"grpc_tls"`
 	Alerts                          AlertsConfig          `config:"alerts" yaml:"alerts"`
 	SQLEditor                       SQLEditorConfig       `config:"sql_editor" yaml:"sql_editor"`
+	WorkloadRules                   WorkloadRulesConfig   `config:"workload_rules" yaml:"workload_rules"`
 }
 
 var _ AppConfig = &Config{}
@@ -321,6 +322,7 @@ func DefaultConfig() (*Config, error) {
 		CSVListenAddress:                "::1",
 		Alerts:                          DefaultAlertsConfig(),
 		SQLEditor:                       DefaultSQLEditorConfig(),
+		WorkloadRules:                   DefaultWorkloadRulesConfig(),
 		UIPort:                          0, // disabled by default; set to 1441 to enable web UI
 		Lockfile:                        "",
 		Role:                            "segment",
@@ -399,6 +401,9 @@ func (cfg *Config) Validate() error {
 		return err
 	}
 	if err := cfg.SQLEditor.NormalizeAndValidate(); err != nil {
+		return err
+	}
+	if err := cfg.WorkloadRules.NormalizeAndValidate(); err != nil {
 		return err
 	}
 	if cfg.UITLS.Enabled && (cfg.UITLS.CertFile == "" || cfg.UITLS.KeyFile == "") {

@@ -314,6 +314,59 @@ same plan text viewer as query details. Query history is per authenticated user
 and persisted when `history_file` is set; CSV export is generated in the browser.
 Per-user query history is not a replacement for database logging or the admin Audit Log.
 
+### Resource queues
+
+For clusters with `gp_resource_manager = queue`, the **Workload → Resource Groups**
+page shows a read-only **Resource Queues** view from `pg_resqueue`,
+`gp_toolkit.gp_resqueue_status`, `pg_resqueue_attributes` and
+`pg_roles.rolresqueue`: limits, live holders/waiters/cost/memory, assigned roles
+and per-queue attributes. Resource queue editing is not implemented in this
+slice. Clusters using resource groups currently get an informational message;
+the resource group view/editor and workload rules remain follow-up work.
+
+### Workload rules
+
+The **Workload → Workload Rules** page shows configuration-driven rules and their
+action/dry-run history. Rules are defined under `workload_rules.rules`; changes
+require a restart. `enforce` defaults to false (dry-run): the decision is recorded
+without touching the query. With `enforce: true`, an action is sent through the
+same ActionsServer used by the UI action buttons.
+
+```yaml
+workload_rules:
+  enabled: true
+  evaluation_interval: 15s
+  history_limit: 200
+  state_file: /var/lib/cloudberry-command-center/workload_rules_state.json
+  rules:
+    - id: long-query-cancel
+      name: Cancel queries over 1h
+      enabled: true
+      condition: query_duration_seconds
+      threshold: 3600
+      for: 30s
+      action: terminate_query
+      enforce: false
+    - id: viewer-idle
+      name: Terminate idle viewer sessions
+      enabled: true
+      condition: idle_seconds
+      threshold: 1800
+      action: terminate_session
+      role: cc_viewer
+      enforce: false
+```
+
+Supported conditions: `idle_seconds`, `query_duration_seconds` and
+`query_spill_bytes` (threshold in seconds or bytes). Optional scope fields are
+`role` (database role / session user), `database` and `resource_group`. Actions:
+`terminate_query`, `terminate_session`, `move_resource_group` (with
+`target_resource_group`). `for` requires the condition to hold continuously before
+one action is emitted per continuous match; history records dry-run, success and
+error results. State (pending/fired/history) is persisted when `state_file` is set.
+The first slice does not include CPU/memory/planner-cost conditions, query-tag
+scope, editing rules in the UI, or copying rule events into the admin Audit Log.
+### ClickHouse archiving
 ### ClickHouse archiving
 ### ClickHouse archiving
 ### ClickHouse archiving

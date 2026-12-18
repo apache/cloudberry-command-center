@@ -253,6 +253,108 @@ export function executeSql(request: SqlExecuteRequest) {
   return post<SqlExecuteResult>("/api/sql/execute", request);
 }
 
+export interface ResourceQueueAttribute {
+  name: string;
+  value: string;
+  typeId?: number;
+}
+
+export interface ResourceQueueUsage {
+  countValue: number;
+  costValue: number;
+  memoryLimit: number;
+  memoryValue: number;
+  waiters: number;
+  holders: number;
+}
+
+export interface ResourceQueueInfo {
+  oid: number;
+  name: string;
+  countLimit: number;
+  costLimit: number;
+  overcommit: boolean;
+  ignoreCostLimit: number;
+  usage: ResourceQueueUsage;
+  roles: string[];
+  attributes: ResourceQueueAttribute[];
+}
+
+export interface WorkloadQueuesResponse {
+  mode: string;
+  supported: boolean;
+  queues: ResourceQueueInfo[];
+  generatedAt: string;
+  message?: string;
+}
+
+export function getWorkloadQueues() {
+  return get<WorkloadQueuesResponse>("/api/workload/queues");
+}
+
+export interface WorkloadRuleView {
+  id: string;
+  name: string;
+  enabled: boolean;
+  condition: string;
+  threshold: number;
+  thresholdUnit: string;
+  forSeconds: number;
+  role?: string;
+  database?: string;
+  resourceGroup?: string;
+  action: string;
+  targetResourceGroup?: string;
+  enforce: boolean;
+  mode: "dry-run" | "enforce";
+}
+
+export interface WorkloadRuleEvent {
+  id: string;
+  time: string;
+  ruleId: string;
+  ruleName: string;
+  condition: string;
+  value: number;
+  threshold: number;
+  unit: string;
+  sessId?: number;
+  tmId?: number;
+  ssid?: number;
+  ccnt?: number;
+  user?: string;
+  database?: string;
+  resourceGroup?: string;
+  queryText?: string;
+  action: string;
+  dryRun: boolean;
+  result: string;
+  error?: string;
+}
+
+export interface WorkloadRuleSummary {
+  total: number;
+  enabled: number;
+  dryRun: number;
+  enforce: number;
+  events: number;
+  errors: number;
+}
+
+export interface WorkloadRulesResponse {
+  generatedAt: string;
+  enabled: boolean;
+  evaluationIntervalSeconds: number;
+  stateFile: string;
+  rules: WorkloadRuleView[];
+  history: WorkloadRuleEvent[];
+  summary: WorkloadRuleSummary;
+}
+
+export function getWorkloadRules() {
+  return get<WorkloadRulesResponse>("/api/workload/rules");
+}
+
 // ─── Read endpoints ──────────────────────────────────────────────
 
 export interface GetSessionsParams {
