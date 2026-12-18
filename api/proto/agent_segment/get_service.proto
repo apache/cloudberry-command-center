@@ -54,6 +54,24 @@ message FilesystemUsage {
     double used_percent = 8;
 }
 
+message PxfServiceStatus {
+    bool reachable = 1;
+    string status = 2;
+    string version = 3;
+    string api_version = 4;
+    string build_time = 5;
+    string error = 6;
+    uint64 jvm_memory_used_bytes = 7;
+    double process_cpu_usage = 8;
+    double process_uptime_seconds = 9;
+    int32 metric_count = 10;
+    repeated string pxf_metric_names = 11;
+}
+
+message HostOSConfig {
+    map<string, string> values = 1;
+}
+
 message GetHostStatResponse {
 
     // /proc/loadavg statistics
@@ -64,6 +82,16 @@ message GetHostStatResponse {
 
     // mounted filesystem usage, including data directories such as /data0
     repeated FilesystemUsage filesystems = 3;
+
+    // host physical memory and swap from /proc/meminfo
+    uint64 memory_total_bytes = 4;
+    uint64 swap_total_bytes = 5;
+
+    // local PXF service actuator probe (http://127.0.0.1:5888 by default)
+    PxfServiceStatus pxf = 6;
+
+    // read-only host OS configuration snapshot for Config Advisor
+    HostOSConfig os = 7;
 }    
 
 message QueryData {

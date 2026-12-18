@@ -29,6 +29,7 @@ import {
   type ExtensionConsistencyCheckResult,
 } from "../api/client";
 import ErrorAlert from "../components/ErrorAlert";
+import PXFMonitorPanel from "./PXFMonitorPanel";
 
 const { Title } = Typography;
 
@@ -136,6 +137,11 @@ export default function ExtensionsPage() {
           </Card>
         </>
       ),
+    },
+    {
+      key: "pxf",
+      label: "PXF",
+      children: <PXFMonitorPanel />,
     },
     {
       key: "consistency",

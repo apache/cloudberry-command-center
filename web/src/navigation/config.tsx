@@ -150,14 +150,12 @@ export const navigationConfig: NavigationConfig = {
           label: "Recommendations",
           icon: <AppstoreOutlined />,
           path: "/recommendations",
-          planned: true,
         },
         {
           key: "config-advisor",
           label: "Config Advisor",
           icon: <SettingOutlined />,
           path: "/config-advisor",
-          planned: true,
         },
       ],
     },
@@ -182,7 +180,6 @@ export const navigationConfig: NavigationConfig = {
           label: "Backups",
           icon: <AppstoreOutlined />,
           path: "/backups",
-          planned: true,
         },
         {
           key: "components",

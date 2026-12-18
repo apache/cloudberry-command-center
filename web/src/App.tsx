@@ -31,6 +31,9 @@ import ClusterPage from "./pages/ClusterPage";
 import ConfigurationPage from "./pages/ConfigurationPage";
 import StoragePage from "./pages/StoragePage";
 import DatabasesPage from "./pages/DatabasesPage";
+import RecommendationsPage from "./pages/RecommendationsPage";
+import ConfigAdvisorPage from "./pages/ConfigAdvisorPage";
+import BackupsPage from "./pages/BackupsPage";
 
 export default function App() {
   return (
@@ -46,6 +49,9 @@ export default function App() {
         <Route path="/configuration" element={<ConfigurationPage />} />
         <Route path="/storage" element={<StoragePage />} />
         <Route path="/databases" element={<DatabasesPage />} />
+        <Route path="/recommendations" element={<RecommendationsPage />} />
+        <Route path="/config-advisor" element={<ConfigAdvisorPage />} />
+        <Route path="/backups" element={<BackupsPage />} />
         <Route path="/hosts" element={<HostsPage />} />
         <Route path="/procfs/pid-proc-info" element={<PidProcInfoPage />} />
         <Route path="/components" element={<ExtensionsPage />} />

@@ -68,14 +68,19 @@ func (s *GetQueryInfoServer) GetHostStat(ctx context.Context, in *pb.GetHostStat
 	if metrics.AgentMetrics != nil {
 		metrics.AgentMetrics.HandleLatencies.With(map[string]string{"method": "GetHostStat"}).Observe(time.Since(start).Seconds())
 	}
+	memoryTotal, swapTotal := readHostMemoryInfo()
 	return &pb.GetHostStatResponse{
 		LoadAvg: &pb.LoadAvg{
 			Avg1:  loadAvg.Load1,
 			Avg5:  loadAvg.Load5,
 			Avg15: loadAvg.Load15,
 		},
-		CpuUsage:    &pb.CpuUsage{CpuUsage: cpuUsage(stat.CPUTotal)},
-		Filesystems: collectHostFilesystemUsage(),
+		CpuUsage:         &pb.CpuUsage{CpuUsage: cpuUsage(stat.CPUTotal)},
+		Filesystems:      collectHostFilesystemUsage(),
+		MemoryTotalBytes: memoryTotal,
+		SwapTotalBytes:   swapTotal,
+		Pxf:              probePXFService(pxfActuatorURL()),
+		Os:               &pb.HostOSConfig{Values: collectHostOSConfig()},
 	}, nil
 }
 

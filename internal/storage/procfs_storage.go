@@ -97,9 +97,13 @@ type (
 	}
 
 	HostStat struct {
-		LoadAvg     *HostLoadAvg
-		CPUUsage    float64
-		Filesystems []HostFilesystem
+		LoadAvg          *HostLoadAvg
+		CPUUsage         float64
+		Filesystems      []HostFilesystem
+		MemoryTotalBytes uint64
+		SwapTotalBytes   uint64
+		PXF              *PXFServiceStatus
+		OSConfig         map[string]string
 	}
 
 	HostStatMap map[string]*HostStat
@@ -118,6 +122,36 @@ type (
 	HostFilesystemInfo struct {
 		Hostname    string           `json:"hostname"`
 		Filesystems []HostFilesystem `json:"filesystems"`
+	}
+
+	HostMemoryInfo struct {
+		Hostname         string `json:"hostname"`
+		MemoryTotalBytes uint64 `json:"memoryTotalBytes"`
+		SwapTotalBytes   uint64 `json:"swapTotalBytes"`
+	}
+
+	PXFServiceStatus struct {
+		Reachable            bool     `json:"reachable"`
+		Status               string   `json:"status"`
+		Version              string   `json:"version"`
+		APIVersion           string   `json:"apiVersion"`
+		BuildTime            string   `json:"buildTime"`
+		Error                string   `json:"error,omitempty"`
+		JVMMemoryUsedBytes   uint64   `json:"jvmMemoryUsedBytes"`
+		ProcessCPUUsage      float64  `json:"processCpuUsage"`
+		ProcessUptimeSeconds float64  `json:"processUptimeSeconds"`
+		MetricCount          int32    `json:"metricCount"`
+		PXFMetricNames       []string `json:"pxfMetricNames"`
+	}
+
+	HostPXFStatusInfo struct {
+		Hostname string `json:"hostname"`
+		PXFServiceStatus
+	}
+
+	HostOSInfo struct {
+		Hostname string            `json:"hostname"`
+		Values   map[string]string `json:"values"`
 	}
 
 	HostRunningQueriesInfo struct {
@@ -984,6 +1018,95 @@ func (p *ProcfsStorage) GetHostFilesystems() ([]*HostFilesystemInfo, error) {
 			Hostname:    hostname,
 			Filesystems: copied,
 		})
+	}
+	return result, nil
+}
+
+// GetHostMemoryInfo returns the latest host memory and swap totals reported
+// by each agent's /proc/meminfo. Hosts without a memory reading are skipped.
+func (p *ProcfsStorage) GetHostMemoryInfo() ([]*HostMemoryInfo, error) {
+	_, last, err := p.get5Min()
+	if err != nil {
+		return nil, fmt.Errorf("fail in get 5 min: %w", err)
+	}
+	if last == nil || len(last.hostStat) == 0 {
+		return make([]*HostMemoryInfo, 0), nil
+	}
+	hostnames := make([]string, 0, len(last.hostStat))
+	for hostname, hostStat := range last.hostStat {
+		if hostStat == nil || hostStat.MemoryTotalBytes == 0 {
+			continue
+		}
+		hostnames = append(hostnames, hostname)
+	}
+	sort.Strings(hostnames)
+	result := make([]*HostMemoryInfo, 0, len(hostnames))
+	for _, hostname := range hostnames {
+		hostStat := last.hostStat[hostname]
+		result = append(result, &HostMemoryInfo{
+			Hostname:         hostname,
+			MemoryTotalBytes: hostStat.MemoryTotalBytes,
+			SwapTotalBytes:   hostStat.SwapTotalBytes,
+		})
+	}
+	return result, nil
+}
+
+// GetHostPXFStatuses returns the latest local PXF actuator probe reported by
+// each host agent.
+// GetHostOSConfigs returns the latest host OS configuration snapshots from the
+// agents for the Config Advisor.
+func (p *ProcfsStorage) GetHostOSConfigs() ([]*HostOSInfo, error) {
+	_, last, err := p.get5Min()
+	if err != nil {
+		return nil, fmt.Errorf("fail in get 5 min: %w", err)
+	}
+	if last == nil || len(last.hostStat) == 0 {
+		return make([]*HostOSInfo, 0), nil
+	}
+	hostnames := make([]string, 0, len(last.hostStat))
+	for hostname, hostStat := range last.hostStat {
+		if hostStat == nil || len(hostStat.OSConfig) == 0 {
+			continue
+		}
+		hostnames = append(hostnames, hostname)
+	}
+	sort.Strings(hostnames)
+	result := make([]*HostOSInfo, 0, len(hostnames))
+	for _, hostname := range hostnames {
+		original := last.hostStat[hostname].OSConfig
+		values := make(map[string]string, len(original))
+		for key, value := range original {
+			values[key] = value
+		}
+		result = append(result, &HostOSInfo{Hostname: hostname, Values: values})
+	}
+	return result, nil
+}
+
+func (p *ProcfsStorage) GetHostPXFStatuses() ([]*HostPXFStatusInfo, error) {
+	_, last, err := p.get5Min()
+	if err != nil {
+		return nil, fmt.Errorf("fail in get 5 min: %w", err)
+	}
+	if last == nil || len(last.hostStat) == 0 {
+		return make([]*HostPXFStatusInfo, 0), nil
+	}
+	hostnames := make([]string, 0, len(last.hostStat))
+	for hostname, hostStat := range last.hostStat {
+		if hostStat == nil || hostStat.PXF == nil {
+			continue
+		}
+		hostnames = append(hostnames, hostname)
+	}
+	sort.Strings(hostnames)
+	result := make([]*HostPXFStatusInfo, 0, len(hostnames))
+	for _, hostname := range hostnames {
+		status := *last.hostStat[hostname].PXF
+		if status.PXFMetricNames != nil {
+			status.PXFMetricNames = append([]string(nil), status.PXFMetricNames...)
+		}
+		result = append(result, &HostPXFStatusInfo{Hostname: hostname, PXFServiceStatus: status})
 	}
 	return result, nil
 }

@@ -279,6 +279,174 @@ func (x *FilesystemUsage) GetUsedPercent() float64 {
 	return 0
 }
 
+type PxfServiceStatus struct {
+	state                protoimpl.MessageState `protogen:"open.v1"`
+	Reachable            bool                   `protobuf:"varint,1,opt,name=reachable,proto3" json:"reachable,omitempty"`
+	Status               string                 `protobuf:"bytes,2,opt,name=status,proto3" json:"status,omitempty"`
+	Version              string                 `protobuf:"bytes,3,opt,name=version,proto3" json:"version,omitempty"`
+	ApiVersion           string                 `protobuf:"bytes,4,opt,name=api_version,json=apiVersion,proto3" json:"api_version,omitempty"`
+	BuildTime            string                 `protobuf:"bytes,5,opt,name=build_time,json=buildTime,proto3" json:"build_time,omitempty"`
+	Error                string                 `protobuf:"bytes,6,opt,name=error,proto3" json:"error,omitempty"`
+	JvmMemoryUsedBytes   uint64                 `protobuf:"varint,7,opt,name=jvm_memory_used_bytes,json=jvmMemoryUsedBytes,proto3" json:"jvm_memory_used_bytes,omitempty"`
+	ProcessCpuUsage      float64                `protobuf:"fixed64,8,opt,name=process_cpu_usage,json=processCpuUsage,proto3" json:"process_cpu_usage,omitempty"`
+	ProcessUptimeSeconds float64                `protobuf:"fixed64,9,opt,name=process_uptime_seconds,json=processUptimeSeconds,proto3" json:"process_uptime_seconds,omitempty"`
+	MetricCount          int32                  `protobuf:"varint,10,opt,name=metric_count,json=metricCount,proto3" json:"metric_count,omitempty"`
+	PxfMetricNames       []string               `protobuf:"bytes,11,rep,name=pxf_metric_names,json=pxfMetricNames,proto3" json:"pxf_metric_names,omitempty"`
+	unknownFields        protoimpl.UnknownFields
+	sizeCache            protoimpl.SizeCache
+}
+
+func (x *PxfServiceStatus) Reset() {
+	*x = PxfServiceStatus{}
+	mi := &file_api_proto_agent_segment_get_service_proto_msgTypes[4]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *PxfServiceStatus) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*PxfServiceStatus) ProtoMessage() {}
+
+func (x *PxfServiceStatus) ProtoReflect() protoreflect.Message {
+	mi := &file_api_proto_agent_segment_get_service_proto_msgTypes[4]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use PxfServiceStatus.ProtoReflect.Descriptor instead.
+func (*PxfServiceStatus) Descriptor() ([]byte, []int) {
+	return file_api_proto_agent_segment_get_service_proto_rawDescGZIP(), []int{4}
+}
+
+func (x *PxfServiceStatus) GetReachable() bool {
+	if x != nil {
+		return x.Reachable
+	}
+	return false
+}
+
+func (x *PxfServiceStatus) GetStatus() string {
+	if x != nil {
+		return x.Status
+	}
+	return ""
+}
+
+func (x *PxfServiceStatus) GetVersion() string {
+	if x != nil {
+		return x.Version
+	}
+	return ""
+}
+
+func (x *PxfServiceStatus) GetApiVersion() string {
+	if x != nil {
+		return x.ApiVersion
+	}
+	return ""
+}
+
+func (x *PxfServiceStatus) GetBuildTime() string {
+	if x != nil {
+		return x.BuildTime
+	}
+	return ""
+}
+
+func (x *PxfServiceStatus) GetError() string {
+	if x != nil {
+		return x.Error
+	}
+	return ""
+}
+
+func (x *PxfServiceStatus) GetJvmMemoryUsedBytes() uint64 {
+	if x != nil {
+		return x.JvmMemoryUsedBytes
+	}
+	return 0
+}
+
+func (x *PxfServiceStatus) GetProcessCpuUsage() float64 {
+	if x != nil {
+		return x.ProcessCpuUsage
+	}
+	return 0
+}
+
+func (x *PxfServiceStatus) GetProcessUptimeSeconds() float64 {
+	if x != nil {
+		return x.ProcessUptimeSeconds
+	}
+	return 0
+}
+
+func (x *PxfServiceStatus) GetMetricCount() int32 {
+	if x != nil {
+		return x.MetricCount
+	}
+	return 0
+}
+
+func (x *PxfServiceStatus) GetPxfMetricNames() []string {
+	if x != nil {
+		return x.PxfMetricNames
+	}
+	return nil
+}
+
+type HostOSConfig struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Values        map[string]string      `protobuf:"bytes,1,rep,name=values,proto3" json:"values,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"bytes,2,opt,name=value"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *HostOSConfig) Reset() {
+	*x = HostOSConfig{}
+	mi := &file_api_proto_agent_segment_get_service_proto_msgTypes[5]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *HostOSConfig) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*HostOSConfig) ProtoMessage() {}
+
+func (x *HostOSConfig) ProtoReflect() protoreflect.Message {
+	mi := &file_api_proto_agent_segment_get_service_proto_msgTypes[5]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use HostOSConfig.ProtoReflect.Descriptor instead.
+func (*HostOSConfig) Descriptor() ([]byte, []int) {
+	return file_api_proto_agent_segment_get_service_proto_rawDescGZIP(), []int{5}
+}
+
+func (x *HostOSConfig) GetValues() map[string]string {
+	if x != nil {
+		return x.Values
+	}
+	return nil
+}
+
 type GetHostStatResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// /proc/loadavg statistics
@@ -286,14 +454,21 @@ type GetHostStatResponse struct {
 	// cpu usage
 	CpuUsage *CpuUsage `protobuf:"bytes,2,opt,name=cpu_usage,json=cpuUsage,proto3" json:"cpu_usage,omitempty"`
 	// mounted filesystem usage, including data directories such as /data0
-	Filesystems   []*FilesystemUsage `protobuf:"bytes,3,rep,name=filesystems,proto3" json:"filesystems,omitempty"`
+	Filesystems []*FilesystemUsage `protobuf:"bytes,3,rep,name=filesystems,proto3" json:"filesystems,omitempty"`
+	// host physical memory and swap from /proc/meminfo
+	MemoryTotalBytes uint64 `protobuf:"varint,4,opt,name=memory_total_bytes,json=memoryTotalBytes,proto3" json:"memory_total_bytes,omitempty"`
+	SwapTotalBytes   uint64 `protobuf:"varint,5,opt,name=swap_total_bytes,json=swapTotalBytes,proto3" json:"swap_total_bytes,omitempty"`
+	// local PXF service actuator probe (http://127.0.0.1:5888 by default)
+	Pxf *PxfServiceStatus `protobuf:"bytes,6,opt,name=pxf,proto3" json:"pxf,omitempty"`
+	// read-only host OS configuration snapshot for Config Advisor
+	Os            *HostOSConfig `protobuf:"bytes,7,opt,name=os,proto3" json:"os,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *GetHostStatResponse) Reset() {
 	*x = GetHostStatResponse{}
-	mi := &file_api_proto_agent_segment_get_service_proto_msgTypes[4]
+	mi := &file_api_proto_agent_segment_get_service_proto_msgTypes[6]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -305,7 +480,7 @@ func (x *GetHostStatResponse) String() string {
 func (*GetHostStatResponse) ProtoMessage() {}
 
 func (x *GetHostStatResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_api_proto_agent_segment_get_service_proto_msgTypes[4]
+	mi := &file_api_proto_agent_segment_get_service_proto_msgTypes[6]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -318,7 +493,7 @@ func (x *GetHostStatResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetHostStatResponse.ProtoReflect.Descriptor instead.
 func (*GetHostStatResponse) Descriptor() ([]byte, []int) {
-	return file_api_proto_agent_segment_get_service_proto_rawDescGZIP(), []int{4}
+	return file_api_proto_agent_segment_get_service_proto_rawDescGZIP(), []int{6}
 }
 
 func (x *GetHostStatResponse) GetLoadAvg() *LoadAvg {
@@ -342,6 +517,34 @@ func (x *GetHostStatResponse) GetFilesystems() []*FilesystemUsage {
 	return nil
 }
 
+func (x *GetHostStatResponse) GetMemoryTotalBytes() uint64 {
+	if x != nil {
+		return x.MemoryTotalBytes
+	}
+	return 0
+}
+
+func (x *GetHostStatResponse) GetSwapTotalBytes() uint64 {
+	if x != nil {
+		return x.SwapTotalBytes
+	}
+	return 0
+}
+
+func (x *GetHostStatResponse) GetPxf() *PxfServiceStatus {
+	if x != nil {
+		return x.Pxf
+	}
+	return nil
+}
+
+func (x *GetHostStatResponse) GetOs() *HostOSConfig {
+	if x != nil {
+		return x.Os
+	}
+	return nil
+}
+
 type QueryData struct {
 	state          protoimpl.MessageState      `protogen:"open.v1"`
 	QueryStatus    common.QueryStatus          `protobuf:"varint,1,opt,name=query_status,json=queryStatus,proto3,enum=apache.cloudberry.commandcenter.v1.QueryStatus" json:"query_status,omitempty"`
@@ -359,7 +562,7 @@ type QueryData struct {
 
 func (x *QueryData) Reset() {
 	*x = QueryData{}
-	mi := &file_api_proto_agent_segment_get_service_proto_msgTypes[5]
+	mi := &file_api_proto_agent_segment_get_service_proto_msgTypes[7]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -371,7 +574,7 @@ func (x *QueryData) String() string {
 func (*QueryData) ProtoMessage() {}
 
 func (x *QueryData) ProtoReflect() protoreflect.Message {
-	mi := &file_api_proto_agent_segment_get_service_proto_msgTypes[5]
+	mi := &file_api_proto_agent_segment_get_service_proto_msgTypes[7]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -384,7 +587,7 @@ func (x *QueryData) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use QueryData.ProtoReflect.Descriptor instead.
 func (*QueryData) Descriptor() ([]byte, []int) {
-	return file_api_proto_agent_segment_get_service_proto_rawDescGZIP(), []int{5}
+	return file_api_proto_agent_segment_get_service_proto_rawDescGZIP(), []int{7}
 }
 
 func (x *QueryData) GetQueryStatus() common.QueryStatus {
@@ -459,7 +662,7 @@ type GetQueriesInfoResponse struct {
 
 func (x *GetQueriesInfoResponse) Reset() {
 	*x = GetQueriesInfoResponse{}
-	mi := &file_api_proto_agent_segment_get_service_proto_msgTypes[6]
+	mi := &file_api_proto_agent_segment_get_service_proto_msgTypes[8]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -471,7 +674,7 @@ func (x *GetQueriesInfoResponse) String() string {
 func (*GetQueriesInfoResponse) ProtoMessage() {}
 
 func (x *GetQueriesInfoResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_api_proto_agent_segment_get_service_proto_msgTypes[6]
+	mi := &file_api_proto_agent_segment_get_service_proto_msgTypes[8]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -484,7 +687,7 @@ func (x *GetQueriesInfoResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetQueriesInfoResponse.ProtoReflect.Descriptor instead.
 func (*GetQueriesInfoResponse) Descriptor() ([]byte, []int) {
-	return file_api_proto_agent_segment_get_service_proto_rawDescGZIP(), []int{6}
+	return file_api_proto_agent_segment_get_service_proto_rawDescGZIP(), []int{8}
 }
 
 func (x *GetQueriesInfoResponse) GetQueriesData() []*QueryData {
@@ -506,7 +709,7 @@ type GetQueriesInfoReq struct {
 
 func (x *GetQueriesInfoReq) Reset() {
 	*x = GetQueriesInfoReq{}
-	mi := &file_api_proto_agent_segment_get_service_proto_msgTypes[7]
+	mi := &file_api_proto_agent_segment_get_service_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -518,7 +721,7 @@ func (x *GetQueriesInfoReq) String() string {
 func (*GetQueriesInfoReq) ProtoMessage() {}
 
 func (x *GetQueriesInfoReq) ProtoReflect() protoreflect.Message {
-	mi := &file_api_proto_agent_segment_get_service_proto_msgTypes[7]
+	mi := &file_api_proto_agent_segment_get_service_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -531,7 +734,7 @@ func (x *GetQueriesInfoReq) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetQueriesInfoReq.ProtoReflect.Descriptor instead.
 func (*GetQueriesInfoReq) Descriptor() ([]byte, []int) {
-	return file_api_proto_agent_segment_get_service_proto_rawDescGZIP(), []int{7}
+	return file_api_proto_agent_segment_get_service_proto_rawDescGZIP(), []int{9}
 }
 
 func (x *GetQueriesInfoReq) GetFilterQueries() []*common.QueryKey {
@@ -571,7 +774,7 @@ type GetPidProcInfoResponse struct {
 
 func (x *GetPidProcInfoResponse) Reset() {
 	*x = GetPidProcInfoResponse{}
-	mi := &file_api_proto_agent_segment_get_service_proto_msgTypes[8]
+	mi := &file_api_proto_agent_segment_get_service_proto_msgTypes[10]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -583,7 +786,7 @@ func (x *GetPidProcInfoResponse) String() string {
 func (*GetPidProcInfoResponse) ProtoMessage() {}
 
 func (x *GetPidProcInfoResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_api_proto_agent_segment_get_service_proto_msgTypes[8]
+	mi := &file_api_proto_agent_segment_get_service_proto_msgTypes[10]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -596,7 +799,7 @@ func (x *GetPidProcInfoResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetPidProcInfoResponse.ProtoReflect.Descriptor instead.
 func (*GetPidProcInfoResponse) Descriptor() ([]byte, []int) {
-	return file_api_proto_agent_segment_get_service_proto_rawDescGZIP(), []int{8}
+	return file_api_proto_agent_segment_get_service_proto_rawDescGZIP(), []int{10}
 }
 
 func (x *GetPidProcInfoResponse) GetPidProcData() []*common.GpPidProcInfo {
@@ -617,7 +820,7 @@ type SegmentProcess struct {
 
 func (x *SegmentProcess) Reset() {
 	*x = SegmentProcess{}
-	mi := &file_api_proto_agent_segment_get_service_proto_msgTypes[9]
+	mi := &file_api_proto_agent_segment_get_service_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -629,7 +832,7 @@ func (x *SegmentProcess) String() string {
 func (*SegmentProcess) ProtoMessage() {}
 
 func (x *SegmentProcess) ProtoReflect() protoreflect.Message {
-	mi := &file_api_proto_agent_segment_get_service_proto_msgTypes[9]
+	mi := &file_api_proto_agent_segment_get_service_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -642,7 +845,7 @@ func (x *SegmentProcess) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SegmentProcess.ProtoReflect.Descriptor instead.
 func (*SegmentProcess) Descriptor() ([]byte, []int) {
-	return file_api_proto_agent_segment_get_service_proto_rawDescGZIP(), []int{9}
+	return file_api_proto_agent_segment_get_service_proto_rawDescGZIP(), []int{11}
 }
 
 func (x *SegmentProcess) GetGpSegmentId() int64 {
@@ -679,7 +882,7 @@ type GetPidProcInfoReq struct {
 
 func (x *GetPidProcInfoReq) Reset() {
 	*x = GetPidProcInfoReq{}
-	mi := &file_api_proto_agent_segment_get_service_proto_msgTypes[10]
+	mi := &file_api_proto_agent_segment_get_service_proto_msgTypes[12]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -691,7 +894,7 @@ func (x *GetPidProcInfoReq) String() string {
 func (*GetPidProcInfoReq) ProtoMessage() {}
 
 func (x *GetPidProcInfoReq) ProtoReflect() protoreflect.Message {
-	mi := &file_api_proto_agent_segment_get_service_proto_msgTypes[10]
+	mi := &file_api_proto_agent_segment_get_service_proto_msgTypes[12]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -704,7 +907,7 @@ func (x *GetPidProcInfoReq) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetPidProcInfoReq.ProtoReflect.Descriptor instead.
 func (*GetPidProcInfoReq) Descriptor() ([]byte, []int) {
-	return file_api_proto_agent_segment_get_service_proto_rawDescGZIP(), []int{10}
+	return file_api_proto_agent_segment_get_service_proto_rawDescGZIP(), []int{12}
 }
 
 func (x *GetPidProcInfoReq) GetSegmentProcess() []*SegmentProcess {
@@ -745,11 +948,35 @@ const file_api_proto_agent_segment_get_service_proto_rawDesc = "" +
 	"\n" +
 	"free_bytes\x18\x06 \x01(\x04R\tfreeBytes\x12'\n" +
 	"\x0favailable_bytes\x18\a \x01(\x04R\x0eavailableBytes\x12!\n" +
-	"\fused_percent\x18\b \x01(\x01R\vusedPercent\"\xff\x01\n" +
+	"\fused_percent\x18\b \x01(\x01R\vusedPercent\"\x9a\x03\n" +
+	"\x10PxfServiceStatus\x12\x1c\n" +
+	"\treachable\x18\x01 \x01(\bR\treachable\x12\x16\n" +
+	"\x06status\x18\x02 \x01(\tR\x06status\x12\x18\n" +
+	"\aversion\x18\x03 \x01(\tR\aversion\x12\x1f\n" +
+	"\vapi_version\x18\x04 \x01(\tR\n" +
+	"apiVersion\x12\x1d\n" +
+	"\n" +
+	"build_time\x18\x05 \x01(\tR\tbuildTime\x12\x14\n" +
+	"\x05error\x18\x06 \x01(\tR\x05error\x121\n" +
+	"\x15jvm_memory_used_bytes\x18\a \x01(\x04R\x12jvmMemoryUsedBytes\x12*\n" +
+	"\x11process_cpu_usage\x18\b \x01(\x01R\x0fprocessCpuUsage\x124\n" +
+	"\x16process_uptime_seconds\x18\t \x01(\x01R\x14processUptimeSeconds\x12!\n" +
+	"\fmetric_count\x18\n" +
+	" \x01(\x05R\vmetricCount\x12(\n" +
+	"\x10pxf_metric_names\x18\v \x03(\tR\x0epxfMetricNames\"\x9f\x01\n" +
+	"\fHostOSConfig\x12T\n" +
+	"\x06values\x18\x01 \x03(\v2<.apache.cloudberry.commandcenter.v1.HostOSConfig.ValuesEntryR\x06values\x1a9\n" +
+	"\vValuesEntry\x12\x10\n" +
+	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
+	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"\xe1\x03\n" +
 	"\x13GetHostStatResponse\x12F\n" +
 	"\bload_avg\x18\x01 \x01(\v2+.apache.cloudberry.commandcenter.v1.LoadAvgR\aloadAvg\x12I\n" +
 	"\tcpu_usage\x18\x02 \x01(\v2,.apache.cloudberry.commandcenter.v1.CpuUsageR\bcpuUsage\x12U\n" +
-	"\vfilesystems\x18\x03 \x03(\v23.apache.cloudberry.commandcenter.v1.FilesystemUsageR\vfilesystems\"\x90\x05\n" +
+	"\vfilesystems\x18\x03 \x03(\v23.apache.cloudberry.commandcenter.v1.FilesystemUsageR\vfilesystems\x12,\n" +
+	"\x12memory_total_bytes\x18\x04 \x01(\x04R\x10memoryTotalBytes\x12(\n" +
+	"\x10swap_total_bytes\x18\x05 \x01(\x04R\x0eswapTotalBytes\x12F\n" +
+	"\x03pxf\x18\x06 \x01(\v24.apache.cloudberry.commandcenter.v1.PxfServiceStatusR\x03pxf\x12@\n" +
+	"\x02os\x18\a \x01(\v20.apache.cloudberry.commandcenter.v1.HostOSConfigR\x02os\"\x90\x05\n" +
 	"\tQueryData\x12R\n" +
 	"\fquery_status\x18\x01 \x01(\x0e2/.apache.cloudberry.commandcenter.v1.QueryStatusR\vqueryStatus\x12;\n" +
 	"\vquery_start\x18\x02 \x01(\v2\x1a.google.protobuf.TimestampR\n" +
@@ -798,57 +1025,63 @@ func file_api_proto_agent_segment_get_service_proto_rawDescGZIP() []byte {
 	return file_api_proto_agent_segment_get_service_proto_rawDescData
 }
 
-var file_api_proto_agent_segment_get_service_proto_msgTypes = make([]protoimpl.MessageInfo, 11)
+var file_api_proto_agent_segment_get_service_proto_msgTypes = make([]protoimpl.MessageInfo, 14)
 var file_api_proto_agent_segment_get_service_proto_goTypes = []any{
 	(*GetHostStatReq)(nil),             // 0: apache.cloudberry.commandcenter.v1.GetHostStatReq
 	(*LoadAvg)(nil),                    // 1: apache.cloudberry.commandcenter.v1.LoadAvg
 	(*CpuUsage)(nil),                   // 2: apache.cloudberry.commandcenter.v1.CpuUsage
 	(*FilesystemUsage)(nil),            // 3: apache.cloudberry.commandcenter.v1.FilesystemUsage
-	(*GetHostStatResponse)(nil),        // 4: apache.cloudberry.commandcenter.v1.GetHostStatResponse
-	(*QueryData)(nil),                  // 5: apache.cloudberry.commandcenter.v1.QueryData
-	(*GetQueriesInfoResponse)(nil),     // 6: apache.cloudberry.commandcenter.v1.GetQueriesInfoResponse
-	(*GetQueriesInfoReq)(nil),          // 7: apache.cloudberry.commandcenter.v1.GetQueriesInfoReq
-	(*GetPidProcInfoResponse)(nil),     // 8: apache.cloudberry.commandcenter.v1.GetPidProcInfoResponse
-	(*SegmentProcess)(nil),             // 9: apache.cloudberry.commandcenter.v1.SegmentProcess
-	(*GetPidProcInfoReq)(nil),          // 10: apache.cloudberry.commandcenter.v1.GetPidProcInfoReq
-	(common.QueryStatus)(0),            // 11: apache.cloudberry.commandcenter.v1.QueryStatus
-	(*timestamppb.Timestamp)(nil),      // 12: google.protobuf.Timestamp
-	(*common.QueryKey)(nil),            // 13: apache.cloudberry.commandcenter.v1.QueryKey
-	(*common.SegmentKey)(nil),          // 14: apache.cloudberry.commandcenter.v1.SegmentKey
-	(*common.QueryInfo)(nil),           // 15: apache.cloudberry.commandcenter.v1.QueryInfo
-	(*common.GPMetrics)(nil),           // 16: apache.cloudberry.commandcenter.v1.GPMetrics
-	(*common.AdditionalQueryStat)(nil), // 17: apache.cloudberry.commandcenter.v1.AdditionalQueryStat
-	(*common.GpPidProcInfo)(nil),       // 18: apache.cloudberry.commandcenter.v1.GpPidProcInfo
+	(*PxfServiceStatus)(nil),           // 4: apache.cloudberry.commandcenter.v1.PxfServiceStatus
+	(*HostOSConfig)(nil),               // 5: apache.cloudberry.commandcenter.v1.HostOSConfig
+	(*GetHostStatResponse)(nil),        // 6: apache.cloudberry.commandcenter.v1.GetHostStatResponse
+	(*QueryData)(nil),                  // 7: apache.cloudberry.commandcenter.v1.QueryData
+	(*GetQueriesInfoResponse)(nil),     // 8: apache.cloudberry.commandcenter.v1.GetQueriesInfoResponse
+	(*GetQueriesInfoReq)(nil),          // 9: apache.cloudberry.commandcenter.v1.GetQueriesInfoReq
+	(*GetPidProcInfoResponse)(nil),     // 10: apache.cloudberry.commandcenter.v1.GetPidProcInfoResponse
+	(*SegmentProcess)(nil),             // 11: apache.cloudberry.commandcenter.v1.SegmentProcess
+	(*GetPidProcInfoReq)(nil),          // 12: apache.cloudberry.commandcenter.v1.GetPidProcInfoReq
+	nil,                                // 13: apache.cloudberry.commandcenter.v1.HostOSConfig.ValuesEntry
+	(common.QueryStatus)(0),            // 14: apache.cloudberry.commandcenter.v1.QueryStatus
+	(*timestamppb.Timestamp)(nil),      // 15: google.protobuf.Timestamp
+	(*common.QueryKey)(nil),            // 16: apache.cloudberry.commandcenter.v1.QueryKey
+	(*common.SegmentKey)(nil),          // 17: apache.cloudberry.commandcenter.v1.SegmentKey
+	(*common.QueryInfo)(nil),           // 18: apache.cloudberry.commandcenter.v1.QueryInfo
+	(*common.GPMetrics)(nil),           // 19: apache.cloudberry.commandcenter.v1.GPMetrics
+	(*common.AdditionalQueryStat)(nil), // 20: apache.cloudberry.commandcenter.v1.AdditionalQueryStat
+	(*common.GpPidProcInfo)(nil),       // 21: apache.cloudberry.commandcenter.v1.GpPidProcInfo
 }
 var file_api_proto_agent_segment_get_service_proto_depIdxs = []int32{
-	1,  // 0: apache.cloudberry.commandcenter.v1.GetHostStatResponse.load_avg:type_name -> apache.cloudberry.commandcenter.v1.LoadAvg
-	2,  // 1: apache.cloudberry.commandcenter.v1.GetHostStatResponse.cpu_usage:type_name -> apache.cloudberry.commandcenter.v1.CpuUsage
-	3,  // 2: apache.cloudberry.commandcenter.v1.GetHostStatResponse.filesystems:type_name -> apache.cloudberry.commandcenter.v1.FilesystemUsage
-	11, // 3: apache.cloudberry.commandcenter.v1.QueryData.query_status:type_name -> apache.cloudberry.commandcenter.v1.QueryStatus
-	12, // 4: apache.cloudberry.commandcenter.v1.QueryData.query_start:type_name -> google.protobuf.Timestamp
-	12, // 5: apache.cloudberry.commandcenter.v1.QueryData.query_end:type_name -> google.protobuf.Timestamp
-	13, // 6: apache.cloudberry.commandcenter.v1.QueryData.query_key:type_name -> apache.cloudberry.commandcenter.v1.QueryKey
-	14, // 7: apache.cloudberry.commandcenter.v1.QueryData.segment_key:type_name -> apache.cloudberry.commandcenter.v1.SegmentKey
-	15, // 8: apache.cloudberry.commandcenter.v1.QueryData.query_info:type_name -> apache.cloudberry.commandcenter.v1.QueryInfo
-	16, // 9: apache.cloudberry.commandcenter.v1.QueryData.query_metrics:type_name -> apache.cloudberry.commandcenter.v1.GPMetrics
-	17, // 10: apache.cloudberry.commandcenter.v1.QueryData.additional_stat:type_name -> apache.cloudberry.commandcenter.v1.AdditionalQueryStat
-	5,  // 11: apache.cloudberry.commandcenter.v1.GetQueriesInfoResponse.queries_data:type_name -> apache.cloudberry.commandcenter.v1.QueryData
-	13, // 12: apache.cloudberry.commandcenter.v1.GetQueriesInfoReq.filter_queries:type_name -> apache.cloudberry.commandcenter.v1.QueryKey
-	12, // 13: apache.cloudberry.commandcenter.v1.GetQueriesInfoReq.from_time:type_name -> google.protobuf.Timestamp
-	12, // 14: apache.cloudberry.commandcenter.v1.GetQueriesInfoReq.to_time:type_name -> google.protobuf.Timestamp
-	18, // 15: apache.cloudberry.commandcenter.v1.GetPidProcInfoResponse.pid_proc_data:type_name -> apache.cloudberry.commandcenter.v1.GpPidProcInfo
-	9,  // 16: apache.cloudberry.commandcenter.v1.GetPidProcInfoReq.segment_process:type_name -> apache.cloudberry.commandcenter.v1.SegmentProcess
-	7,  // 17: apache.cloudberry.commandcenter.v1.GetQueryInfo.GetMetricQueries:input_type -> apache.cloudberry.commandcenter.v1.GetQueriesInfoReq
-	10, // 18: apache.cloudberry.commandcenter.v1.GetQueryInfo.GetPidProcStat:input_type -> apache.cloudberry.commandcenter.v1.GetPidProcInfoReq
-	0,  // 19: apache.cloudberry.commandcenter.v1.GetQueryInfo.GetHostStat:input_type -> apache.cloudberry.commandcenter.v1.GetHostStatReq
-	6,  // 20: apache.cloudberry.commandcenter.v1.GetQueryInfo.GetMetricQueries:output_type -> apache.cloudberry.commandcenter.v1.GetQueriesInfoResponse
-	8,  // 21: apache.cloudberry.commandcenter.v1.GetQueryInfo.GetPidProcStat:output_type -> apache.cloudberry.commandcenter.v1.GetPidProcInfoResponse
-	4,  // 22: apache.cloudberry.commandcenter.v1.GetQueryInfo.GetHostStat:output_type -> apache.cloudberry.commandcenter.v1.GetHostStatResponse
-	20, // [20:23] is the sub-list for method output_type
-	17, // [17:20] is the sub-list for method input_type
-	17, // [17:17] is the sub-list for extension type_name
-	17, // [17:17] is the sub-list for extension extendee
-	0,  // [0:17] is the sub-list for field type_name
+	13, // 0: apache.cloudberry.commandcenter.v1.HostOSConfig.values:type_name -> apache.cloudberry.commandcenter.v1.HostOSConfig.ValuesEntry
+	1,  // 1: apache.cloudberry.commandcenter.v1.GetHostStatResponse.load_avg:type_name -> apache.cloudberry.commandcenter.v1.LoadAvg
+	2,  // 2: apache.cloudberry.commandcenter.v1.GetHostStatResponse.cpu_usage:type_name -> apache.cloudberry.commandcenter.v1.CpuUsage
+	3,  // 3: apache.cloudberry.commandcenter.v1.GetHostStatResponse.filesystems:type_name -> apache.cloudberry.commandcenter.v1.FilesystemUsage
+	4,  // 4: apache.cloudberry.commandcenter.v1.GetHostStatResponse.pxf:type_name -> apache.cloudberry.commandcenter.v1.PxfServiceStatus
+	5,  // 5: apache.cloudberry.commandcenter.v1.GetHostStatResponse.os:type_name -> apache.cloudberry.commandcenter.v1.HostOSConfig
+	14, // 6: apache.cloudberry.commandcenter.v1.QueryData.query_status:type_name -> apache.cloudberry.commandcenter.v1.QueryStatus
+	15, // 7: apache.cloudberry.commandcenter.v1.QueryData.query_start:type_name -> google.protobuf.Timestamp
+	15, // 8: apache.cloudberry.commandcenter.v1.QueryData.query_end:type_name -> google.protobuf.Timestamp
+	16, // 9: apache.cloudberry.commandcenter.v1.QueryData.query_key:type_name -> apache.cloudberry.commandcenter.v1.QueryKey
+	17, // 10: apache.cloudberry.commandcenter.v1.QueryData.segment_key:type_name -> apache.cloudberry.commandcenter.v1.SegmentKey
+	18, // 11: apache.cloudberry.commandcenter.v1.QueryData.query_info:type_name -> apache.cloudberry.commandcenter.v1.QueryInfo
+	19, // 12: apache.cloudberry.commandcenter.v1.QueryData.query_metrics:type_name -> apache.cloudberry.commandcenter.v1.GPMetrics
+	20, // 13: apache.cloudberry.commandcenter.v1.QueryData.additional_stat:type_name -> apache.cloudberry.commandcenter.v1.AdditionalQueryStat
+	7,  // 14: apache.cloudberry.commandcenter.v1.GetQueriesInfoResponse.queries_data:type_name -> apache.cloudberry.commandcenter.v1.QueryData
+	16, // 15: apache.cloudberry.commandcenter.v1.GetQueriesInfoReq.filter_queries:type_name -> apache.cloudberry.commandcenter.v1.QueryKey
+	15, // 16: apache.cloudberry.commandcenter.v1.GetQueriesInfoReq.from_time:type_name -> google.protobuf.Timestamp
+	15, // 17: apache.cloudberry.commandcenter.v1.GetQueriesInfoReq.to_time:type_name -> google.protobuf.Timestamp
+	21, // 18: apache.cloudberry.commandcenter.v1.GetPidProcInfoResponse.pid_proc_data:type_name -> apache.cloudberry.commandcenter.v1.GpPidProcInfo
+	11, // 19: apache.cloudberry.commandcenter.v1.GetPidProcInfoReq.segment_process:type_name -> apache.cloudberry.commandcenter.v1.SegmentProcess
+	9,  // 20: apache.cloudberry.commandcenter.v1.GetQueryInfo.GetMetricQueries:input_type -> apache.cloudberry.commandcenter.v1.GetQueriesInfoReq
+	12, // 21: apache.cloudberry.commandcenter.v1.GetQueryInfo.GetPidProcStat:input_type -> apache.cloudberry.commandcenter.v1.GetPidProcInfoReq
+	0,  // 22: apache.cloudberry.commandcenter.v1.GetQueryInfo.GetHostStat:input_type -> apache.cloudberry.commandcenter.v1.GetHostStatReq
+	8,  // 23: apache.cloudberry.commandcenter.v1.GetQueryInfo.GetMetricQueries:output_type -> apache.cloudberry.commandcenter.v1.GetQueriesInfoResponse
+	10, // 24: apache.cloudberry.commandcenter.v1.GetQueryInfo.GetPidProcStat:output_type -> apache.cloudberry.commandcenter.v1.GetPidProcInfoResponse
+	6,  // 25: apache.cloudberry.commandcenter.v1.GetQueryInfo.GetHostStat:output_type -> apache.cloudberry.commandcenter.v1.GetHostStatResponse
+	23, // [23:26] is the sub-list for method output_type
+	20, // [20:23] is the sub-list for method input_type
+	20, // [20:20] is the sub-list for extension type_name
+	20, // [20:20] is the sub-list for extension extendee
+	0,  // [0:20] is the sub-list for field type_name
 }
 
 func init() { file_api_proto_agent_segment_get_service_proto_init() }
@@ -862,7 +1095,7 @@ func file_api_proto_agent_segment_get_service_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_api_proto_agent_segment_get_service_proto_rawDesc), len(file_api_proto_agent_segment_get_service_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   11,
+			NumMessages:   14,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

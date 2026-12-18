@@ -223,6 +223,28 @@ export function getTableDetail(params: { database: string; schema: string; table
   return get<TableDetailResponse>(`/api/databases/table?${q.toString()}`);
 }
 
+export function getRecommendations(refresh = false) {
+  return get<RecommendationsResponse>(
+    `/api/recommendations${refresh ? "?refresh=true" : ""}`,
+  );
+}
+
+export function getConfigAdvisor() {
+  return get<ConfigAdvisorReport>("/api/config-advisor");
+}
+
+export function getHostConfigAdvisor() {
+  return get<HostConfigAdvisorReport>("/api/config-advisor/os");
+}
+
+export function getPXFOverview() {
+  return get<PXFOverviewResponse>("/api/pxf");
+}
+
+export function getBackupHistory() {
+  return get<BackupHistoryReport>("/api/backups");
+}
+
 export function getExtensions(databaseName?: string) {
   const q = databaseName ? `?database_name=${encodeURIComponent(databaseName)}` : "";
   return get<ExtensionsResponse>(`/api/extensions${q}`);
@@ -949,6 +971,211 @@ export interface TableDetail {
 
 export interface TableDetailResponse {
   table: TableDetail;
+}
+
+export interface RecommendationMeasurement {
+  label: string;
+  value: string;
+}
+
+export interface RecommendationItem {
+  id: string;
+  kind: string;
+  severity: string;
+  score: number;
+  database: string;
+  schema: string;
+  table: string;
+  oid: number;
+  reason: string;
+  measurements: RecommendationMeasurement[];
+  suggestion: string;
+  hint?: string;
+}
+
+export interface RecommendationThresholds {
+  cacheTtl: number;
+  vacuumMinDeadTuples: number;
+  vacuumDeadTuplePercent: number;
+  vacuumBloatPercent: number;
+  vacuumAoInvisiblePercent: number;
+  analyzeMinModifiedRows: number;
+  analyzeModifiedPercent: number;
+  analyzeNeverMinTableBytes: number;
+  skewMinCoefficient: number;
+  skewMinRows: number;
+}
+
+export interface RecommendationCounts {
+  vacuum: number;
+  analyze: number;
+  skew: number;
+}
+
+export interface RecommendationsResponse {
+  generatedAt: string;
+  durationMs: number;
+  scannedTables: number;
+  thresholds: RecommendationThresholds;
+  counts: RecommendationCounts;
+  recommendations: RecommendationItem[];
+  fromCache: boolean;
+}
+
+export interface ConfigAdvisorDetail {
+  label: string;
+  value: string;
+}
+
+export interface ConfigAdvisorCheck {
+  id: string;
+  setting: string;
+  title: string;
+  severity: string;
+  current: string;
+  recommended: string;
+  reason: string;
+  fix: string;
+  docUrl: string;
+  details: ConfigAdvisorDetail[] | null;
+}
+
+export interface ConfigAdvisorSummary {
+  total: number;
+  ok: number;
+  info: number;
+  warning: number;
+  critical: number;
+  unknown: number;
+}
+
+export interface ConfigMatrixColumn {
+  name: string;
+  label: string;
+  unit: string;
+}
+
+export interface ConfigMatrixRow {
+  host: string;
+  role: string;
+  segmentIds: number[];
+  values: Record<string, string>;
+}
+
+export interface ConfigAdvisorMemoryBasis {
+  hostname: string;
+  memoryTotalBytes: number;
+  swapTotalBytes: number;
+  primarySegments: number;
+  mirrorSegments: number;
+  maxActingPrimaries: number;
+  gpVmemGB: number;
+  recommendedLimitMB: number;
+}
+
+export interface ConfigAdvisorReport {
+  generatedAt: string;
+  summary: ConfigAdvisorSummary;
+  checks: ConfigAdvisorCheck[];
+  matrixColumns: ConfigMatrixColumn[];
+  matrixRows: ConfigMatrixRow[];
+  memoryBasis: ConfigAdvisorMemoryBasis[];
+  missingMemoryHosts?: string[];
+}
+
+export interface HostConfigAdvisorReport {
+  generatedAt: string;
+  summary: ConfigAdvisorSummary;
+  checks: ConfigAdvisorCheck[];
+  matrixColumns: ConfigMatrixColumn[];
+  matrixRows: ConfigMatrixRow[];
+  memoryBasis: ConfigAdvisorMemoryBasis[];
+  hostCount: number;
+}
+
+export interface HostPXFStatus {
+  hostname: string;
+  reachable: boolean;
+  status: string;
+  version: string;
+  apiVersion: string;
+  buildTime: string;
+  error?: string;
+  jvmMemoryUsedBytes: number;
+  processCpuUsage: number;
+  processUptimeSeconds: number;
+  metricCount: number;
+  pxfMetricNames: string[] | null;
+}
+
+export interface PXFActivity {
+  segmentId: number;
+  sessionId: number;
+  commandCount: number;
+  xid: string;
+  operation: string;
+  user: string;
+  server: string;
+  profile: string;
+  schemaName: string;
+  tableName: string;
+  dataSource: string;
+  queryStart: string | null;
+  pxfHost: string;
+}
+
+export interface PXFActivityReport {
+  available: boolean;
+  database?: string;
+  extensionVersion?: string;
+  activities: PXFActivity[];
+  message?: string;
+}
+
+export interface PXFOverviewResponse {
+  generatedAt: string;
+  hosts: HostPXFStatus[];
+  hostsError?: string;
+  activity: PXFActivityReport;
+}
+
+export interface BackupRecord {
+  timestamp: string;
+  backupTime: string | null;
+  endTime: string | null;
+  status: string;
+  database: string;
+  backupType: string;
+  backupVersion: string;
+  databaseVersion: string;
+  compressionType: string;
+  compressed: boolean;
+  plugin: string;
+  pluginVersion: string;
+  segmentCount: number;
+  withStatistics: boolean;
+  backupDir: string;
+  dateDeleted: string;
+  deleted: boolean;
+  durationSeconds: number;
+}
+
+export interface BackupSummary {
+  total: number;
+  successful: number;
+  failed: number;
+  inProgress: number;
+  deleted: number;
+  lastSuccessAt: string | null;
+}
+
+export interface BackupHistoryReport {
+  available: boolean;
+  message?: string;
+  historyFile?: string;
+  generatedAt: string;
+  summary: BackupSummary;
+  backups: BackupRecord[];
 }
 
 export interface PgExtensionInfo {
