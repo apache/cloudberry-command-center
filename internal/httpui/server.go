@@ -38,6 +38,7 @@ import (
 	ygrpc "github.com/apache/cloudberry-command-center/internal/grpc"
 	"github.com/apache/cloudberry-command-center/internal/queryhistory"
 	"github.com/apache/cloudberry-command-center/internal/recommendations"
+	"github.com/apache/cloudberry-command-center/internal/sqleditor"
 	"go.uber.org/zap"
 )
 
@@ -55,6 +56,7 @@ type Server struct {
 	pgConfig              config.PGConfig
 	auditLog              *audit.Logger
 	alerts                *alerts.Service
+	sqlEditor             *sqleditor.Service
 }
 
 // NewServer creates a new UI server that delegates data retrieval to the given
@@ -141,6 +143,9 @@ func (s *Server) RegisterRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("/api/action/terminate-sessions", s.withActionAudit("terminate-sessions", s.handleTerminateSessions))
 	mux.HandleFunc("/api/action/move-query-rsg", s.withActionAudit("move-query-rsg", s.handleMoveQueryToResourceGroup))
 	mux.HandleFunc("/api/alerts/ack", s.withActionAudit("ack-alert", s.handleAckAlert))
+	mux.HandleFunc("/api/sql/meta", s.handleGetSQLMeta)
+	mux.HandleFunc("/api/sql/history", s.handleGetSQLHistory)
+	mux.HandleFunc("/api/sql/execute", s.handleSQLExecute)
 
 	// Static files — SPA fallback
 	mux.Handle("/", spaHandler())

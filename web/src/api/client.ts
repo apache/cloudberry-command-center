@@ -189,6 +189,70 @@ export function ackAlert(id: string) {
   return post<AlertItem>("/api/alerts/ack", { id });
 }
 
+export type SqlExplainMode = "none" | "plan" | "analyze";
+
+export interface SqlMeta {
+  enabled: boolean;
+  databases: string[];
+  defaultDatabase: string;
+  maxRows: number;
+  statementTimeoutSeconds: number;
+  canWrite: boolean;
+  writeRoles: string[];
+}
+
+export interface SqlHistoryEntry {
+  id: string;
+  database: string;
+  sql: string;
+  explain: SqlExplainMode;
+  readOnly: boolean;
+  success: boolean;
+  error?: string;
+  rowCount: number;
+  truncated: boolean;
+  durationMs: number;
+  executedAt: string;
+}
+
+export interface SqlHistoryResponse {
+  entries: SqlHistoryEntry[];
+}
+
+export interface SqlExecuteRequest {
+  database: string;
+  sql: string;
+  explain: SqlExplainMode;
+  allowWrite: boolean;
+  limit: number;
+}
+
+export interface SqlExecuteResult {
+  database: string;
+  sql: string;
+  explain: SqlExplainMode;
+  readOnly: boolean;
+  columns: string[];
+  rows: unknown[][];
+  rowCount: number;
+  limit: number;
+  truncated: boolean;
+  commandTag: string;
+  durationMs: number;
+}
+
+export function getSqlMeta() {
+  return get<SqlMeta>("/api/sql/meta");
+}
+
+export function getSqlHistory() {
+  return get<SqlHistoryResponse>("/api/sql/history");
+}
+
+export function executeSql(request: SqlExecuteRequest) {
+  return post<SqlExecuteResult>("/api/sql/execute", request);
+}
+
 // ─── Read endpoints ──────────────────────────────────────────────
 
 export interface GetSessionsParams {

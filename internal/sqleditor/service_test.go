@@ -1,0 +1,66 @@
+// Licensed to the Apache Software Foundation (ASF) under one or more
+// contributor license agreements. See the NOTICE file distributed
+// with this work for additional information regarding copyright
+// ownership. The ASF licenses this file to You under the Apache
+// License, Version 2.0 (the "License"); you may not use this file
+// except in compliance with the License. You may obtain a copy of the
+// License at
+//
+//    http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or
+// implied. See the License for the specific language governing
+// permissions and limitations under the License.
+
+package sqleditor
+
+import (
+	"path/filepath"
+	"testing"
+	"time"
+
+	"go.uber.org/zap"
+
+	"github.com/apache/cloudberry-command-center/internal/config"
+)
+
+func TestWriteRolesAndHistoryPersistence(t *testing.T) {
+	cfg := config.DefaultSQLEditorConfig()
+	cfg.HistoryFile = filepath.Join(t.TempDir(), "sql_history.json")
+	service := NewService(cfg, config.PGConfig{}, zap.NewNop().Sugar())
+	if !service.CanWrite("admin") || service.CanWrite("operator") || service.CanWrite("basic") {
+		t.Fatal("default write role should only be admin")
+	}
+	service.mu.Lock()
+	service.histories["alice"] = []HistoryEntry{{
+		ID: "sql-1", Database: "postgres", SQL: "select 1", Explain: "none",
+		ReadOnly: true, Success: true, RowCount: 1, ExecutedAt: time.Unix(1700000000, 0),
+	}}
+	service.mu.Unlock()
+	if err := service.saveHistory(); err != nil {
+		t.Fatal(err)
+	}
+	reloaded := NewService(cfg, config.PGConfig{}, zap.NewNop().Sugar())
+	entries := reloaded.History("alice")
+	if len(entries) != 1 || entries[0].SQL != "select 1" {
+		t.Fatalf("history did not reload: %+v", entries)
+	}
+	if got := reloaded.History("bob"); len(got) != 0 {
+		t.Fatalf("history leaked across users: %+v", got)
+	}
+}
+
+func TestNormalizeExplainAndJSONValue(t *testing.T) {
+	if got, err := normalizeExplain(""); err != nil || got != "none" {
+		t.Fatalf("empty explain = %q, %v", got, err)
+	}
+	if _, err := normalizeExplain("bogus"); err == nil {
+		t.Fatal("bogus explain should be rejected")
+	}
+	value := jsonValue([]byte("abc"))
+	if value != "abc" {
+		t.Fatalf("jsonValue([]byte) = %#v", value)
+	}
+}

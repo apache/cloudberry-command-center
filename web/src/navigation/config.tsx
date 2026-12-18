@@ -116,7 +116,6 @@ export const navigationConfig: NavigationConfig = {
           label: "SQL Editor",
           icon: <CodeOutlined />,
           path: "/sql-editor",
-          planned: true,
         },
       ],
     },
