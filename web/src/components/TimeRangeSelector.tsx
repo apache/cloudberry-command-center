@@ -82,7 +82,7 @@ export default function TimeRangeSelector() {
           type="text"
           aria-label="Refresh time range window"
           icon={<ReloadOutlined />}
-          onClick={refreshWindow}
+          onClick={() => refreshWindow()}
         />
       </Tooltip>
 

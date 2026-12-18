@@ -204,16 +204,23 @@ type (
 		mx                  *sync.RWMutex
 		procfsStat          []ProcfsStatType
 		maximumStoredPoints int
+		eventsMx            sync.Mutex
+		subscribers         map[chan time.Time]struct{}
 	}
 )
 
 type ProcfsOption = func(*ProcfsStorage)
 
 const (
-	// defaultStoredPoints keeps roughly 30 minutes of history at the default
-	// 60s ProcfsRefreshInterval. The 5-minute baseline consumers still use
-	// get5Min, while Query Detail's plan replay reads the full retained window.
-	defaultStoredPoints           = 30
+	// defaultStoredPoints is used by callers that do not set a retention
+	// window. The app derives its point count from DefaultProcfsRetention and
+	// the configured refresh interval, so a faster cadence keeps the same
+	// 30-minute replay/trend window.
+	defaultStoredPoints = 30
+
+	// DefaultProcfsRetention is the in-memory history window used by trend
+	// charts and plan replay.
+	DefaultProcfsRetention        = 30 * time.Minute
 	procfsQueryCoordinatorSliceID = int64(0)
 	procfsQuerySegmentSliceID     = utils.ProcfsQuerySegmentSliceID
 )
@@ -237,6 +244,16 @@ func WithMaximumStoredPoints(maximumStoredPoints int) ProcfsOption {
 		}
 		p.maximumStoredPoints = maximumStoredPoints
 	}
+}
+
+// WithRetentionWindow sizes the ring by a time window and the actual refresh
+// interval. The extra point keeps the full window covered at the boundary.
+func WithRetentionWindow(window, refreshInterval time.Duration) ProcfsOption {
+	if window <= 0 || refreshInterval <= 0 {
+		return func(*ProcfsStorage) {}
+	}
+	points := int((window+refreshInterval-1)/refreshInterval) + 1
+	return WithMaximumStoredPoints(points)
 }
 
 func (p *ProcfsStorage) TidyUpProcfsStat() {
@@ -322,6 +339,7 @@ func (p *ProcfsStorage) RegisterProcfsStatWithHostStat(statTime time.Time, procf
 	// delete old data
 	p.TidyUpProcfsStat()
 	p.updateProcfsStorageMetrics(statTime, len(stat.pidProcData), hostsExpected, hostsResponded, refreshInterval)
+	p.publishUpdate(statTime)
 }
 
 func (p *ProcfsStorage) updateProcfsStorageMetrics(statTime time.Time, latestRows int, hostsExpected int64, hostsResponded int64, refreshInterval float64) {
@@ -917,6 +935,10 @@ func (p *ProcfsStorage) GetHostsRunningQueries() ([]*HostRunningQueriesInfo, err
 	if err != nil {
 		return nil, fmt.Errorf("fail in get 5 min: %w", err)
 	}
+	return p.getHostsRunningQueriesBetween(first, last)
+}
+
+func (p *ProcfsStorage) getHostsRunningQueriesBetween(first, last *ProcfsStatType) ([]*HostRunningQueriesInfo, error) {
 	hostSegments := configuredHostSegmentsWithFallback(last)
 	hostnames := make([]string, 0, len(hostSegments))
 	for hostname := range hostSegments {

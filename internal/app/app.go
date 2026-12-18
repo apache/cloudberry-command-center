@@ -496,7 +496,9 @@ func Run(ctx context.Context, configFile string) error {
 	rqStorage := storage.NewConfiguredRunningQueriesStorage(cfg)
 	metrics.AgentMetrics.ExecutingQueryLatencies.AssignQueryGetter(rqStorage.GetQueriesStartTime)
 	aggStorage := storage.NewConfiguredAggregatedStorage(logger, cfg)
-	procfsStorage := storage.NewProcfsStorage()
+	procfsStorage := storage.NewProcfsStorage(
+		storage.WithRetentionWindow(storage.DefaultProcfsRetention, cfg.ProcfsRefreshInterval),
+	)
 	sessionsStorage := gp.NewSessionsStorage(logger, rqStorage, procfsStorage)
 
 	coordinatorConnection := gp.NewConnection(baseApp.L(), &cfg.CoordinatorConnection, nil)

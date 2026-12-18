@@ -18,7 +18,7 @@
 
 import { useState, type CSSProperties } from "react";
 import { Outlet, useNavigate, useLocation } from "react-router-dom";
-import { Layout as AntLayout, Menu, Button, Tooltip } from "antd";
+import { Layout as AntLayout, Menu, Button, Space, Tooltip } from "antd";
 import {
   MenuFoldOutlined,
   MenuUnfoldOutlined,
@@ -29,6 +29,7 @@ import { useTheme } from "../contexts/ThemeContext";
 import { getColors, SIDEBAR_WIDTH, SIDEBAR_COLLAPSED_WIDTH, FONT_MONO } from "../theme";
 import { navigationConfig, getAllNavigationItems, getActiveNavItem } from "../navigation";
 import TimeRangeSelector from "./TimeRangeSelector";
+import LiveUpdatesControl from "./LiveUpdatesControl";
 
 const { Sider, Content, Footer } = AntLayout;
 
@@ -260,7 +261,10 @@ export default function Layout() {
                 zIndex: 8,
               }}
             >
-              <TimeRangeSelector />
+              <Space size={16} wrap>
+                <LiveUpdatesControl />
+                <TimeRangeSelector />
+              </Space>
             </div>
           )}
           <div style={{ padding: 24 }}>

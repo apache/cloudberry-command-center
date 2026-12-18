@@ -324,7 +324,7 @@ func DefaultConfig() (*Config, error) {
 		SessionRefreshInterval:          time.Second * 30,
 		QueriesRefreshInterval:          time.Second * 1,
 		ProcfsEnabled:                   true,
-		ProcfsRefreshInterval:           time.Second * 60,
+		ProcfsRefreshInterval:           time.Second * 15,
 		ExtendedProcfsStat:              false,
 		SessionSendMetricInterval:       time.Second * 60,
 		MinFreePercent:                  10,

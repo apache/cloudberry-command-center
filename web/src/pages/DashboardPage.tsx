@@ -27,8 +27,10 @@ import {
   LockOutlined,
 } from "@ant-design/icons";
 import { useApi } from "../hooks/useApi";
+import { useLiveRefresh } from "../hooks/useLiveRefresh";
 import { getSessionStats, getSessions, type SessionStat } from "../api/client";
 import ErrorAlert from "../components/ErrorAlert";
+import { ClusterTrendsPanel } from "../components/MetricTrendCharts";
 import SessionStateBadge from "../components/SessionStateBadge";
 import { useTheme } from "../contexts/ThemeContext";
 import { getDashboardStateIcons } from "../theme";
@@ -60,6 +62,10 @@ export default function DashboardPage() {
     () => getSessions({ pageSize: 10, sort: ["TOTAL_RUNNINGTIMESECONDS:DESC"] }),
     [],
   );
+  useLiveRefresh(() => {
+    stats.refresh();
+    recentSessions.refresh();
+  });
 
   const totalSessions =
     stats.data?.stats?.reduce((sum: number, s: SessionStat) => sum + (s.count ?? 0), 0) ?? 0;
@@ -74,6 +80,8 @@ export default function DashboardPage() {
 
       <ErrorAlert error={stats.error} />
       <ErrorAlert error={recentSessions.error} />
+
+      <ClusterTrendsPanel />
 
       {/* Session state summary cards */}
       <Spin spinning={stats.loading}>

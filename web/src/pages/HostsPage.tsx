@@ -21,6 +21,7 @@ import { Link, useNavigate } from "react-router-dom";
 import { Table, Card, Typography, Button, Space, Tag, Tooltip } from "antd";
 import { ReloadOutlined } from "@ant-design/icons";
 import { useApi } from "../hooks/useApi";
+import { useLiveRefresh } from "../hooks/useLiveRefresh";
 import {
   getHostRunningQueries,
   getHostsRunningQueries,
@@ -30,6 +31,7 @@ import {
   type RunningHostInfo,
 } from "../api/client";
 import ErrorAlert from "../components/ErrorAlert";
+import { HostTrendsPanel } from "../components/MetricTrendCharts";
 import { useTheme } from "../contexts/ThemeContext";
 import { getColors, FONT_MONO } from "../theme";
 
@@ -283,6 +285,7 @@ export default function HostsPage() {
     () => getHostsRunningQueries(),
     [],
   );
+  useLiveRefresh(refresh);
 
   const columns = [
     {
@@ -397,6 +400,8 @@ export default function HostsPage() {
     <div>
       <Title level={3}>Hosts</Title>
       <ErrorAlert error={error} />
+
+      <HostTrendsPanel />
 
       <Card style={{ marginBottom: 16 }}>
         <Space>

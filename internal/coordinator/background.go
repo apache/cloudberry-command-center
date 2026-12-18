@@ -595,6 +595,21 @@ func (bs *BackgroundStorage) GetHostsRunningQueries() ([]*storage.HostRunningQue
 	return bs.procfsStorage.GetHostsRunningQueries()
 }
 
+func (bs *BackgroundStorage) GetMetricsTrend(from, to time.Time) (*storage.MetricsTrendReport, error) {
+	if bs.procfsStorage == nil {
+		return nil, fmt.Errorf("procfs storage is nil")
+	}
+	return bs.procfsStorage.GetMetricsTrend(from, to)
+}
+
+func (bs *BackgroundStorage) SubscribeProcfsUpdates() (<-chan time.Time, func(), error) {
+	if bs.procfsStorage == nil {
+		return nil, nil, fmt.Errorf("procfs storage is nil")
+	}
+	updates, cancel := bs.procfsStorage.SubscribeUpdates()
+	return updates, cancel, nil
+}
+
 func (bs *BackgroundStorage) GetHostFilesystems() ([]*storage.HostFilesystemInfo, error) {
 	if bs.procfsStorage == nil {
 		return nil, fmt.Errorf("procfs storage is nil")

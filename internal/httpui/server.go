@@ -105,6 +105,8 @@ func (s *Server) RegisterRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("/api/databases/table", s.handleTableDetail)
 	mux.HandleFunc("/api/hosts/running-queries", s.handleGetHostsRunningQueries)
 	mux.HandleFunc("/api/hosts/", s.handleGetHostRunningQueries)
+	mux.HandleFunc("/api/metrics/trends", s.handleGetMetricsTrend)
+	mux.HandleFunc("/api/events", s.handleProcfsEvents)
 	mux.HandleFunc("/api/procfs/pid-proc-info", s.handleGetPidProcInfo)
 	mux.HandleFunc("/api/cluster/health", s.handleGetClusterHealth)
 	mux.HandleFunc("/api/configuration", s.handleGetConfiguration)

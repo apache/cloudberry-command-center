@@ -1283,6 +1283,54 @@ export function getHostsRunningQueries() {
   return get<HostsRunningQueriesResponse>("/api/hosts/running-queries");
 }
 
+export interface MetricsTrendClusterPoint {
+  cpuUsageAvg: number;
+  cpuUsageMax: number;
+  memoryUsedBytes: number;
+  memoryTotalBytes: number;
+  activeQueries: number;
+  spillBytes: number;
+  diskReadBytes: number;
+  diskWriteBytes: number;
+  hostCount: number;
+}
+
+export interface MetricsTrendHostPoint {
+  hostName: string;
+  segindex: number[];
+  cpuUsage: number;
+  avg5: number;
+  memoryUsage: number;
+  memoryTotalBytes: number;
+  activeQueries: number;
+  activeSlices: number;
+  spillBytes: number;
+  diskReadBytes: number;
+  diskWriteBytes: number;
+}
+
+export interface MetricsTrendFrame {
+  time: string;
+  cluster: MetricsTrendClusterPoint;
+  hosts: MetricsTrendHostPoint[];
+}
+
+export interface MetricsTrendResponse {
+  generatedAt: string;
+  from: string;
+  to: string;
+  frames: MetricsTrendFrame[];
+  hostNames: string[];
+}
+
+export function getMetricsTrend(params: { from?: string; to?: string } = {}) {
+  const q = new URLSearchParams();
+  if (params.from) q.set("from", params.from);
+  if (params.to) q.set("to", params.to);
+  const qs = q.toString();
+  return get<MetricsTrendResponse>(`/api/metrics/trends${qs ? `?${qs}` : ""}`);
+}
+
 export function getHostRunningQueries(
   hostName: string,
   params: { pageSize?: number; pageToken?: string } = {},

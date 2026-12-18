@@ -390,6 +390,23 @@ func (s *GetCoordinatorInfoServer) GetQueryRuntimeReplay(queryKey *pbc.QueryKey)
 	return s.backgroundStorage.GetQueryRuntimeReplay(queryKey)
 }
 
+// GetMetricsTrend returns the short-window cluster and per-host metric series.
+func (s *GetCoordinatorInfoServer) GetMetricsTrend(from, to time.Time) (*storage.MetricsTrendReport, error) {
+	if s.backgroundStorage == nil {
+		return nil, fmt.Errorf("background storage is not initialized")
+	}
+	return s.backgroundStorage.GetMetricsTrend(from, to)
+}
+
+// SubscribeProcfsUpdates exposes the procfs snapshot notification channel to
+// the SSE HTTP endpoint.
+func (s *GetCoordinatorInfoServer) SubscribeProcfsUpdates() (<-chan time.Time, func(), error) {
+	if s.backgroundStorage == nil {
+		return nil, nil, fmt.Errorf("background storage is not initialized")
+	}
+	return s.backgroundStorage.SubscribeProcfsUpdates()
+}
+
 func (s *GetCoordinatorInfoServer) GetGPHostsRunningQueries(ctx context.Context, in *pbm.GetGPHostsRunningQueriesReq) (*pbm.GetGPHostsRunningQueriesResponse, error) {
 	s.logger.Debugf("got get hosts running queries request %v", in)
 	start := time.Now()
