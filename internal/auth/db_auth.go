@@ -50,7 +50,7 @@ func AuthenticateDatabase(ctx context.Context, pg config.PGConfig, authConfig co
 	if err != nil {
 		return nil, ErrInvalidCredentials
 	}
-	defer conn.Close(context.Background())
+	defer func() { _ = conn.Close(context.Background()) }()
 
 	var isSuper bool
 	if err := conn.QueryRow(ctx, `SELECT rolsuper FROM pg_roles WHERE rolname = current_user`).Scan(&isSuper); err != nil {

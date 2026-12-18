@@ -113,7 +113,7 @@ func collectHostFilesystemUsage() []*pb.FilesystemUsage {
 			continue
 		}
 		blockSize := uint64(stat.Bsize)
-		total := uint64(stat.Blocks) * blockSize
+		total := stat.Blocks * blockSize
 		if total == 0 {
 			continue
 		}
@@ -123,8 +123,8 @@ func collectHostFilesystemUsage() []*pb.FilesystemUsage {
 		}
 		seenDevices[deviceKey] = true
 
-		free := uint64(stat.Bfree) * blockSize
-		available := uint64(stat.Bavail) * blockSize
+		free := stat.Bfree * blockSize
+		available := stat.Bavail * blockSize
 		if free > total {
 			free = total
 		}

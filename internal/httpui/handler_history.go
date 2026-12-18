@@ -76,8 +76,8 @@ func parseHistorySearchParams(r *http.Request) (queryhistory.SearchParams, error
 		if value == "" {
 			return nil, nil
 		}
-		parsed, err := strconv.ParseFloat(value, 64)
-		if err != nil || parsed < 0 {
+		parsed, parseErr := strconv.ParseFloat(value, 64)
+		if parseErr != nil || parsed < 0 {
 			return nil, fmt.Errorf("%s must be a non-negative number", name)
 		}
 		return &parsed, nil
@@ -94,8 +94,8 @@ func parseHistorySearchParams(r *http.Request) (queryhistory.SearchParams, error
 	}
 
 	if value := q.Get("show_system"); value != "" {
-		parsed, err := strconv.ParseBool(value)
-		if err != nil {
+		parsed, parseErr := strconv.ParseBool(value)
+		if parseErr != nil {
 			return p, fmt.Errorf("invalid show_system: %w", err)
 		}
 		p.ShowSystem = parsed
@@ -106,8 +106,8 @@ func parseHistorySearchParams(r *http.Request) (queryhistory.SearchParams, error
 		if value == "" {
 			return fallback, nil
 		}
-		parsed, err := strconv.Atoi(value)
-		if err != nil || parsed <= 0 {
+		parsed, parseErr := strconv.Atoi(value)
+		if parseErr != nil || parsed <= 0 {
 			return fallback, fmt.Errorf("%s must be a positive integer", name)
 		}
 		return parsed, nil

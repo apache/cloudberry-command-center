@@ -85,7 +85,7 @@ func (s *Service) Databases(ctx context.Context) ([]string, error) {
 	if err != nil {
 		return nil, fmt.Errorf("connect to coordinator database: %w", err)
 	}
-	defer conn.Close(context.Background())
+	defer func() { _ = conn.Close(context.Background()) }()
 	rows, err := conn.Query(ctx, `SELECT datname FROM pg_database WHERE datallowconn AND NOT datistemplate ORDER BY datname`)
 	if err != nil {
 		return nil, fmt.Errorf("query databases: %w", err)
@@ -127,7 +127,7 @@ func (s *Service) databaseAllowed(ctx context.Context, database string) (bool, e
 	if err != nil {
 		return false, err
 	}
-	defer conn.Close(context.Background())
+	defer func() { _ = conn.Close(context.Background()) }()
 	var allowed bool
 	err = conn.QueryRow(ctx, `SELECT EXISTS (
 		SELECT 1 FROM pg_database
@@ -196,7 +196,7 @@ func (s *Service) execute(ctx context.Context, request ExecuteRequest, limit int
 	if err != nil {
 		return Result{}, fmt.Errorf("connect to %s: %w", request.Database, err)
 	}
-	defer conn.Close(context.Background())
+	defer func() { _ = conn.Close(context.Background()) }()
 
 	query := request.SQL
 	switch request.Explain {
@@ -221,7 +221,7 @@ func (s *Service) execute(ctx context.Context, request ExecuteRequest, limit int
 		}
 	}()
 
-	if _, err := tx.Exec(ctx, "SELECT set_config('statement_timeout', $1, true)", fmt.Sprintf("%dms", s.cfg.StatementTimeout.Milliseconds())); err != nil {
+	if _, err = tx.Exec(ctx, "SELECT set_config('statement_timeout', $1, true)", fmt.Sprintf("%dms", s.cfg.StatementTimeout.Milliseconds())); err != nil {
 		return Result{}, fmt.Errorf("set statement timeout: %w", err)
 	}
 
@@ -378,7 +378,7 @@ func (s *Service) saveHistory() error {
 		return err
 	}
 	dir := filepath.Dir(s.cfg.HistoryFile)
-	if err := os.MkdirAll(dir, 0o755); err != nil {
+	if err = os.MkdirAll(dir, 0o755); err != nil {
 		return err
 	}
 	tmp, err := os.CreateTemp(dir, ".sql-history-*.tmp")
@@ -386,7 +386,7 @@ func (s *Service) saveHistory() error {
 		return err
 	}
 	tmpName := tmp.Name()
-	defer os.Remove(tmpName)
+	defer func() { _ = os.Remove(tmpName) }()
 	if _, err := tmp.Write(append(data, '\n')); err != nil {
 		_ = tmp.Close()
 		return err

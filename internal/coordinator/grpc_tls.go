@@ -33,7 +33,7 @@ var (
 // ConfigureGRPCTLS replaces the transport credentials used by coordinator to
 // segment gRPC connections. It must be called before starting the gather loops.
 func ConfigureGRPCTLS(cfg config.GRPCTLSConfig) error {
-	creds := credentials.TransportCredentials(insecure.NewCredentials())
+	creds := insecure.NewCredentials()
 	if cfg.Enabled {
 		tlsConfig, err := config.LoadGRPCClientTLS(cfg)
 		if err != nil {

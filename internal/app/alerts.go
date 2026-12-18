@@ -68,12 +68,12 @@ func gatherAlertSnapshot(ctx context.Context, grpcServer interface {
 
 	pageToken := ""
 	for page := 0; page < 1000; page++ {
-		response, err := grpcServer.GetGPQueries(ctx, &pbm.GetGPQueriesReq{
+		response, queryErr := grpcServer.GetGPQueries(ctx, &pbm.GetGPQueriesReq{
 			PageSize:  500,
 			PageToken: pageToken,
 		})
-		if err != nil {
-			return alerts.Snapshot{}, fmt.Errorf("get running queries: %w", err)
+		if queryErr != nil {
+			return alerts.Snapshot{}, fmt.Errorf("get running queries: %w", queryErr)
 		}
 		for _, session := range response.SessionsState {
 			if session == nil || session.RunningQuery == nil || !alertableQueryStatus(session.RunningQueryStatus) {

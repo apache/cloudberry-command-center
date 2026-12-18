@@ -210,7 +210,7 @@ func (s *RuleService) saveLocked() error {
 		return err
 	}
 	dir := filepath.Dir(s.cfg.StateFile)
-	if err := os.MkdirAll(dir, 0o755); err != nil {
+	if err = os.MkdirAll(dir, 0o755); err != nil {
 		return err
 	}
 	tmp, err := os.CreateTemp(dir, ".workload-rules-*.tmp")
@@ -218,7 +218,7 @@ func (s *RuleService) saveLocked() error {
 		return err
 	}
 	tmpName := tmp.Name()
-	defer os.Remove(tmpName)
+	defer func() { _ = os.Remove(tmpName) }()
 	if _, err := tmp.Write(append(data, '\n')); err != nil {
 		_ = tmp.Close()
 		return err

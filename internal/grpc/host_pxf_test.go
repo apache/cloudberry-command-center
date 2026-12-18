@@ -17,7 +17,6 @@
 package grpc
 
 import (
-	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"testing"
@@ -62,7 +61,7 @@ func TestProbePXFService(t *testing.T) {
 }
 
 func TestProbePXFServiceUnreachable(t *testing.T) {
-	status := probePXFService(fmt.Sprintf("http://127.0.0.1:1"))
+	status := probePXFService("http://127.0.0.1:1")
 	require.NotNil(t, status)
 	assert.False(t, status.Reachable)
 	assert.Equal(t, "UNREACHABLE", status.Status)

@@ -192,9 +192,10 @@ func GetConfigAdvisorReport(ctx context.Context, hostMemory []*storage.HostMemor
 		if segment.Content < 0 {
 			continue
 		}
-		if segment.Role == "p" {
+		switch segment.Role {
+		case "p":
 			primaryByHost[segment.Hostname] = append(primaryByHost[segment.Hostname], segment.Content)
-		} else if segment.Role == "m" {
+		case "m":
 			mirrorCountByHost[segment.Hostname]++
 		}
 	}

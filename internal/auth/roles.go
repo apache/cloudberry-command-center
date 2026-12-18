@@ -50,7 +50,7 @@ func ListDatabaseRoles(ctx context.Context, pg config.PGConfig, authConfig confi
 	if err != nil {
 		return nil, fmt.Errorf("connect to coordinator database: %w", err)
 	}
-	defer conn.Close(context.Background())
+	defer func() { _ = conn.Close(context.Background()) }()
 
 	rows, err := conn.Query(ctx, `
 SELECT r.rolname, r.rolcanlogin, r.rolsuper, r.rolcreatedb, r.rolcreaterole, r.rolinherit, r.rolvaliduntil,
