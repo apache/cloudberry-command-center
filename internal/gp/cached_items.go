@@ -94,9 +94,10 @@ type (
 )
 
 const (
-	SegmentConfig    = "SegmentConfig"
-	VersionConfig    = "VersionConfig"
-	ExtensionsConfig = "ExtensionsConfig"
+	SegmentConfig             = "SegmentConfig"
+	VersionConfig             = "VersionConfig"
+	ExtensionsConfig          = "ExtensionsConfig"
+	AvailableExtensionsConfig = "AvailableExtensionsConfig"
 )
 
 const (

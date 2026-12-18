@@ -350,3 +350,29 @@ func TestGetAllExtensions_ConcurrentCacheAccess(t *testing.T) {
 	}
 	wg.Wait()
 }
+
+func TestGetAvailableExtensionsUsesCache(t *testing.T) {
+	oldCachedItem, hadCachedItem := GetCachedItem(AvailableExtensionsConfig)
+	t.Cleanup(func() {
+		if hadCachedItem {
+			SetCachedItem(AvailableExtensionsConfig, oldCachedItem)
+		} else {
+			DeleteCachedItem(AvailableExtensionsConfig)
+		}
+	})
+	SetCachedItem(AvailableExtensionsConfig, &CacheItem{
+		ItemValue: []PgAvailableExtension{
+			{Name: "hstore", DefaultVersion: "1.8", Comment: "key-value pairs"},
+			{Name: "pgcrypto", DefaultVersion: "1.3", Comment: "cryptographic functions"},
+		},
+		Status:      CacheOk,
+		RefreshDate: time.Now(),
+	})
+
+	got, err := GetAvailableExtensions(context.Background(), time.Minute)
+	require.NoError(t, err)
+	require.Len(t, got, 2)
+	require.Equal(t, "hstore", got[0].Name)
+	require.Equal(t, "1.8", got[0].DefaultVersion)
+	require.Equal(t, "key-value pairs", got[0].Comment)
+}

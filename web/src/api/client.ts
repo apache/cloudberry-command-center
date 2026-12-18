@@ -1511,6 +1511,12 @@ export interface PgExtensionInfo {
   comment: string;
 }
 
+export interface PgAvailableExtensionInfo {
+  name: string;
+  defaultVersion: string;
+  comment: string;
+}
+
 export interface DatabaseExtensionsInfo {
   databaseName: string;
   extensions: PgExtensionInfo[];
@@ -1518,6 +1524,7 @@ export interface DatabaseExtensionsInfo {
 
 export interface ExtensionsResponse {
   databases: DatabaseExtensionsInfo[];
+  available: PgAvailableExtensionInfo[];
 }
 
 export interface DatabasesResponse {

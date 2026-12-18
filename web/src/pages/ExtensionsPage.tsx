@@ -17,35 +17,102 @@
  */
 
 import { useState } from "react";
-import { Table, Card, Typography, Select, Spin, Space, Button, Tabs, Tag } from "antd";
-import { ReloadOutlined, CheckCircleOutlined, ExclamationCircleOutlined } from "@ant-design/icons";
+import { Alert, Button, Card, Checkbox, Input, Select, Space, Spin, Table, Tabs, Tag, Typography } from "antd";
+import {
+  ReloadOutlined,
+  CheckCircleOutlined,
+  ExclamationCircleOutlined,
+  SearchOutlined,
+} from "@ant-design/icons";
+import { Link } from "react-router-dom";
 import { useApi } from "../hooks/useApi";
 import {
   getExtensions,
   getDatabases,
   getExtensionConsistency,
   type PgExtensionInfo,
+  type PgAvailableExtensionInfo,
   type DatabaseExtensionsInfo,
   type ExtensionConsistencyCheckResult,
 } from "../api/client";
 import ErrorAlert from "../components/ErrorAlert";
 import PXFMonitorPanel from "./PXFMonitorPanel";
 
-const { Title } = Typography;
+const { Title, Text } = Typography;
+
+interface AvailableRow extends PgAvailableExtensionInfo {
+  installedDatabases: string[];
+  installedVersion: string;
+  installedInScope: boolean;
+}
 
 export default function ExtensionsPage() {
   const [selectedDb, setSelectedDb] = useState<string | undefined>(undefined);
+  const [availableSearch, setAvailableSearch] = useState("");
+  const [installableOnly, setInstallableOnly] = useState(false);
 
   const databases = useApi(() => getDatabases(), []);
-  const extensions = useApi(() => getExtensions(selectedDb), [selectedDb]);
+  const extensions = useApi(() => getExtensions(), []);
   const consistency = useApi(() => getExtensionConsistency(), []);
 
+  const allDatabaseExtensions: DatabaseExtensionsInfo[] = extensions.data?.databases ?? [];
+  const visibleDatabaseExtensions = selectedDb
+    ? allDatabaseExtensions.filter((db) => db.databaseName === selectedDb)
+    : allDatabaseExtensions;
+
   const allExtensions: (PgExtensionInfo & { databaseName: string })[] = [];
-  extensions.data?.databases?.forEach((db: DatabaseExtensionsInfo) => {
-    db.extensions?.forEach((ext: PgExtensionInfo) => {
+  visibleDatabaseExtensions.forEach((db) => {
+    db.extensions?.forEach((ext) => {
       allExtensions.push({ ...ext, databaseName: db.databaseName });
     });
   });
+
+  const installedByDatabase = new Map<string, Map<string, string>>();
+  allDatabaseExtensions.forEach((db) => {
+    const installed = new Map<string, string>();
+    db.extensions?.forEach((ext) => installed.set(ext.name, ext.installedVersion));
+    installedByDatabase.set(db.databaseName, installed);
+  });
+
+  const availableRows: AvailableRow[] = (extensions.data?.available ?? []).map((ext) => {
+    const installedDatabases = allDatabaseExtensions
+      .filter((db) => db.extensions?.some((installed) => installed.name === ext.name))
+      .map((db) => db.databaseName);
+    const installedVersion = (selectedDb ? installedByDatabase.get(selectedDb)?.get(ext.name) : "") ?? "";
+    return {
+      ...ext,
+      installedDatabases,
+      installedVersion,
+      installedInScope: selectedDb ? installedVersion !== "" : installedDatabases.length > 0,
+    };
+  });
+
+  const query = availableSearch.trim().toLowerCase();
+  const filteredAvailable = availableRows.filter((row) => {
+    if (installableOnly && row.installedInScope) return false;
+    if (!query) return true;
+    return row.name.toLowerCase().includes(query) || row.comment.toLowerCase().includes(query);
+  });
+
+  const sharedFilters = (
+    <Space wrap>
+      <Select
+        placeholder="All databases"
+        allowClear
+        style={{ width: 250 }}
+        value={selectedDb}
+        onChange={setSelectedDb}
+        loading={databases.loading}
+        options={databases.data?.databases?.map((db: string) => ({
+          value: db,
+          label: db,
+        }))}
+      />
+      <Button icon={<ReloadOutlined />} onClick={extensions.refresh} loading={extensions.loading}>
+        Refresh
+      </Button>
+    </Space>
+  );
 
   const consistencyColumns = [
     {
@@ -86,25 +153,7 @@ export default function ExtensionsPage() {
       label: "Installed Extensions",
       children: (
         <>
-          <Card style={{ marginBottom: 16 }}>
-            <Space wrap>
-              <Select
-                placeholder="All databases"
-                allowClear
-                style={{ width: 250 }}
-                value={selectedDb}
-                onChange={setSelectedDb}
-                loading={databases.loading}
-                options={databases.data?.databases?.map((db: string) => ({
-                  value: db,
-                  label: db,
-                }))}
-              />
-              <Button icon={<ReloadOutlined />} onClick={extensions.refresh}>
-                Refresh
-              </Button>
-            </Space>
-          </Card>
+          <Card style={{ marginBottom: 16 }}>{sharedFilters}</Card>
 
           <Card>
             <Spin spinning={extensions.loading}>
@@ -130,6 +179,101 @@ export default function ExtensionsPage() {
                     title: "Description",
                     dataIndex: "comment",
                     ellipsis: true,
+                  },
+                ]}
+              />
+            </Spin>
+          </Card>
+        </>
+      ),
+    },
+    {
+      key: "available",
+      label: `Available Extensions (${extensions.data?.available?.length ?? "…"})`,
+      children: (
+        <>
+          <Card style={{ marginBottom: 16 }}>
+            <Space wrap size={[12, 8]}>
+              {sharedFilters}
+              <Input
+                allowClear
+                prefix={<SearchOutlined />}
+                placeholder="Search extension or description"
+                value={availableSearch}
+                onChange={(event) => setAvailableSearch(event.target.value)}
+                style={{ width: 280 }}
+              />
+              <Checkbox
+                checked={installableOnly}
+                onChange={(event) => setInstallableOnly(event.target.checked)}
+              >
+                Installable only
+              </Checkbox>
+              <Text type="secondary">
+                {filteredAvailable.length} of {availableRows.length} extensions
+              </Text>
+            </Space>
+          </Card>
+
+          <Alert
+            type="info"
+            showIcon
+            message="Available extensions are read-only here"
+            description={
+              <span>
+                These extensions are present on the cluster but not necessarily installed in a database.
+                To install one, run <code>CREATE EXTENSION &lt;name&gt;;</code> in the{" "}
+                <Link to="/sql-editor">SQL Editor</Link> with an appropriate role.
+              </span>
+            }
+            style={{ marginBottom: 16 }}
+          />
+
+          <Card>
+            <Spin spinning={extensions.loading}>
+              <Table
+                dataSource={filteredAvailable}
+                rowKey={(row: AvailableRow) => row.name}
+                size="small"
+                pagination={{ pageSize: 50, showSizeChanger: true }}
+                columns={[
+                  {
+                    title: "Extension",
+                    dataIndex: "name",
+                    width: 230,
+                    render: (name: string) => <code>{name}</code>,
+                  },
+                  {
+                    title: "Default Version",
+                    dataIndex: "defaultVersion",
+                    width: 140,
+                    render: (version: string) => version || "—",
+                  },
+                  {
+                    title: selectedDb ? "Installed Version" : "Installed In",
+                    key: "installed",
+                    width: 240,
+                    render: (_: unknown, row: AvailableRow) => {
+                      if (selectedDb) {
+                        return row.installedVersion
+                          ? <Tag color="green">{row.installedVersion}</Tag>
+                          : <Tag>Not installed</Tag>;
+                      }
+                      if (row.installedDatabases.length === 0) return <Tag>Not installed</Tag>;
+                      return (
+                        <Space wrap size={[4, 4]}>
+                          {row.installedDatabases.map((database) => (
+                            <Tag key={database} color="green">{database}</Tag>
+                          ))}
+                        </Space>
+                      );
+                    },
+                  },
+                  {
+                    title: "Description",
+                    dataIndex: "comment",
+                    ellipsis: true,
+                    render: (comment: string) => comment || "—",
                   },
                 ]}
               />
