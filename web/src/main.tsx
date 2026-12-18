@@ -22,6 +22,7 @@ import { BrowserRouter } from "react-router-dom";
 import { ConfigProvider, theme } from "antd";
 import App from "./App";
 import { ThemeProvider, useTheme } from "./contexts/ThemeContext";
+import { TimeRangeProvider } from "./contexts/TimeRangeContext";
 import { getColors, FONT_MONO } from "./theme";
 import "./index.css";
 
@@ -146,7 +147,9 @@ function ThemedApp() {
       }}
     >
       <BrowserRouter>
-        <App />
+        <TimeRangeProvider>
+          <App />
+        </TimeRangeProvider>
       </BrowserRouter>
     </ConfigProvider>
   );

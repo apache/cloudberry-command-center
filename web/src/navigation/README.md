@@ -117,15 +117,19 @@ If you're adding a new detail page, ensure the path pattern matches an existing 
 
 The navigation system is designed to support future features outlined in Issue #86:
 
-### Top Bar Items (not yet implemented)
+### Top Bar Items
 
-- **Cluster Switcher** (#84)
-- **Global Time Range** (#59)
-- **Alerts Bell** (#60)
-- **AI Assistant** (#85)
-- **User Menu** (#46)
+- **Global Time Range** (#59) — implemented UI slice in the top bar. Presets are
+  Live (15 min), 1h, 6h, 24h, 3d, 7d, and a custom range. The selection is stored
+  in `timeRange` (custom ranges also use `from`/`to`) and restored from the URL.
+  It currently drives Query History's `from`/`to` query parameters.
+- **Cluster Switcher** (#84) — not yet implemented
+- **Alerts Bell** (#60) — not yet implemented
+- **AI Assistant** (#85) — not yet implemented
+- **User Menu** (#46) — not yet implemented
 
-These will be added to the `topBarItems` configuration and rendered in the top bar of the layout.
+Top bar items are enabled through the `topBarItems` configuration and rendered
+in the layout's top bar.
 
 ### Related Issues
 

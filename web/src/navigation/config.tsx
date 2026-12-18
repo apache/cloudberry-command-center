@@ -41,7 +41,7 @@ import { NavigationConfig } from "./types";
 export const navigationConfig: NavigationConfig = {
   topBarItems: {
     clusterSwitcher: false, // TODO: #84
-    timeRange: false, // TODO: #59
+    timeRange: true,
     alerts: false, // TODO: #60
     aiAssistant: false, // TODO: #85
     userMenu: false, // TODO: #46

@@ -16,7 +16,7 @@
  * permissions and limitations under the License.
  */
 
-import { useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import dayjs, { type Dayjs } from "dayjs";
 import {
   Alert,
@@ -48,6 +48,7 @@ import ErrorAlert from "../components/ErrorAlert";
 import PlanText from "../components/PlanText";
 import QueryStatusBadge from "../components/QueryStatusBadge";
 import { useTheme } from "../contexts/ThemeContext";
+import { useTimeRange } from "../contexts/TimeRangeContext";
 import { getCodeBlockStyle } from "../theme";
 
 const { Text } = Typography;
@@ -229,10 +230,11 @@ function QueryHistoryDetailDrawer({
 }
 
 export default function QueryHistoryTab() {
-  const [range, setRange] = useState<[Dayjs, Dayjs]>(() => {
-    const to = dayjs();
-    return [to.subtract(24, "hour"), to];
-  });
+  const { range: globalRange, setCustomRange } = useTimeRange();
+  const range = useMemo<[Dayjs, Dayjs]>(
+    () => [dayjs(globalRange.from), dayjs(globalRange.to)],
+    [globalRange.from, globalRange.to],
+  );
   const [userFilter, setUserFilter] = useState("");
   const [databaseFilter, setDatabaseFilter] = useState("");
   const [statusFilter, setStatusFilter] = useState<string | undefined>();
@@ -242,16 +244,27 @@ export default function QueryHistoryTab() {
   const [maxDuration, setMaxDuration] = useState<number | null>(null);
   const [showSystem, setShowSystem] = useState(false);
   const [selectedQuery, setSelectedQuery] = useState<HistoryQuery | null>(null);
-  const [queryParams, setQueryParams] = useState<QueryHistoryParams>(() => {
-    const to = dayjs();
-    return {
-      from: to.subtract(24, "hour").toISOString(),
-      to: to.toISOString(),
-      showSystem: false,
-      page: 1,
-      pageSize: 20,
-    };
-  });
+  const [queryParams, setQueryParams] = useState<QueryHistoryParams>(() => ({
+    from: globalRange.from,
+    to: globalRange.to,
+    showSystem: false,
+    page: 1,
+    pageSize: 20,
+  }));
+
+  useEffect(() => {
+    setQueryParams((previous) => {
+      if (previous.from === globalRange.from && previous.to === globalRange.to) {
+        return previous;
+      }
+      return {
+        ...previous,
+        from: globalRange.from,
+        to: globalRange.to,
+        page: 1,
+      };
+    });
+  }, [globalRange.from, globalRange.to]);
 
   const { data, loading, error, refresh } = useApi(
     () => getQueryHistory(queryParams),
@@ -260,8 +273,8 @@ export default function QueryHistoryTab() {
 
   const handleSearch = () => {
     setQueryParams({
-      from: range[0].toISOString(),
-      to: range[1].toISOString(),
+      from: globalRange.from,
+      to: globalRange.to,
       user: userFilter.trim() || undefined,
       database: databaseFilter.trim() || undefined,
       status: statusFilter,
@@ -351,7 +364,7 @@ export default function QueryHistoryTab() {
                 value={range}
                 onChange={(values) => {
                   if (values?.[0] && values?.[1]) {
-                    setRange([values[0], values[1]]);
+                    setCustomRange(values[0].toISOString(), values[1].toISOString());
                   }
                 }}
                 style={{ width: 360 }}
