@@ -75,6 +75,14 @@ func (s *Server) ConfigureAuth(authConfig config.AuthConfig, pgConfig config.PGC
 	}
 }
 
+// SetAuthManager replaces the manager created by ConfigureAuth so the UI and
+// CSV API share the same session-signing key and token format.
+func (s *Server) SetAuthManager(manager *authn.Manager) {
+	if manager != nil {
+		s.authManager = manager
+	}
+}
+
 func withAuthIdentity(ctx context.Context, identity *authn.Identity) context.Context {
 	return context.WithValue(ctx, authContextKey{}, identity)
 }

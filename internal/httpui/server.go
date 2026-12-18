@@ -130,6 +130,7 @@ func (s *Server) RegisterRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("/api/auth/login", s.handleAuthLogin)
 	mux.HandleFunc("/api/auth/logout", s.handleAuthLogout)
 	mux.HandleFunc("/api/audit-log", s.handleGetAuditLog)
+	mux.HandleFunc("/api/roles", s.handleGetRoles)
 
 	// JSON API — action endpoints, role-gated and audit logged.
 	mux.HandleFunc("/api/action/terminate-session", s.withActionAudit("terminate-session", s.handleTerminateSession))

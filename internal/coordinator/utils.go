@@ -25,7 +25,6 @@ import (
 
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/connectivity"
-	"google.golang.org/grpc/credentials/insecure"
 )
 
 var (
@@ -47,7 +46,7 @@ func getGrpcClientConnection(ctx context.Context, hostname string, portn uint32,
 	if portn > 0 {
 		conn, err = grpc.NewClient(
 			net.JoinHostPort(hostname, strconv.FormatUint(uint64(portn), 10)),
-			grpc.WithTransportCredentials(insecure.NewCredentials()),
+			grpc.WithTransportCredentials(getGRPCClientCredentials()),
 			grpc.WithConnectParams(grpc.ConnectParams{
 				MinConnectTimeout: connectTimeout,
 			}),
@@ -55,7 +54,7 @@ func getGrpcClientConnection(ctx context.Context, hostname string, portn uint32,
 	} else {
 		conn, err = grpc.NewClient(
 			hostname,
-			grpc.WithTransportCredentials(insecure.NewCredentials()),
+			grpc.WithTransportCredentials(getGRPCClientCredentials()),
 			grpc.WithContextDialer(func(ctx context.Context, addr string) (net.Conn, error) {
 				var d net.Dialer
 				return d.DialContext(ctx, "unix", addr)
