@@ -30,7 +30,7 @@ type SegmentInfoResponse struct {
 	Content       int32  `json:"content"`
 	Role          string `json:"role"`          // 'p' for primary, 'm' for mirror
 	PreferredRole string `json:"preferredRole"` // 'p' for primary, 'm' for mirror
-	Mode          string `json:"mode"`          // 'c' for synchronized, 'r' for not in sync
+	Mode          string `json:"mode"`          // 's' for synchronized, 'n' for not in sync
 	Status        string `json:"status"`        // 'u' for up, 'd' for down
 	Port          int32  `json:"port"`
 	Hostname      string `json:"hostname"`
@@ -64,16 +64,16 @@ func (s *Server) handleGetClusterHealth(w http.ResponseWriter, r *http.Request) 
 	segments := make([]SegmentInfoResponse, len(segmentConfig))
 	for i, seg := range segmentConfig {
 		segments[i] = SegmentInfoResponse{
-			Dbid:          seg.Dbid,
-			Content:       seg.Content,
+			Dbid:          int32(seg.DBID),
+			Content:       int32(seg.Content),
 			Role:          seg.Role,
 			PreferredRole: seg.PreferredRole,
 			Mode:          seg.Mode,
 			Status:        seg.Status,
-			Port:          seg.Port,
+			Port:          int32(seg.Port),
 			Hostname:      seg.Hostname,
 			Address:       seg.Address,
-			DataDir:       seg.DataDir,
+			DataDir:       seg.Datadir,
 		}
 	}
 

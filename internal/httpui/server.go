@@ -80,6 +80,7 @@ func (s *Server) RegisterRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("/api/query/", s.handleGetQuery)
 	mux.HandleFunc("/api/stats/sessions", s.handleGetTotalSessionsStat)
 	mux.HandleFunc("/api/extensions", s.handleGetExtensions)
+	mux.HandleFunc("/api/extensions/consistency-check", s.handleGetExtensionConsistency)
 	mux.HandleFunc("/api/databases", s.handleListDatabases)
 	mux.HandleFunc("/api/hosts/running-queries", s.handleGetHostsRunningQueries)
 	mux.HandleFunc("/api/hosts/", s.handleGetHostRunningQueries)

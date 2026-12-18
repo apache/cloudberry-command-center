@@ -701,3 +701,31 @@ export interface ConfigurationResponse {
 export function getConfiguration() {
   return get<ConfigurationResponse>("/api/configuration");
 }
+
+// ---------------------------------------------------------------------------
+// Extension Management
+// ---------------------------------------------------------------------------
+
+export interface ExtensionConsistencyCheckResult {
+  extensionName: string;
+  isConsistent: boolean;
+  versionsByHost: { [host: string]: string };
+  inconsistentHosts: string[];
+  databases: string[];
+  requiresRestart: boolean;
+  inPreloadLibs: boolean;
+}
+
+export interface ExtensionConsistencyResponse {
+  results: ExtensionConsistencyCheckResult[];
+  summary: {
+    totalExtensions: number;
+    consistentCount: number;
+    inconsistentCount: number;
+    missingOnSomeHosts: number;
+  };
+}
+
+export function getExtensionConsistency() {
+  return get<ExtensionConsistencyResponse>("/api/extensions/consistency-check");
+}

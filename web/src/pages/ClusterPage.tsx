@@ -39,12 +39,15 @@ export default function ClusterPage() {
     return role === "p" ? "Primary" : "Mirror";
   };
 
+  // gp_segment_configuration.mode is 's' (synchronized) or 'n' (not in sync).
+  const isSynchronizedMode = (mode: string) => mode === "s";
+
   const modeColor = (mode: string) => {
-    return mode === "c" ? "blue" : "orange";
+    return isSynchronizedMode(mode) ? "blue" : "orange";
   };
 
   const modeLabel = (mode: string) => {
-    return mode === "c" ? "Synchronized" : "Not In Sync";
+    return isSynchronizedMode(mode) ? "Synchronized" : "Not In Sync";
   };
 
   const columns = [
@@ -92,9 +95,12 @@ export default function ClusterPage() {
       dataIndex: "mode",
       key: "mode",
       width: 120,
-      render: (mode: string) => (
-        <Tag color={modeColor(mode)}>{modeLabel(mode)}</Tag>
-      ),
+      render: (mode: string, record: SegmentInfo) =>
+        record.content < 0 ? (
+          <Tag>N/A</Tag>
+        ) : (
+          <Tag color={modeColor(mode)}>{modeLabel(mode)}</Tag>
+        ),
     },
     {
       title: "Hostname",
@@ -126,7 +132,9 @@ export default function ClusterPage() {
   const segments = clusterHealth.data?.segments || [];
   const totalSegments = segments.length;
   const downSegments = segments.filter((s) => s.status === "d").length;
-  const notInSyncSegments = segments.filter((s) => s.mode === "r").length;
+  const notInSyncSegments = segments.filter(
+    (s) => s.content >= 0 && !isSynchronizedMode(s.mode)
+  ).length;
   const unbalanced = segments.filter(
     (s) => s.role !== s.preferredRole
   ).length;
