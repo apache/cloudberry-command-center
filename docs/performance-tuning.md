@@ -151,7 +151,7 @@ Queries shorter than `minimum_query_duration_sec` are aggregated into per-user b
 
 ```yaml
 procfs_enabled: true              # default — set to false to disable
-procfs_refresh_interval: 60s      # default
+procfs_refresh_interval: 15s      # default
 ```
 
 When enabled, the coordinator periodically queries each segment host for `/proc/<pid>/stat`, `/proc/<pid>/status`, `/proc/<pid>/io` data of running Apache Cloudberry processes. This provides per-session CPU, RSS, and I/O metrics with 5/15/30-minute exponential moving averages.
@@ -360,7 +360,7 @@ Look for goroutines stuck in channel operations or network I/O. A growing gorout
 | Stored queries cap | `maximum_stored_queries` | 50000 | Max running-query records in memory |
 | Short-query aggregation window | `short_agg_interval` | 10m | Time bucket size for short-query aggregation |
 | Procfs gathering | `procfs_enabled` | true | Enable/disable per-process resource stats |
-| Procfs refresh rate | `procfs_refresh_interval` | 60s | How often procfs data is collected |
+| Procfs refresh rate | `procfs_refresh_interval` | 15s | How often procfs data is collected |
 | Segment pull workers | `segment_pull_threads` | 15 | Concurrent goroutines pulling from segments |
 | Segment pull cycle | `segment_pull_rate_sec` | 2 | Seconds between segment pull cycles |
 | Session snapshot rate | `session_send_metric_interval` | 60s | How often session snapshots are archived |

@@ -34,7 +34,7 @@ interface TimeRangeContextValue {
   selection: TimeRangeSelection;
   setPreset: (preset: Exclude<TimeRangePreset, "custom">) => void;
   setCustomRange: (from: string, to: string) => void;
-  refreshWindow: () => void;
+  refreshWindow: (at?: number) => void;
 }
 
 const TimeRangeContext = createContext<TimeRangeContextValue | undefined>(undefined);
@@ -112,7 +112,7 @@ export function TimeRangeProvider({ children }: { children: ReactNode }) {
         writeTimeRangeParams(next, nextSelection);
         setSearchParams(next, { replace: true });
       },
-      refreshWindow: () => setAnchor(Date.now()),
+      refreshWindow: (at) => setAnchor(at ?? Date.now()),
     }),
     [anchor, searchParams, selection, setSearchParams],
   );

@@ -23,6 +23,7 @@ import { ConfigProvider, theme } from "antd";
 import App from "./App";
 import { ThemeProvider, useTheme } from "./contexts/ThemeContext";
 import { TimeRangeProvider } from "./contexts/TimeRangeContext";
+import { LiveUpdatesProvider } from "./contexts/LiveUpdatesContext";
 import { getColors, FONT_MONO } from "./theme";
 import "./index.css";
 
@@ -148,7 +149,9 @@ function ThemedApp() {
     >
       <BrowserRouter>
         <TimeRangeProvider>
-          <App />
+          <LiveUpdatesProvider>
+            <App />
+          </LiveUpdatesProvider>
         </TimeRangeProvider>
       </BrowserRouter>
     </ConfigProvider>
