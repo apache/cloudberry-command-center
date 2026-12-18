@@ -154,8 +154,10 @@ type Config struct {
 	UDSFile                         string                `config:"uds_file" yaml:"uds_file"`
 	UDSBuffer                       uint32                `config:"uds_buffer" yaml:"uds_buffer"`
 	ListenPort                      uint32                `config:"listen_port" yaml:"listen_port"`
+	GRPCListenAddress               string                `config:"grpc_listen_address" yaml:"grpc_listen_address"`
 	PingPort                        uint32                `config:"ping_port" yaml:"ping_port"`
 	CSVPort                         uint32                `config:"csv_port" yaml:"csv_port"`
+	CSVListenAddress                string                `config:"csv_listen_address" yaml:"csv_listen_address"`
 	UIPort                          uint32                `config:"ui_port" yaml:"ui_port"`
 	DebugPort                       uint32                `config:"debug_port" yaml:"debug_port"`
 	DebugMinutes                    int                   `config:"debug_minutes" yaml:"debug_minutes"`
@@ -195,6 +197,9 @@ type Config struct {
 	Clickhouse                      ClickhouseConfig      `json:"clickhouse" yaml:"clickhouse"`
 	Recommendations                 RecommendationsConfig `json:"recommendations" yaml:"recommendations"`
 	Auth                            AuthConfig            `config:"auth" yaml:"auth"`
+	UITLS                           UITLSConfig           `config:"ui_tls" yaml:"ui_tls"`
+	CSVTLS                          UITLSConfig           `config:"csv_tls" yaml:"csv_tls"`
+	GRPCTLS                         GRPCTLSConfig         `config:"grpc_tls" yaml:"grpc_tls"`
 }
 
 var _ AppConfig = &Config{}
@@ -311,6 +316,7 @@ func DefaultConfig() (*Config, error) {
 		ListenPort:                      1432,
 		PingPort:                        1435,
 		CSVPort:                         1440,
+		CSVListenAddress:                "::1",
 		UIPort:                          0, // disabled by default; set to 1441 to enable web UI
 		Lockfile:                        "",
 		Role:                            "segment",
@@ -385,6 +391,17 @@ func ReadFromFile(configFile string) (*Config, error) {
 }
 
 func (cfg *Config) Validate() error {
+	if cfg.UITLS.Enabled && (cfg.UITLS.CertFile == "" || cfg.UITLS.KeyFile == "") {
+		return fmt.Errorf("ui_tls.cert_file and ui_tls.key_file are required when ui_tls.enabled")
+	}
+	if cfg.CSVTLS.Enabled && (cfg.CSVTLS.CertFile == "" || cfg.CSVTLS.KeyFile == "") {
+		return fmt.Errorf("csv_tls.cert_file and csv_tls.key_file are required when csv_tls.enabled")
+	}
+	if cfg.GRPCTLS.Enabled {
+		if cfg.GRPCTLS.CertFile == "" || cfg.GRPCTLS.KeyFile == "" || cfg.GRPCTLS.CAFile == "" {
+			return fmt.Errorf("grpc_tls.cert_file, grpc_tls.key_file and grpc_tls.ca_file are required when grpc_tls.enabled")
+		}
+	}
 	if cfg.Auth.Enabled {
 		if cfg.Auth.SessionTTL <= 0 {
 			return fmt.Errorf("auth.session_ttl must be > 0, got %v", cfg.Auth.SessionTTL)

@@ -18,6 +18,7 @@ package baseapp
 
 import (
 	"context"
+	"crypto/tls"
 	"fmt"
 	"net"
 	"net/http"
@@ -89,6 +90,34 @@ func Serve(srv *http.Server, l *zap.SugaredLogger) error {
 		}
 	}()
 
+	return nil
+}
+
+// ServeTLS is Serve with a configurable certificate and TLS 1.2 minimum.
+func ServeTLS(srv *http.Server, l *zap.SugaredLogger, certFile, keyFile string) error {
+	if _, err := tls.LoadX509KeyPair(certFile, keyFile); err != nil {
+		return fmt.Errorf("load UI TLS certificate: %w", err)
+	}
+	addr := srv.Addr
+	if addr == "" {
+		addr = ":https"
+	}
+	listener, err := net.Listen("tcp", addr)
+	if err != nil {
+		return fmt.Errorf("https server listen at %q:: %w", srv.Addr, err)
+	}
+	if srv.TLSConfig == nil {
+		srv.TLSConfig = &tls.Config{MinVersion: tls.VersionTLS12}
+	} else if srv.TLSConfig.MinVersion == 0 {
+		srv.TLSConfig.MinVersion = tls.VersionTLS12
+	}
+
+	go func() {
+		l.Info("serving https", zap.String("addr", srv.Addr))
+		if err := srv.ServeTLS(listener, certFile, keyFile); err != nil && err != http.ErrServerClosed {
+			l.Error("error while serving https", zap.String("addr", srv.Addr), zap.Error(err))
+		}
+	}()
 	return nil
 }
 

@@ -168,9 +168,87 @@ Management actions and login/logout are written to the Audit Log page with user,
 role, target, outcome, HTTP status and client IP. When `session_secret` is empty,
 a random per-process secret is used, so sessions do not survive a restart.
 
-This first slice covers the Web UI and JSON API. CSV API and gRPC authentication,
-gRPC mutual TLS, and HTTPS termination are follow-up work; terminate or proxy the
-HTTP listener before exposing this UI beyond a trusted/local network.
+The **Admin → Users & Roles** page lists non-system database roles and the UI
+permission each role would receive: superuser and `admin_roles` members are Admin,
+`operator_roles` members are Operator, and all other login roles are Basic. It
+uses PostgreSQL role membership (`pg_has_role`) and is read-only; manage role
+membership in the database or change the configured role lists and restart.
+
+Authentication applies to the Web UI, JSON API and, when `auth.enabled` is true, the
+CSV API. gRPC transport security is configured separately with TLS/mTLS described below.
+
+### HTTPS and gRPC TLS
+
+The Web UI serves plain HTTP by default when `ui_tls.enabled` is false. To serve
+HTTPS directly, set a certificate and key:
+
+```yaml
+ui_tls:
+  enabled: true
+  cert_file: /etc/cloudberry-command-center/tls/server.crt
+  key_file: /etc/cloudberry-command-center/tls/server.key
+```
+
+`ui_port` then accepts HTTPS only; there is no HTTP-to-HTTPS redirect. The login
+cookie automatically becomes `Secure` when the request arrives over TLS.
+
+gRPC (coordinator ↔ segment) can use one-way TLS or mutual TLS:
+
+```yaml
+grpc_tls:
+  enabled: true
+  cert_file: /etc/cloudberry-command-center/tls/server.crt
+  key_file: /etc/cloudberry-command-center/tls/server.key
+  ca_file: /etc/cloudberry-command-center/tls/ca.crt
+  require_client_cert: true
+  # Optional client-side server-name override; defaults to the target hostname.
+  server_name: cdw
+
+# Optional; empty means all interfaces, as before. Do not include brackets.
+grpc_listen_address: 0.0.0.0
+```
+
+When `grpc_tls.enabled` is true, the certificate must match the hostnames used by
+`gp_segment_configuration` (or set `server_name`). With
+`require_client_cert: true`, both the gRPC server and the coordinator's segment
+client use `cert_file` / `key_file`, and each side verifies the other against
+`ca_file`. The same key pair may be shared by `ui_tls` and `grpc_tls`.
+Certificates are loaded at startup; rotate them by replacing the files and
+restarting the processes. `grpc_listen_address` restricts the gRPC listener to
+a specific interface, for example `127.0.0.1` or `::1`.
+
+gRPC authentication is transport-level mTLS, not per-user RBAC.
+
+### CSV API authentication and TLS
+
+The CSV listener is loopback-only by default (`csv_listen_address: "::1"`). When
+`auth.enabled` is true, `/csv/*` requires the same signed session token as the Web
+UI. Log in through `POST /api/auth/login` with a database role and reuse the
+`cc_session` cookie, or send the token as `Authorization: Bearer <token>`. A
+`basic` (read-only) role is enough because every CSV endpoint is a read-only GET.
+
+```yaml
+csv_listen_address: 0.0.0.0   # default "::1"; expose only when needed
+csv_tls:
+  enabled: true
+  cert_file: /etc/cloudberry-command-center/tls/server.crt
+  key_file: /etc/cloudberry-command-center/tls/server.key
+```
+
+For example, a script can log in once and reuse the cookie across the UI and CSV
+ports on the same host:
+
+```sh
+curl -k -c cookies.txt -H 'Content-Type: application/json' \
+  -d '{"username":"cc_viewer","password":"…"}' \
+  https://host:1441/api/auth/login
+curl -k -b cookies.txt https://host:1440/csv/sessions
+```
+
+The session token can also be sent as a bearer token. CSV TLS uses the same
+certificate/key format as `ui_tls`, is configured independently, and has no
+HTTP-to-HTTPS redirect. When `csv_tls.enabled` is false, a warning is logged if
+authentication is enabled for the CSV listener.
 
 ### ClickHouse archiving
 

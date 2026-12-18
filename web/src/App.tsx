@@ -23,6 +23,7 @@ import { useAuth } from "./contexts/AuthContext";
 import { LiveUpdatesProvider } from "./contexts/LiveUpdatesContext";
 import LoginPage from "./pages/LoginPage";
 import AuditLogPage from "./pages/AuditLogPage";
+import UsersRolesPage from "./pages/UsersRolesPage";
 import DashboardPage from "./pages/DashboardPage";
 import SessionsPage from "./pages/SessionsPage";
 import SessionDetailPage from "./pages/SessionDetailPage";
@@ -70,6 +71,7 @@ export default function App() {
         <Route path="/config-advisor" element={<ConfigAdvisorPage />} />
         <Route path="/backups" element={<BackupsPage />} />
         <Route path="/audit-log" element={<AuditLogPage />} />
+        <Route path="/users" element={<UsersRolesPage />} />
         <Route path="/hosts" element={<HostsPage />} />
         <Route path="/procfs/pid-proc-info" element={<PidProcInfoPage />} />
         <Route path="/components" element={<ExtensionsPage />} />

@@ -109,6 +109,29 @@ export function getAuditLog(limit = 200) {
   return get<AuditLogResponse>(`/api/audit-log?limit=${limit}`);
 }
 
+export interface DatabaseRoleInfo {
+  name: string;
+  canLogin: boolean;
+  superuser: boolean;
+  createDb: boolean;
+  createRole: boolean;
+  inherit: boolean;
+  validUntil?: string;
+  effectiveRole: AuthRole;
+  roleSource: string;
+  memberOf: string[];
+}
+
+export interface RolesResponse {
+  roles: DatabaseRoleInfo[];
+  adminRoles: string[];
+  operatorRoles: string[];
+}
+
+export function getRoles() {
+  return get<RolesResponse>("/api/roles");
+}
+
 // ─── Read endpoints ──────────────────────────────────────────────
 
 export interface GetSessionsParams {

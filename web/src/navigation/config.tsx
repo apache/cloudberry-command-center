@@ -198,7 +198,6 @@ export const navigationConfig: NavigationConfig = {
           label: "Users & Roles",
           icon: <UserOutlined />,
           path: "/users",
-          planned: true,
         },
         {
           key: "audit-log",
