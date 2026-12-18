@@ -44,7 +44,7 @@ export const navigationConfig: NavigationConfig = {
     timeRange: true,
     alerts: false, // TODO: #60
     aiAssistant: false, // TODO: #85
-    userMenu: false, // TODO: #46
+    userMenu: true,
   },
   groups: [
     {
@@ -205,7 +205,6 @@ export const navigationConfig: NavigationConfig = {
           label: "Audit Log",
           icon: <AppstoreOutlined />,
           path: "/audit-log",
-          planned: true,
         },
         {
           key: "settings",

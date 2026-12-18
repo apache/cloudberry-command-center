@@ -30,6 +30,8 @@ import { getColors, SIDEBAR_WIDTH, SIDEBAR_COLLAPSED_WIDTH, FONT_MONO } from "..
 import { navigationConfig, getAllNavigationItems, getActiveNavItem } from "../navigation";
 import TimeRangeSelector from "./TimeRangeSelector";
 import LiveUpdatesControl from "./LiveUpdatesControl";
+import UserMenu from "./UserMenu";
+import { useAuth } from "../contexts/AuthContext";
 
 const { Sider, Content, Footer } = AntLayout;
 
@@ -38,6 +40,7 @@ export default function Layout() {
   const location = useLocation();
   const [collapsed, setCollapsed] = useState(false);
   const { mode, toggle } = useTheme();
+  const { enabled: authEnabled, user } = useAuth();
   const c = getColors(mode);
 
   // Get active navigation item based on current path
@@ -57,7 +60,9 @@ export default function Layout() {
   };
 
   // Build menu items from navigation config
-  const menuItems = navigationConfig.groups.map((group) => ({
+  const menuItems = navigationConfig.groups
+    .filter((group) => group.key !== "admin" || !authEnabled || user?.role === "admin")
+    .map((group) => ({
     type: "group" as const,
     label: group.label,
     children: group.items.map((item) => {
@@ -264,6 +269,7 @@ export default function Layout() {
               <Space size={16} wrap>
                 <LiveUpdatesControl />
                 <TimeRangeSelector />
+                <UserMenu />
               </Space>
             </div>
           )}

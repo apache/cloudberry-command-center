@@ -31,6 +31,9 @@ import (
 	"net/http"
 
 	pbm "github.com/apache/cloudberry-command-center/api/proto/agent_coordinator"
+	"github.com/apache/cloudberry-command-center/internal/audit"
+	authn "github.com/apache/cloudberry-command-center/internal/auth"
+	"github.com/apache/cloudberry-command-center/internal/config"
 	ygrpc "github.com/apache/cloudberry-command-center/internal/grpc"
 	"github.com/apache/cloudberry-command-center/internal/queryhistory"
 	"github.com/apache/cloudberry-command-center/internal/recommendations"
@@ -46,6 +49,10 @@ type Server struct {
 	resourceManager       func(context.Context) (string, error)
 	history               *queryhistory.Service
 	recommendationService *recommendations.Service
+	authConfig            config.AuthConfig
+	authManager           *authn.Manager
+	pgConfig              config.PGConfig
+	auditLog              *audit.Logger
 }
 
 // NewServer creates a new UI server that delegates data retrieval to the given
@@ -61,6 +68,7 @@ func NewServer(
 		grpcServer:   grpcServer,
 		actionServer: actionServer,
 		clusterID:    clusterID,
+		auditLog:     audit.NewLogger("", 1000),
 		resourceManager: func(ctx context.Context) (string, error) {
 			if grpcServer == nil {
 				return "", fmt.Errorf("coordinator service is not initialized")
@@ -117,11 +125,17 @@ func (s *Server) RegisterRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("/api/pxf", s.handleGetPXF)
 	mux.HandleFunc("/api/backups", s.handleGetBackups)
 
-	// JSON API — action endpoints
-	mux.HandleFunc("/api/action/terminate-session", s.handleTerminateSession)
-	mux.HandleFunc("/api/action/terminate-query", s.handleTerminateQuery)
-	mux.HandleFunc("/api/action/terminate-sessions", s.handleTerminateSessions)
-	mux.HandleFunc("/api/action/move-query-rsg", s.handleMoveQueryToResourceGroup)
+	// Authentication and audit (the global middleware allows login/me/logout).
+	mux.HandleFunc("/api/auth/me", s.handleAuthMe)
+	mux.HandleFunc("/api/auth/login", s.handleAuthLogin)
+	mux.HandleFunc("/api/auth/logout", s.handleAuthLogout)
+	mux.HandleFunc("/api/audit-log", s.handleGetAuditLog)
+
+	// JSON API — action endpoints, role-gated and audit logged.
+	mux.HandleFunc("/api/action/terminate-session", s.withActionAudit("terminate-session", s.handleTerminateSession))
+	mux.HandleFunc("/api/action/terminate-query", s.withActionAudit("terminate-query", s.handleTerminateQuery))
+	mux.HandleFunc("/api/action/terminate-sessions", s.withActionAudit("terminate-sessions", s.handleTerminateSessions))
+	mux.HandleFunc("/api/action/move-query-rsg", s.withActionAudit("move-query-rsg", s.handleMoveQueryToResourceGroup))
 
 	// Static files — SPA fallback
 	mux.Handle("/", spaHandler())
@@ -150,5 +164,9 @@ func (s *Server) actionServerReady(w http.ResponseWriter) bool {
 func NewHTTPServer(addr string, server *Server) *http.Server {
 	mux := http.NewServeMux()
 	server.RegisterRoutes(mux)
-	return &http.Server{Addr: addr, Handler: mux}
+	var handler http.Handler = mux
+	if server.authEnabled() {
+		handler = server.authMiddleware(mux)
+	}
+	return &http.Server{Addr: addr, Handler: handler}
 }
