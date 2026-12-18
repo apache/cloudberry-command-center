@@ -31,6 +31,7 @@ import (
 	"net/http"
 
 	pbm "github.com/apache/cloudberry-command-center/api/proto/agent_coordinator"
+	"github.com/apache/cloudberry-command-center/internal/alerts"
 	"github.com/apache/cloudberry-command-center/internal/audit"
 	authn "github.com/apache/cloudberry-command-center/internal/auth"
 	"github.com/apache/cloudberry-command-center/internal/config"
@@ -53,6 +54,7 @@ type Server struct {
 	authManager           *authn.Manager
 	pgConfig              config.PGConfig
 	auditLog              *audit.Logger
+	alerts                *alerts.Service
 }
 
 // NewServer creates a new UI server that delegates data retrieval to the given
@@ -131,12 +133,14 @@ func (s *Server) RegisterRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("/api/auth/logout", s.handleAuthLogout)
 	mux.HandleFunc("/api/audit-log", s.handleGetAuditLog)
 	mux.HandleFunc("/api/roles", s.handleGetRoles)
+	mux.HandleFunc("/api/alerts", s.handleGetAlerts)
 
 	// JSON API — action endpoints, role-gated and audit logged.
 	mux.HandleFunc("/api/action/terminate-session", s.withActionAudit("terminate-session", s.handleTerminateSession))
 	mux.HandleFunc("/api/action/terminate-query", s.withActionAudit("terminate-query", s.handleTerminateQuery))
 	mux.HandleFunc("/api/action/terminate-sessions", s.withActionAudit("terminate-sessions", s.handleTerminateSessions))
 	mux.HandleFunc("/api/action/move-query-rsg", s.withActionAudit("move-query-rsg", s.handleMoveQueryToResourceGroup))
+	mux.HandleFunc("/api/alerts/ack", s.withActionAudit("ack-alert", s.handleAckAlert))
 
 	// Static files — SPA fallback
 	mux.Handle("/", spaHandler())

@@ -132,6 +132,63 @@ export function getRoles() {
   return get<RolesResponse>("/api/roles");
 }
 
+export interface AlertItem {
+  id: string;
+  ruleId: string;
+  ruleName: string;
+  severity: "critical" | "warning";
+  fingerprint: string;
+  title: string;
+  detail: string;
+  target: string;
+  value?: number;
+  threshold?: number;
+  unit?: string;
+  startedAt: string;
+  firedAt: string;
+  lastSeenAt: string;
+  resolvedAt?: string;
+  acknowledgedAt?: string;
+  acknowledgedBy?: string;
+}
+
+export interface AlertRuleView {
+  id: string;
+  name: string;
+  description: string;
+  severity: string;
+  enabled: boolean;
+  threshold: number;
+  thresholdUnit: string;
+  forSeconds: number;
+}
+
+export interface AlertsSummary {
+  active: number;
+  critical: number;
+  warning: number;
+  acknowledged: number;
+}
+
+export interface AlertsResponse {
+  generatedAt: string;
+  enabled: boolean;
+  evaluationIntervalSeconds: number;
+  stateFile: string;
+  active: AlertItem[];
+  history: AlertItem[];
+  rules: AlertRuleView[];
+  summary: AlertsSummary;
+}
+
+export function getAlerts() {
+  return get<AlertsResponse>("/api/alerts");
+}
+
+export function ackAlert(id: string) {
+  return post<AlertItem>("/api/alerts/ack", { id });
+}
+
 // ─── Read endpoints ──────────────────────────────────────────────
 
 export interface GetSessionsParams {

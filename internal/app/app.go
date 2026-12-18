@@ -35,6 +35,7 @@ import (
 
 	pbm "github.com/apache/cloudberry-command-center/api/proto/agent_coordinator"
 	pb "github.com/apache/cloudberry-command-center/api/proto/agent_segment"
+	"github.com/apache/cloudberry-command-center/internal/alerts"
 	authn "github.com/apache/cloudberry-command-center/internal/auth"
 	"github.com/apache/cloudberry-command-center/internal/baseapp"
 	"github.com/apache/cloudberry-command-center/internal/config"
@@ -68,6 +69,7 @@ type AgentApp struct {
 	csvHttp              *http.Server
 	uiHttp               *http.Server
 	authManager          *authn.Manager
+	alertService         *alerts.Service
 	filelock             *flock.Flock
 }
 
@@ -349,10 +351,11 @@ func NewApp(
 	}
 	s := gogrpc.NewServer(serverOptions...)
 	agentApp := &AgentApp{
-		App:         baseApp,
-		Config:      config,
-		GrpcServer:  s,
-		authManager: authn.NewManager(config.Auth.SessionSecret, config.Auth.SessionTTL),
+		App:          baseApp,
+		Config:       config,
+		GrpcServer:   s,
+		authManager:  authn.NewManager(config.Auth.SessionSecret, config.Auth.SessionTTL),
+		alertService: alerts.NewService(config.Alerts, baseApp.L()),
 	}
 	if config.Role == "segment" {
 		agentApp.SetQIServer = &grpc.SetQueryInfoServer{Logger: baseApp.L(), LogWorkAmount: config.SegmentLogWorkAmount, RQStorage: backgroundStorage.RQStorage, SessionsStorage: backgroundStorage.SessionStorage}
@@ -456,6 +459,7 @@ func (app *AgentApp) RunUIHandler() error {
 	uiServer.SetRecommendationsService(recommendations.NewService(app.Config.Recommendations, app.L()))
 	uiServer.ConfigureAuth(app.Config.Auth, app.Config.CoordinatorConnection)
 	uiServer.SetAuthManager(app.authManager)
+	uiServer.SetAlertsService(app.alertService)
 	uiAddr := fmt.Sprintf("[::1]:%d", app.Config.UIPort)
 	app.uiHttp = httpui.NewHTTPServer(uiAddr, uiServer)
 	if app.Config.UITLS.Enabled {
@@ -729,6 +733,7 @@ func Run(ctx context.Context, configFile string) error {
 		logger.Infof("Starting coordinator background tasks")
 		ctxC, ctxF := context.WithCancel(ctx)
 		defer ctxF()
+		agentApp.RunAlerts(ctxC)
 		if err = coordinator.InitBG(ctxC, logger, coordinatorSentinel, cfg, backgroundStorage); err != nil {
 			logger.Fatal(err.Error())
 			return err

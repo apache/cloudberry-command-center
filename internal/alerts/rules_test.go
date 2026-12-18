@@ -1,0 +1,58 @@
+// Licensed to the Apache Software Foundation (ASF) under one or more
+// contributor license agreements. See the NOTICE file distributed
+// with this work for additional information regarding copyright
+// ownership. The ASF licenses this file to You under the Apache
+// License, Version 2.0 (the "License"); you may not use this file
+// except in compliance with the License. You may obtain a copy of the
+// License at
+//
+//    http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or
+// implied. See the License for the specific language governing
+// permissions and limitations under the License.
+
+package alerts
+
+import (
+	"testing"
+
+	"github.com/apache/cloudberry-command-center/internal/config"
+)
+
+func TestEvaluateSnapshotBuiltInRules(t *testing.T) {
+	cfg := config.DefaultAlertsConfig()
+	snapshot := Snapshot{
+		Segments: []SegmentSample{
+			{DBID: 1, Content: 0, Role: "p", PreferredRole: "p", Status: "u", Mode: "s", Hostname: "sdw1"},
+			{DBID: 2, Content: 0, Role: "m", PreferredRole: "m", Status: "d", Mode: "n", Hostname: "sdw2"},
+		},
+		Queries: []QuerySample{{
+			SessID: 10, SSID: 42, CCNT: 1, User: "gpadmin", Database: "postgres",
+			QueryText: "select pg_sleep(999999)", DurationSeconds: 7200,
+			SpillBytes: 20 * 1024 * 1024 * 1024, Waiting: true, BlockedBySessID: 7, WaitSeconds: 601,
+		}},
+		Hosts: []HostSample{
+			{Hostname: "sdw1", CPUPercent: 95, MemoryPercent: 92},
+			{Hostname: "sdw2", CPUPercent: 10, MemoryPercent: 20},
+		},
+	}
+	findings := EvaluateSnapshot(snapshot, cfg)
+	got := make(map[string]int)
+	for _, finding := range findings {
+		got[finding.RuleID]++
+	}
+	for _, ruleID := range []string{
+		"segment_down", "mirror_not_in_sync", "query_long_running", "query_spill_large",
+		"blocked_session", "host_cpu_high", "host_memory_high",
+	} {
+		if got[ruleID] == 0 {
+			t.Errorf("expected finding for %s, got %v", ruleID, got)
+		}
+	}
+	if len(findings) != 7 {
+		t.Errorf("findings = %d, want 7: %+v", len(findings), findings)
+	}
+}
