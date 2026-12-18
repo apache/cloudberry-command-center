@@ -126,7 +126,7 @@ The navigation system is designed to support future features outlined in Issue #
 - **Cluster Switcher** (#84) — not yet implemented
 - **Alerts Bell** (#60) — not yet implemented
 - **AI Assistant** (#85) — not yet implemented
-- **User Menu** (#46) — not yet implemented
+- **User Menu** (#46) — implemented: shows the database role, role tag and Sign out; admin-only Audit Log is available in the Admin group.
 
 Top bar items are enabled through the `topBarItems` configuration and rendered
 in the layout's top bar.

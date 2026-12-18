@@ -194,6 +194,7 @@ type Config struct {
 	MaximumStoredQueries            uint32                `config:"maximum_stored_queries" yaml:"maximum_stored_queries"`
 	Clickhouse                      ClickhouseConfig      `json:"clickhouse" yaml:"clickhouse"`
 	Recommendations                 RecommendationsConfig `json:"recommendations" yaml:"recommendations"`
+	Auth                            AuthConfig            `config:"auth" yaml:"auth"`
 }
 
 var _ AppConfig = &Config{}
@@ -345,6 +346,7 @@ func DefaultConfig() (*Config, error) {
 		MaximumStoredQueries:            50 * 1000,
 		Clickhouse:                      DefaultClickhouseConfig(),
 		Recommendations:                 DefaultRecommendationsConfig(),
+		Auth:                            DefaultAuthConfig(),
 	}
 	config.normalizeWriters()
 	return &config, nil
@@ -383,6 +385,17 @@ func ReadFromFile(configFile string) (*Config, error) {
 }
 
 func (cfg *Config) Validate() error {
+	if cfg.Auth.Enabled {
+		if cfg.Auth.SessionTTL <= 0 {
+			return fmt.Errorf("auth.session_ttl must be > 0, got %v", cfg.Auth.SessionTTL)
+		}
+		if cfg.Auth.CookieName == "" {
+			cfg.Auth.CookieName = "cc_session"
+		}
+	}
+	if cfg.Auth.AuditLogLimit <= 0 {
+		cfg.Auth.AuditLogLimit = 1000
+	}
 	if cfg.ArchiverConfig.FileRecordLimit < 0 {
 		return fmt.Errorf("arch_config.file_record_limit must be >= 0")
 	}

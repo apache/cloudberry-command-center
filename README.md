@@ -141,6 +141,37 @@ ui_port: 1441
 
 The UI is disabled by default (`ui_port: 0`). When enabled, the web UI is available at `http://[::1]:1441/`.
 
+### Web UI authentication
+
+Authentication is enabled by default. Users sign in with a Cloudberry database
+role; the password is checked by opening a short-lived database connection as
+that role (normal `pg_hba.conf` rules apply).
+
+```yaml
+auth:
+  enabled: true
+  session_secret: "change-me-to-a-long-random-string"
+  session_ttl: 12h
+  admin_roles: [gpadmin]
+  operator_roles: [cc_operator]
+  audit_log_file: /opt/cc/audit.log
+  audit_log_limit: 1000
+```
+
+Role mapping:
+
+- **basic** — read-only monitoring APIs.
+- **operator** — basic plus management actions (terminate session/query, move query to resource group).
+- **admin** — operator plus the Audit Log view. Superusers and members of `admin_roles` are admins.
+
+Management actions and login/logout are written to the Audit Log page with user,
+role, target, outcome, HTTP status and client IP. When `session_secret` is empty,
+a random per-process secret is used, so sessions do not survive a restart.
+
+This first slice covers the Web UI and JSON API. CSV API and gRPC authentication,
+gRPC mutual TLS, and HTTPS termination are follow-up work; terminate or proxy the
+HTTP listener before exposing this UI beyond a trusted/local network.
+
 ### ClickHouse archiving
 
 The coordinator can archive telemetry to ClickHouse in addition to (or alongside) the file writer. Add a `clickhouse` entry to `writers.targets` and the top-level `clickhouse:` block for schema management. The ClickHouse password may be supplied out of the config file via the `CLOUDBERRY_COMMAND_CENTER_CH_PASSWORD` environment variable. See [Historical stats flow](docs/historical-stats-flow.md) for a full example and the schema layout.

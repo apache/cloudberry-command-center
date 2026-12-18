@@ -408,6 +408,7 @@ func (app *AgentApp) RunUIHandler() error {
 	uiServer := httpui.NewServer(app.L(), app.getCoordinatorServer, app.actionServer, app.Config.ClusterID)
 	uiServer.SetHistoryService(queryhistory.NewService(app.Config))
 	uiServer.SetRecommendationsService(recommendations.NewService(app.Config.Recommendations, app.L()))
+	uiServer.ConfigureAuth(app.Config.Auth, app.Config.CoordinatorConnection)
 	uiAddr := fmt.Sprintf("[::1]:%d", app.Config.UIPort)
 	app.uiHttp = httpui.NewHTTPServer(uiAddr, uiServer)
 	if err := baseapp.Serve(app.uiHttp, app.L()); err != nil {

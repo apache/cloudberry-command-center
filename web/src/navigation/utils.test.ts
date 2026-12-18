@@ -53,7 +53,7 @@ export function testPlannedNavigationItems() {
     }
   }
 
-  for (const key of ["dashboard", "queries", "sessions", "locks", "storage", "databases", "recommendations", "config-advisor", "backups", "cluster", "configuration", "components"]) {
+  for (const key of ["dashboard", "queries", "sessions", "locks", "storage", "databases", "recommendations", "config-advisor", "audit-log", "backups", "cluster", "configuration", "components"]) {
     const item = items.find((candidate) => candidate.key === key);
     if (!item || item.planned) {
       throw new Error(`Expected navigation item ${key} to be available`);

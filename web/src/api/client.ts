@@ -36,6 +36,9 @@ export class ApiError extends Error {
 async function request<T>(url: string, init?: RequestInit): Promise<T> {
   const resp = await fetch(url, init);
   if (!resp.ok) {
+    if (resp.status === 401 && !url.startsWith("/api/auth/")) {
+      window.dispatchEvent(new Event("cc:unauthorized"));
+    }
     let msg = resp.statusText;
     try {
       const body = (await resp.json()) as { error?: string };
@@ -58,6 +61,52 @@ function post<T>(url: string, body: unknown): Promise<T> {
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(body),
   });
+}
+
+export type AuthRole = "basic" | "operator" | "admin";
+
+export interface AuthUser {
+  username: string;
+  role: AuthRole;
+  expiresAt?: string;
+}
+
+export interface AuthStatusResponse {
+  enabled: boolean;
+  authenticated: boolean;
+  user?: AuthUser;
+}
+
+export function getAuthMe() {
+  return get<AuthStatusResponse>("/api/auth/me");
+}
+
+export function loginUser(username: string, password: string) {
+  return post<AuthStatusResponse>("/api/auth/login", { username, password });
+}
+
+export function logoutUser() {
+  return post<{ ok: boolean }>("/api/auth/logout", {});
+}
+
+export interface AuditLogEntry {
+  id: string;
+  time: string;
+  user: string;
+  role: string;
+  action: string;
+  target: string;
+  outcome: string;
+  status: number;
+  clientIp: string;
+}
+
+export interface AuditLogResponse {
+  entries: AuditLogEntry[];
+}
+
+export function getAuditLog(limit = 200) {
+  return get<AuditLogResponse>(`/api/audit-log?limit=${limit}`);
 }
 
 // ─── Read endpoints ──────────────────────────────────────────────
