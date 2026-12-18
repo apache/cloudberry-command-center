@@ -50,6 +50,7 @@ import (
 	"github.com/apache/cloudberry-command-center/internal/metrics"
 	"github.com/apache/cloudberry-command-center/internal/queryhistory"
 	"github.com/apache/cloudberry-command-center/internal/recommendations"
+	"github.com/apache/cloudberry-command-center/internal/sqleditor"
 	"github.com/apache/cloudberry-command-center/internal/storage"
 	"github.com/apache/cloudberry-command-center/internal/uds"
 	"go.uber.org/zap"
@@ -70,6 +71,7 @@ type AgentApp struct {
 	uiHttp               *http.Server
 	authManager          *authn.Manager
 	alertService         *alerts.Service
+	sqlEditorService     *sqleditor.Service
 	filelock             *flock.Flock
 }
 
@@ -351,11 +353,12 @@ func NewApp(
 	}
 	s := gogrpc.NewServer(serverOptions...)
 	agentApp := &AgentApp{
-		App:          baseApp,
-		Config:       config,
-		GrpcServer:   s,
-		authManager:  authn.NewManager(config.Auth.SessionSecret, config.Auth.SessionTTL),
-		alertService: alerts.NewService(config.Alerts, baseApp.L()),
+		App:              baseApp,
+		Config:           config,
+		GrpcServer:       s,
+		authManager:      authn.NewManager(config.Auth.SessionSecret, config.Auth.SessionTTL),
+		alertService:     alerts.NewService(config.Alerts, baseApp.L()),
+		sqlEditorService: sqleditor.NewService(config.SQLEditor, config.CoordinatorConnection, baseApp.L()),
 	}
 	if config.Role == "segment" {
 		agentApp.SetQIServer = &grpc.SetQueryInfoServer{Logger: baseApp.L(), LogWorkAmount: config.SegmentLogWorkAmount, RQStorage: backgroundStorage.RQStorage, SessionsStorage: backgroundStorage.SessionStorage}
@@ -460,6 +463,7 @@ func (app *AgentApp) RunUIHandler() error {
 	uiServer.ConfigureAuth(app.Config.Auth, app.Config.CoordinatorConnection)
 	uiServer.SetAuthManager(app.authManager)
 	uiServer.SetAlertsService(app.alertService)
+	uiServer.SetSQLEditorService(app.sqlEditorService)
 	uiAddr := fmt.Sprintf("[::1]:%d", app.Config.UIPort)
 	app.uiHttp = httpui.NewHTTPServer(uiAddr, uiServer)
 	if app.Config.UITLS.Enabled {

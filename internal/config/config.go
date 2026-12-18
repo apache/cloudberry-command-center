@@ -201,6 +201,7 @@ type Config struct {
 	CSVTLS                          UITLSConfig           `config:"csv_tls" yaml:"csv_tls"`
 	GRPCTLS                         GRPCTLSConfig         `config:"grpc_tls" yaml:"grpc_tls"`
 	Alerts                          AlertsConfig          `config:"alerts" yaml:"alerts"`
+	SQLEditor                       SQLEditorConfig       `config:"sql_editor" yaml:"sql_editor"`
 }
 
 var _ AppConfig = &Config{}
@@ -319,6 +320,7 @@ func DefaultConfig() (*Config, error) {
 		CSVPort:                         1440,
 		CSVListenAddress:                "::1",
 		Alerts:                          DefaultAlertsConfig(),
+		SQLEditor:                       DefaultSQLEditorConfig(),
 		UIPort:                          0, // disabled by default; set to 1441 to enable web UI
 		Lockfile:                        "",
 		Role:                            "segment",
@@ -394,6 +396,9 @@ func ReadFromFile(configFile string) (*Config, error) {
 
 func (cfg *Config) Validate() error {
 	if err := cfg.Alerts.Validate(); err != nil {
+		return err
+	}
+	if err := cfg.SQLEditor.NormalizeAndValidate(); err != nil {
 		return err
 	}
 	if cfg.UITLS.Enabled && (cfg.UITLS.CertFile == "" || cfg.UITLS.KeyFile == "") {
