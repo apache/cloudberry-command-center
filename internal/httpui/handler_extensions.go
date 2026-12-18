@@ -19,8 +19,10 @@ package httpui
 import (
 	"fmt"
 	"net/http"
+	"time"
 
 	pbm "github.com/apache/cloudberry-command-center/api/proto/agent_coordinator"
+	"github.com/apache/cloudberry-command-center/internal/gp"
 )
 
 // handleGetExtensions handles GET /api/extensions
@@ -66,8 +68,24 @@ func (s *Server) handleGetExtensions(w http.ResponseWriter, r *http.Request) {
 		})
 	}
 
+	availableExtensions, err := gp.GetAvailableExtensions(r.Context(), 5*time.Minute)
+	if err != nil {
+		s.logger.Errorf("UI GetAvailableExtensions error: %v", err)
+		writeJSONError(w, http.StatusInternalServerError, fmt.Sprintf("error: %v", err))
+		return
+	}
+	available := make([]map[string]interface{}, 0, len(availableExtensions))
+	for _, ext := range availableExtensions {
+		available = append(available, map[string]interface{}{
+			"name":           ext.Name,
+			"defaultVersion": ext.DefaultVersion,
+			"comment":        ext.Comment,
+		})
+	}
+
 	writeJSON(w, http.StatusOK, map[string]interface{}{
 		"databases": databases,
+		"available": available,
 	})
 }
 

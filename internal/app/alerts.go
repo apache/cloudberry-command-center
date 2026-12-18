@@ -1,0 +1,186 @@
+// Licensed to the Apache Software Foundation (ASF) under one or more
+// contributor license agreements. See the NOTICE file distributed
+// with this work for additional information regarding copyright
+// ownership. The ASF licenses this file to You under the Apache
+// License, Version 2.0 (the "License"); you may not use this file
+// except in compliance with the License. You may obtain a copy of the
+// License at
+//
+//    http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or
+// implied. See the License for the specific language governing
+// permissions and limitations under the License.
+
+package app
+
+import (
+	"context"
+	"fmt"
+	"time"
+
+	pbm "github.com/apache/cloudberry-command-center/api/proto/agent_coordinator"
+	pbc "github.com/apache/cloudberry-command-center/api/proto/common"
+	"github.com/apache/cloudberry-command-center/internal/alerts"
+	"github.com/apache/cloudberry-command-center/internal/gp"
+	"github.com/apache/cloudberry-command-center/internal/storage"
+)
+
+func (app *AgentApp) RunAlerts(ctx context.Context) {
+	if app.alertService == nil || !app.Config.Alerts.Enabled {
+		return
+	}
+	go app.alertService.Run(ctx, func(evalCtx context.Context) (alerts.Snapshot, error) {
+		return gatherAlertSnapshot(evalCtx, app.getCoordinatorServer)
+	})
+}
+
+func gatherAlertSnapshot(ctx context.Context, grpcServer interface {
+	GetGPQueries(context.Context, *pbm.GetGPQueriesReq) (*pbm.GetGPSessionsResponse, error)
+	GetMetricsTrend(time.Time, time.Time) (*storage.MetricsTrendReport, error)
+}) (alerts.Snapshot, error) {
+	now := time.Now()
+	snapshot := alerts.Snapshot{
+		Time:     now,
+		Segments: make([]alerts.SegmentSample, 0),
+		Queries:  make([]alerts.QuerySample, 0),
+		Hosts:    make([]alerts.HostSample, 0),
+	}
+
+	segmentConfig, err := gp.GetSegmentConfig(ctx, time.Minute)
+	if err != nil {
+		return alerts.Snapshot{}, fmt.Errorf("get segment config: %w", err)
+	}
+	for _, segment := range segmentConfig {
+		snapshot.Segments = append(snapshot.Segments, alerts.SegmentSample{
+			DBID:          int32(segment.DBID),
+			Content:       int32(segment.Content),
+			Role:          segment.Role,
+			PreferredRole: segment.PreferredRole,
+			Status:        segment.Status,
+			Mode:          segment.Mode,
+			Hostname:      segment.Hostname,
+			Port:          int32(segment.Port),
+		})
+	}
+
+	pageToken := ""
+	for page := 0; page < 1000; page++ {
+		response, queryErr := grpcServer.GetGPQueries(ctx, &pbm.GetGPQueriesReq{
+			PageSize:  500,
+			PageToken: pageToken,
+		})
+		if queryErr != nil {
+			return alerts.Snapshot{}, fmt.Errorf("get running queries: %w", queryErr)
+		}
+		for _, session := range response.SessionsState {
+			if session == nil || session.RunningQuery == nil || !alertableQueryStatus(session.RunningQueryStatus) {
+				continue
+			}
+			duration := queryDurationSeconds(session, now)
+			query := alerts.QuerySample{
+				SessID:          session.SessionKey.GetSessId(),
+				SSID:            session.RunningQuery.GetSsid(),
+				CCNT:            session.RunningQuery.GetCcnt(),
+				DurationSeconds: duration,
+				SpillBytes:      session.GetQueryMetrics().GetSpill().GetTotalBytes(),
+				Status:          session.RunningQueryStatus.String(),
+			}
+			if info := session.SessionInfo; info != nil {
+				query.User = info.GetUser()
+				query.Database = info.GetDatabase()
+				query.Waiting = info.GetWaiting()
+				query.BlockedBySessID = info.GetBlockedBySessId()
+				if info.GetWaiting() && info.GetBlockedBySessId() > 0 {
+					query.WaitSeconds = waitingDurationSeconds(info, now)
+				}
+			}
+			if info := session.RunningQueryInfo; info != nil {
+				query.QueryText = info.GetQueryText()
+			}
+			snapshot.Queries = append(snapshot.Queries, query)
+		}
+		if response.NextPageToken == "" {
+			break
+		}
+		if response.NextPageToken == pageToken {
+			return alerts.Snapshot{}, fmt.Errorf("get running queries: pagination did not advance")
+		}
+		pageToken = response.NextPageToken
+	}
+
+	report, err := grpcServer.GetMetricsTrend(time.Time{}, time.Time{})
+	if err != nil {
+		return alerts.Snapshot{}, fmt.Errorf("get metrics trend: %w", err)
+	}
+	var latest *storage.MetricsTrendFrame
+	for _, frame := range report.Frames {
+		if frame == nil {
+			continue
+		}
+		if latest == nil || frame.Time.After(latest.Time) {
+			latest = frame
+		}
+	}
+	if latest != nil {
+		for _, host := range latest.Hosts {
+			memoryPercent := 0.0
+			if host.MemoryTotalBytes > 0 && host.MemoryUsage > 0 {
+				memoryPercent = float64(host.MemoryUsage) / float64(host.MemoryTotalBytes) * 100
+			}
+			snapshot.Hosts = append(snapshot.Hosts, alerts.HostSample{
+				Hostname:      host.HostName,
+				CPUPercent:    host.CPUUsage,
+				MemoryPercent: memoryPercent,
+			})
+		}
+	}
+	return snapshot, nil
+}
+
+func alertableQueryStatus(status pbc.QueryStatus) bool {
+	switch status {
+	case pbc.QueryStatus_QUERY_STATUS_SUBMIT,
+		pbc.QueryStatus_QUERY_STATUS_START,
+		pbc.QueryStatus_QUERY_STATUS_CANCELLING:
+		return true
+	default:
+		return false
+	}
+}
+
+func queryDurationSeconds(session *pbc.SessionState, now time.Time) float64 {
+	var started time.Time
+	if info := session.SessionInfo; info != nil && info.QueryStart != nil && info.QueryStart.Seconds > 0 {
+		started = info.QueryStart.AsTime()
+	} else if info := session.RunningQueryInfo; info != nil && info.SubmitTime != nil && info.SubmitTime.Seconds > 0 {
+		started = info.SubmitTime.AsTime()
+	}
+	if started.IsZero() {
+		return 0
+	}
+	seconds := now.Sub(started).Seconds()
+	if seconds < 0 {
+		return 0
+	}
+	return seconds
+}
+
+func waitingDurationSeconds(info *pbc.SessionInfo, now time.Time) float64 {
+	var started time.Time
+	if info.StateChange != nil && info.StateChange.Seconds > 0 {
+		started = info.StateChange.AsTime()
+	} else if info.QueryStart != nil && info.QueryStart.Seconds > 0 {
+		started = info.QueryStart.AsTime()
+	}
+	if started.IsZero() {
+		return 0
+	}
+	seconds := now.Sub(started).Seconds()
+	if seconds < 0 {
+		return 0
+	}
+	return seconds
+}

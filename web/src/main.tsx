@@ -22,7 +22,9 @@ import { BrowserRouter } from "react-router-dom";
 import { ConfigProvider, theme } from "antd";
 import App from "./App";
 import { ThemeProvider, useTheme } from "./contexts/ThemeContext";
-import { getColors, FONT_MONO } from "./theme";
+import { TimeRangeProvider } from "./contexts/TimeRangeContext";
+import { AuthProvider } from "./contexts/AuthContext";
+import { getColors, FONT_UI } from "./theme";
 import "./index.css";
 
 function ThemedApp() {
@@ -45,12 +47,22 @@ function ThemedApp() {
           colorTextSecondary: c.textSecondary,
           colorTextTertiary: c.textSecondary,
           colorTextQuaternary: c.textSecondary,
-          borderRadius: 4,
-          fontFamily: FONT_MONO,
+          borderRadius: 6,
+          fontFamily: FONT_UI,
           fontSize: 13,
-          colorBgSpotlight: c.bgHover,
+          fontSizeSM: 12,
+          fontSizeLG: 15,
+          fontSizeHeading3: 20,
+          fontWeightStrong: 600,
+          controlHeight: 30,
+          controlHeightSM: 24,
+          controlHeightLG: 36,
+          colorPrimaryHover: c.primaryHover,
+          colorPrimaryActive: c.primaryHover,
+          colorBgSpotlight: c.tooltipBg,
+          colorTextLightSolid: "#ffffff",
           colorLink: c.primary,
-          colorLinkHover: c.cyan,
+          colorLinkHover: c.primaryHover,
           colorSuccess: c.green,
           colorWarning: c.yellow,
           colorError: c.red,
@@ -63,32 +75,51 @@ function ThemedApp() {
             headerBg: c.bgSidebar,
             footerBg: "transparent",
           },
-          Menu: isDark
-            ? {
-                darkItemBg: "transparent",
-                darkItemSelectedBg: c.bgSelected,
-                darkItemHoverBg: c.bgSidebarHover,
-                darkItemColor: c.textSecondary,
-                darkItemSelectedColor: c.cyan,
-              }
-            : {
-                itemBg: "transparent",
-                itemSelectedBg: c.bgSelected,
-                itemHoverBg: c.bgSidebarHover,
-                itemColor: c.textSecondary,
-                itemSelectedColor: c.primary,
-              },
+          Menu: {
+            itemBg: "transparent",
+            itemSelectedBg: c.bgSelected,
+            itemHoverBg: c.bgSidebarHover,
+            itemColor: c.textSecondary,
+            itemSelectedColor: c.primary,
+            itemHeight: 32,
+            itemBorderRadius: 6,
+            itemMarginInline: 6,
+            groupTitleColor: c.textSecondary,
+            groupTitleFontSize: 11,
+            darkItemBg: "transparent",
+            darkItemSelectedBg: c.bgSelected,
+            darkItemHoverBg: c.bgSidebarHover,
+            darkItemColor: c.textSecondary,
+            darkItemSelectedColor: c.primary,
+            darkGroupTitleColor: c.textSecondary,
+          },
           Card: {
             colorBgContainer: c.bgCard,
             colorBorderSecondary: c.border,
+            bodyPadding: 12,
+            headerHeight: 40,
+            headerFontSize: 14,
           },
           Table: {
             colorBgContainer: c.bgCard,
-            headerBg: isDark ? c.bgSidebar : c.bgCode,
-            headerColor: c.textHeading,
+            headerBg: c.bgCode,
+            headerColor: c.textSecondary,
+            cellFontSize: 13,
+            cellFontSizeSM: 12,
+            cellPaddingBlock: 8,
+            cellPaddingInline: 10,
+            cellPaddingBlockSM: 6,
+            cellPaddingInlineSM: 8,
+            headerSplitColor: "transparent",
             rowHoverBg: c.bgHover,
             borderColor: c.border,
             headerBorderRadius: 4,
+          },
+          Button: {
+            primaryShadow: "none",
+            defaultShadow: "none",
+            dangerShadow: "none",
+            fontWeight: 500,
           },
           Descriptions: {
             colorBgContainer: c.bgCard,
@@ -131,10 +162,10 @@ function ThemedApp() {
             colorBorder: c.border,
           },
           Spin: {
-            colorPrimary: c.cyan,
+            colorPrimary: c.primary,
           },
           Alert: {
-            colorInfoBg: c.bgCode,
+            colorInfoBg: c.primarySoft,
             colorInfoBorder: c.border,
             colorWarningBg: c.alertWarningBg,
             colorWarningBorder: c.alertWarningBorder,
@@ -146,7 +177,11 @@ function ThemedApp() {
       }}
     >
       <BrowserRouter>
-        <App />
+        <TimeRangeProvider>
+          <AuthProvider>
+            <App />
+          </AuthProvider>
+        </TimeRangeProvider>
       </BrowserRouter>
     </ConfigProvider>
   );

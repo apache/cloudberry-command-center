@@ -141,6 +141,234 @@ ui_port: 1441
 
 The UI is disabled by default (`ui_port: 0`). When enabled, the web UI is available at `http://[::1]:1441/`.
 
+### Web UI authentication
+
+Authentication is enabled by default. Users sign in with a Cloudberry database
+role; the password is checked by opening a short-lived database connection as
+that role (normal `pg_hba.conf` rules apply).
+
+```yaml
+auth:
+  enabled: true
+  session_secret: "change-me-to-a-long-random-string"
+  session_ttl: 12h
+  admin_roles: [gpadmin]
+  operator_roles: [cc_operator]
+  audit_log_file: /opt/cc/audit.log
+  audit_log_limit: 1000
+```
+
+Role mapping:
+
+- **basic** — read-only monitoring APIs.
+- **operator** — basic plus management actions (terminate session/query, move query to resource group).
+- **admin** — operator plus the Audit Log view. Superusers and members of `admin_roles` are admins.
+
+Management actions and login/logout are written to the Audit Log page with user,
+role, target, outcome, HTTP status and client IP. When `session_secret` is empty,
+a random per-process secret is used, so sessions do not survive a restart.
+
+The **Admin → Users & Roles** page lists non-system database roles and the UI
+permission each role would receive: superuser and `admin_roles` members are Admin,
+`operator_roles` members are Operator, and all other login roles are Basic. It
+uses PostgreSQL role membership (`pg_has_role`) and is read-only; manage role
+membership in the database or change the configured role lists and restart.
+
+Authentication applies to the Web UI, JSON API and, when `auth.enabled` is true, the
+CSV API. gRPC transport security is configured separately with TLS/mTLS described below.
+
+### HTTPS and gRPC TLS
+
+The Web UI serves plain HTTP by default when `ui_tls.enabled` is false. To serve
+HTTPS directly, set a certificate and key:
+
+```yaml
+ui_tls:
+  enabled: true
+  cert_file: /etc/cloudberry-command-center/tls/server.crt
+  key_file: /etc/cloudberry-command-center/tls/server.key
+```
+
+`ui_port` then accepts HTTPS only; there is no HTTP-to-HTTPS redirect. The login
+cookie automatically becomes `Secure` when the request arrives over TLS.
+
+gRPC (coordinator ↔ segment) can use one-way TLS or mutual TLS:
+
+```yaml
+grpc_tls:
+  enabled: true
+  cert_file: /etc/cloudberry-command-center/tls/server.crt
+  key_file: /etc/cloudberry-command-center/tls/server.key
+  ca_file: /etc/cloudberry-command-center/tls/ca.crt
+  require_client_cert: true
+  # Optional client-side server-name override; defaults to the target hostname.
+  server_name: cdw
+
+# Optional; empty means all interfaces, as before. Do not include brackets.
+grpc_listen_address: 0.0.0.0
+```
+
+When `grpc_tls.enabled` is true, the certificate must match the hostnames used by
+`gp_segment_configuration` (or set `server_name`). With
+`require_client_cert: true`, both the gRPC server and the coordinator's segment
+client use `cert_file` / `key_file`, and each side verifies the other against
+`ca_file`. The same key pair may be shared by `ui_tls` and `grpc_tls`.
+Certificates are loaded at startup; rotate them by replacing the files and
+restarting the processes. `grpc_listen_address` restricts the gRPC listener to
+a specific interface, for example `127.0.0.1` or `::1`.
+
+gRPC authentication is transport-level mTLS, not per-user RBAC.
+
+### CSV API authentication and TLS
+
+The CSV listener is loopback-only by default (`csv_listen_address: "::1"`). When
+`auth.enabled` is true, `/csv/*` requires the same signed session token as the Web
+UI. Log in through `POST /api/auth/login` with a database role and reuse the
+`cc_session` cookie, or send the token as `Authorization: Bearer <token>`. A
+`basic` (read-only) role is enough because every CSV endpoint is a read-only GET.
+
+```yaml
+csv_listen_address: 0.0.0.0   # default "::1"; expose only when needed
+csv_tls:
+  enabled: true
+  cert_file: /etc/cloudberry-command-center/tls/server.crt
+  key_file: /etc/cloudberry-command-center/tls/server.key
+```
+
+For example, a script can log in once and reuse the cookie across the UI and CSV
+ports on the same host:
+
+```sh
+curl -k -c cookies.txt -H 'Content-Type: application/json' \
+  -d '{"username":"cc_viewer","password":"…"}' \
+  https://host:1441/api/auth/login
+curl -k -b cookies.txt https://host:1440/csv/sessions
+```
+
+The session token can also be sent as a bearer token. CSV TLS uses the same
+certificate/key format as `ui_tls`, is configured independently, and has no
+HTTP-to-HTTPS redirect. When `csv_tls.enabled` is false, a warning is logged if
+authentication is enabled for the CSV listener.
+
+### Alerts
+
+The coordinator evaluates built-in alert rules in the background and keeps
+active alerts plus resolved history in `alerts.state_file` (in-memory history is
+kept when the path is empty). The **Alerts** page shows Active, History and Rules
+tabs; operators and admins can acknowledge an active alert. Every evaluation
+cycle reads segment health, active queries (duration and spill) and the latest
+host CPU/memory frame.
+
+```yaml
+alerts:
+  enabled: true
+  evaluation_interval: 15s
+  history_limit: 500
+  state_file: /var/lib/cloudberry-command-center/alerts_state.json
+  host_cpu_high:
+    threshold: 90       # percent, 0-100
+    for: 60s
+  query_long_running:
+    threshold: 3600     # seconds
+  query_spill_large:
+    threshold: 10737418240  # bytes (10 GiB)
+  blocked_session:
+    threshold: 300      # seconds
+```
+
+Every built-in rule accepts `enabled`, `severity` (`warning` or `critical`),
+`threshold`, and `for` (how long the condition must persist before firing).
+Rule IDs are `segment_down`, `mirror_not_in_sync`, `cluster_unbalanced`,
+`query_long_running`, `query_spill_large`, `blocked_session`, `host_cpu_high`
+and `host_memory_high`. Defaults: segment/mirror/unbalance rules are critical or
+warning without a numeric threshold; query long-running 3600s, spill 10 GiB,
+blocked 300s, host CPU/memory 90% for 60s. Numeric thresholds `<= 0` skip that
+rule. Alert evaluation is read-only; notifications (webhook/email) are not
+implemented yet.
+
+### SQL Editor
+
+The **Data → SQL Editor** page runs single SQL statements as the configured
+coordinator DB user (`coordinator_connection`), not as the signed-in UI role's DB role
+(the UI stores only a signed session). UI role checks still apply: all
+authenticated roles may run read-only statements, while write mode is restricted
+by `write_roles` (default only `admin`).
+
+```yaml
+sql_editor:
+  enabled: true
+  max_rows: 500
+  statement_timeout: 30s
+  history_limit: 100
+  history_file: /var/lib/cloudberry-command-center/sql_history.json
+  write_roles: [admin]
+```
+
+Read-only is the default: each request runs in a READ ONLY transaction with a
+local statement timeout, returns at most `max_rows` rows (marked truncated when
+more exist), and is rolled back. A user whose role is in `write_roles` may
+explicitly enable **Allow writes**; successful write-mode statements commit and
+are recorded in Audit Log as `sql.write`. Multiple statements in one request are
+rejected. `Explain` and `Explain Analyze` use the read-only transaction and the
+same plan text viewer as query details. Query history is per authenticated user
+and persisted when `history_file` is set; CSV export is generated in the browser.
+Per-user query history is not a replacement for database logging or the admin Audit Log.
+
+### Resource queues
+
+For clusters with `gp_resource_manager = queue`, the **Workload → Resource Groups**
+page shows a read-only **Resource Queues** view from `pg_resqueue`,
+`gp_toolkit.gp_resqueue_status`, `pg_resqueue_attributes` and
+`pg_roles.rolresqueue`: limits, live holders/waiters/cost/memory, assigned roles
+and per-queue attributes. Resource queue editing is not implemented in this
+slice. Clusters using resource groups currently get an informational message;
+the resource group view/editor and workload rules remain follow-up work.
+
+### Workload rules
+
+The **Workload → Workload Rules** page shows configuration-driven rules and their
+action/dry-run history. Rules are defined under `workload_rules.rules`; changes
+require a restart. `enforce` defaults to false (dry-run): the decision is recorded
+without touching the query. With `enforce: true`, an action is sent through the
+same ActionsServer used by the UI action buttons.
+
+```yaml
+workload_rules:
+  enabled: true
+  evaluation_interval: 15s
+  history_limit: 200
+  state_file: /var/lib/cloudberry-command-center/workload_rules_state.json
+  rules:
+    - id: long-query-cancel
+      name: Cancel queries over 1h
+      enabled: true
+      condition: query_duration_seconds
+      threshold: 3600
+      for: 30s
+      action: terminate_query
+      enforce: false
+    - id: viewer-idle
+      name: Terminate idle viewer sessions
+      enabled: true
+      condition: idle_seconds
+      threshold: 1800
+      action: terminate_session
+      role: cc_viewer
+      enforce: false
+```
+
+Supported conditions: `idle_seconds`, `query_duration_seconds` and
+`query_spill_bytes` (threshold in seconds or bytes). Optional scope fields are
+`role` (database role / session user), `database` and `resource_group`. Actions:
+`terminate_query`, `terminate_session`, `move_resource_group` (with
+`target_resource_group`). `for` requires the condition to hold continuously before
+one action is emitted per continuous match; history records dry-run, success and
+error results. State (pending/fired/history) is persisted when `state_file` is set.
+The first slice does not include CPU/memory/planner-cost conditions, query-tag
+scope, editing rules in the UI, or copying rule events into the admin Audit Log.
+### ClickHouse archiving
+### ClickHouse archiving
+### ClickHouse archiving
 ### ClickHouse archiving
 
 The coordinator can archive telemetry to ClickHouse in addition to (or alongside) the file writer. Add a `clickhouse` entry to `writers.targets` and the top-level `clickhouse:` block for schema management. The ClickHouse password may be supplied out of the config file via the `CLOUDBERRY_COMMAND_CENTER_CH_PASSWORD` environment variable. See [Historical stats flow](docs/historical-stats-flow.md) for a full example and the schema layout.

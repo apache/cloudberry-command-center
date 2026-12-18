@@ -46,7 +46,7 @@ Apache Cloudberry coordinator.
 | Item | Location |
 |------|----------|
 | Cloudberry/GP6 query text | `cloudberryAllSessionsQuery` / `gp6AllSessionsQuery` in [internal/gp/stat_activity/lister.go](../internal/gp/stat_activity/lister.go) |
-| Polling cadence | The running agent sets `WithBackgroundAllSessionsCollectionInterval` from `procfs_refresh_interval` (default `60s`; standalone lister default also `60s`, see `newBackgroundAllSessions` in [internal/gp/stat_activity/lister.go](../internal/gp/stat_activity/lister.go)) |
+| Polling cadence | The running agent sets `WithBackgroundAllSessionsCollectionInterval` from `procfs_refresh_interval` (default `15s`; standalone lister default also `60s`, see `newBackgroundAllSessions` in [internal/gp/stat_activity/lister.go](../internal/gp/stat_activity/lister.go)) |
 | Cache TTL | `WithBackgroundAllSessionsCacheTTL` (default `600s`) |
 | Row type | `SessionPid{GpSegmentId, Pid, SessId, BackendType}` in [internal/gp/stat_activity/models.go](../internal/gp/stat_activity/models.go) |
 | Read accessor | `Lister.ListAllSessions(ctx)` |
@@ -259,7 +259,8 @@ The flow is driven by two independent ticker goroutines launched in
    - each snapshot stores `hostsExpected` and `hostsResponded`, later used
      to fill `DataQuality` on procfs-backed query-running-metrics responses.
 6. Calls `TidyUpProcfsStat()` to trim the ring buffer to
-   `maximumStoredPoints` (default 30).
+   a point count derived from `DefaultProcfsRetention` (30 minutes) and the
+   configured refresh interval.
 
 **Session refresh loop** — [`RefreshSessions()`](../internal/coordinator/background.go):
 
@@ -424,7 +425,7 @@ type ProcfsStatType struct {
 type ProcfsStorage struct {
     mx                  *sync.RWMutex
     procfsStat          []ProcfsStatType  // ring buffer, newest last
-    maximumStoredPoints int               // default 30
+    maximumStoredPoints int               // derived from retention window
 }
 ```
 
@@ -598,7 +599,7 @@ SessionState.LastMetrics.Spill  (returned by GetGPSessions / GetGPQuery)
 | `procfs_refresh_interval` | per cloudberry-command-center.yaml | [internal/config/config.go](../internal/config/config.go) — `ProcfsRefreshInterval` |
 | `segment_pull_threads` | per cloudberry-command-center.yaml | [internal/config/config.go](../internal/config/config.go) — used as `nPullers` for errgroup concurrency |
 | `max_message_size` | per cloudberry-command-center.yaml | [internal/config/config.go](../internal/config/config.go) — gRPC max receive message size |
-| `maximumStoredPoints` | `30` | [internal/storage/procfs_storage.go](../internal/storage/procfs_storage.go) — `WithMaximumStoredPoints()` option |
+| `maximumStoredPoints` | 30-minute window / refresh interval + 1 | [internal/storage/procfs_storage.go](../internal/storage/procfs_storage.go) — `WithRetentionWindow()` option |
 | `WithBackgroundAllSessionsCollectionInterval` | `60s` | [internal/gp/stat_activity/lister.go](../internal/gp/stat_activity/lister.go) — PID list refresh cadence |
 | `WithBackgroundAllSessionsCacheTTL` | `600s` | same |
 | `defaultCollectionInterval` (workfile_usage) | `2s` | [internal/gp/workfile_usage/lister.go](../internal/gp/workfile_usage/lister.go) — spill data refresh cadence |

@@ -378,6 +378,35 @@ func (s *GetCoordinatorInfoServer) GetGPQueryRunningMatrics(ctx context.Context,
 	return response, nil
 }
 
+// GetQueryRuntimeReplay returns retained per-slice runtime snapshots for a
+// query. It is used by the Query Detail / History plan replay UI.
+func (s *GetCoordinatorInfoServer) GetQueryRuntimeReplay(queryKey *pbc.QueryKey) (*storage.QueryRuntimeReplay, error) {
+	if queryKey == nil {
+		return nil, fmt.Errorf("query key cannot be nil")
+	}
+	if s.backgroundStorage == nil {
+		return nil, fmt.Errorf("background storage is not initialized")
+	}
+	return s.backgroundStorage.GetQueryRuntimeReplay(queryKey)
+}
+
+// GetMetricsTrend returns the short-window cluster and per-host metric series.
+func (s *GetCoordinatorInfoServer) GetMetricsTrend(from, to time.Time) (*storage.MetricsTrendReport, error) {
+	if s.backgroundStorage == nil {
+		return nil, fmt.Errorf("background storage is not initialized")
+	}
+	return s.backgroundStorage.GetMetricsTrend(from, to)
+}
+
+// SubscribeProcfsUpdates exposes the procfs snapshot notification channel to
+// the SSE HTTP endpoint.
+func (s *GetCoordinatorInfoServer) SubscribeProcfsUpdates() (<-chan time.Time, func(), error) {
+	if s.backgroundStorage == nil {
+		return nil, nil, fmt.Errorf("background storage is not initialized")
+	}
+	return s.backgroundStorage.SubscribeProcfsUpdates()
+}
+
 func (s *GetCoordinatorInfoServer) GetGPHostsRunningQueries(ctx context.Context, in *pbm.GetGPHostsRunningQueriesReq) (*pbm.GetGPHostsRunningQueriesResponse, error) {
 	s.logger.Debugf("got get hosts running queries request %v", in)
 	start := time.Now()
@@ -411,6 +440,43 @@ func (s *GetCoordinatorInfoServer) GetGPHostsRunningQueries(ctx context.Context,
 		metrics.AgentMetrics.HandleLatencies.With(map[string]string{"method": "GetGPHostsRunningQueries"}).Observe(time.Since(start).Seconds())
 	}
 	return response, nil
+}
+
+// GetHostFilesystems returns the latest filesystem usage reported by the
+// segment agents. It is called by the local HTTP UI rather than through the
+// public gRPC service definition.
+func (s *GetCoordinatorInfoServer) GetHostFilesystems() ([]*storage.HostFilesystemInfo, error) {
+	if s.backgroundStorage == nil {
+		return nil, fmt.Errorf("background storage is not initialized")
+	}
+	return s.backgroundStorage.GetHostFilesystems()
+}
+
+// GetHostMemoryInfo returns the latest physical memory and swap totals
+// reported by the segment agents for the Config Advisor.
+func (s *GetCoordinatorInfoServer) GetHostMemoryInfo() ([]*storage.HostMemoryInfo, error) {
+	if s.backgroundStorage == nil {
+		return nil, fmt.Errorf("background storage is not initialized")
+	}
+	return s.backgroundStorage.GetHostMemoryInfo()
+}
+
+// GetHostPXFStatuses returns the latest local PXF service probes from the
+// host agents for the PXF monitoring UI.
+func (s *GetCoordinatorInfoServer) GetHostPXFStatuses() ([]*storage.HostPXFStatusInfo, error) {
+	if s.backgroundStorage == nil {
+		return nil, fmt.Errorf("background storage is not initialized")
+	}
+	return s.backgroundStorage.GetHostPXFStatuses()
+}
+
+// GetHostOSConfigs returns the latest host OS configuration snapshots from
+// the host agents for the Config Advisor.
+func (s *GetCoordinatorInfoServer) GetHostOSConfigs() ([]*storage.HostOSInfo, error) {
+	if s.backgroundStorage == nil {
+		return nil, fmt.Errorf("background storage is not initialized")
+	}
+	return s.backgroundStorage.GetHostOSConfigs()
 }
 
 func (s *GetCoordinatorInfoServer) GetGPHostRunningQueries(ctx context.Context, in *pbm.GetGPHostRunningQueriesReq) (*pbm.GetGPHostRunningQueriesResponse, error) {

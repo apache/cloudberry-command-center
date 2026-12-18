@@ -17,10 +17,11 @@
  */
 
 /**
- * Turbo Vision–inspired theme for Apache Cloudberry Command Center.
+ * Apache Cloudberry Command Center theme.
  *
- * Two modes: **dark** (the original soft Turbo Vision) and **light**
- * (a warm light variant that keeps the retro monospace feel).
+ * A compact, neutral data-workspace palette with Cloudberry's Berry Orange
+ * accent. UI text uses a system sans-serif; SQL, identifiers and plans keep
+ * the monospace face.
  */
 
 export type ThemeMode = "dark" | "light";
@@ -47,11 +48,16 @@ export interface ThemeColors {
 
   /* Accents */
   primary: string;
-  cyan: string;
+  primaryHover: string;
+  primarySoft: string;
+  brandOrange: string;
+  brandYellow: string;
   green: string;
   yellow: string;
   red: string;
   orange: string;
+  mirror: string;
+  tooltipBg: string;
 
   /* Borders */
   border: string;
@@ -69,63 +75,73 @@ export interface ThemeColors {
 }
 
 const DARK: ThemeColors = {
-  bgMain: "#1e2a3a",
-  bgSidebar: "#172231",
-  bgCard: "#243447",
-  bgCode: "#1a2535",
-  bgHover: "#2d4156",
-  bgSelected: "#2d4156",
-  bgSidebarHover: "#253a4f",
-  bgElevated: "#2a3b4f",
+  bgMain: "#0e131b",
+  bgSidebar: "#111721",
+  bgCard: "#161d28",
+  bgCode: "#101721",
+  bgHover: "#1d2634",
+  bgSelected: "#3a2115",
+  bgSidebarHover: "#192231",
+  bgElevated: "#1b2431",
 
-  textPrimary: "#c8d6e5",
-  textSecondary: "#8899aa",
-  textHeading: "#e0e8f0",
+  textPrimary: "#d5dde8",
+  textSecondary: "#8d9bad",
+  textHeading: "#f1f4f8",
 
-  primary: "#5ba4cf",
-  cyan: "#6ec6c6",
-  green: "#6abf8a",
-  yellow: "#d4a95a",
-  red: "#cf6b6b",
-  orange: "#d4915a",
+  primary: "#d34f0a",
+  primaryHover: "#f47b2e",
+  primarySoft: "#2c1b12",
+  brandOrange: "#ff5900",
+  brandYellow: "#fea315",
+  green: "#5dc58d",
+  yellow: "#e0b45a",
+  red: "#f07a7a",
+  orange: "#f4a26b",
+  mirror: "#b8a4ff",
+  tooltipBg: "#2c384a",
 
-  border: "#2d4156",
-  borderActive: "#3d5a75",
+  border: "#263141",
+  borderActive: "#3a4a5f",
 
-  codeText: "#6ec6c6",
-  modalOverlay: "rgba(10, 16, 24, 0.7)",
-  alertWarningBg: "#2a2520",
-  alertWarningBorder: "#4a3a28",
+  codeText: "#f1ab80",
+  modalOverlay: "rgba(0, 0, 0, 0.7)",
+  alertWarningBg: "#2b2418",
+  alertWarningBorder: "#59461f",
 };
 
 const LIGHT: ThemeColors = {
-  bgMain: "#f0ede8",
-  bgSidebar: "#e4e0d8",
+  bgMain: "#f7f8fa",
+  bgSidebar: "#ffffff",
   bgCard: "#ffffff",
-  bgCode: "#f5f2ec",
-  bgHover: "#e8e4dc",
-  bgSelected: "#ddd8ce",
-  bgSidebarHover: "#d8d3c9",
+  bgCode: "#f6f7f9",
+  bgHover: "#f2f4f7",
+  bgSelected: "#fff1e7",
+  bgSidebarHover: "#f4f5f7",
   bgElevated: "#ffffff",
 
-  textPrimary: "#2c3e50",
-  textSecondary: "#6b7b8d",
-  textHeading: "#1a2a3a",
+  textPrimary: "#344054",
+  textSecondary: "#667085",
+  textHeading: "#101828",
 
-  primary: "#3a7ca5",
-  cyan: "#2a8a8a",
-  green: "#3a8a5a",
-  yellow: "#a07830",
-  red: "#b04a4a",
-  orange: "#b06a30",
+  primary: "#c2410c",
+  primaryHover: "#9a3412",
+  primarySoft: "#fff4ec",
+  brandOrange: "#ff5900",
+  brandYellow: "#fea315",
+  green: "#2f7d4f",
+  yellow: "#b7791f",
+  red: "#c0392b",
+  orange: "#c2410c",
+  mirror: "#6b5ca5",
+  tooltipBg: "#101828",
 
-  border: "#d0cbc2",
-  borderActive: "#b8b0a4",
+  border: "#e4e7ec",
+  borderActive: "#cbd5e1",
 
-  codeText: "#2a8a8a",
-  modalOverlay: "rgba(0, 0, 0, 0.35)",
-  alertWarningBg: "#fdf6e3",
-  alertWarningBorder: "#e8d5a0",
+  codeText: "#b54708",
+  modalOverlay: "rgba(16, 24, 40, 0.45)",
+  alertWarningBg: "#fffaeb",
+  alertWarningBorder: "#fedf89",
 };
 
 export function getColors(mode: ThemeMode): ThemeColors {
@@ -136,8 +152,10 @@ export function getColors(mode: ThemeMode): ThemeColors {
 /*  Shared constants                                                   */
 /* ------------------------------------------------------------------ */
 
-export const SIDEBAR_WIDTH = 240;
-export const SIDEBAR_COLLAPSED_WIDTH = 64;
+export const SIDEBAR_WIDTH = 208;
+export const SIDEBAR_COLLAPSED_WIDTH = 52;
+export const FONT_UI =
+  "-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Inter', Roboto, 'Helvetica Neue', Arial, sans-serif";
 export const FONT_MONO =
   "'IBM Plex Mono', 'Fira Code', 'Fira Mono', 'Cascadia Code', 'Consolas', 'SF Mono', monospace";
 
@@ -151,8 +169,8 @@ export function getCodeBlockStyle(mode: ThemeMode): React.CSSProperties {
   return {
     background: c.bgCode,
     color: c.codeText,
-    padding: 16,
-    borderRadius: 4,
+    padding: 12,
+    borderRadius: 6,
     border: `1px solid ${c.border}`,
     overflow: "auto",
     maxHeight: 400,
@@ -178,6 +196,7 @@ export function getSessionStateColors(mode: ThemeMode): Record<string, string> {
     "idle in transaction (aborted)": c.red,
     fastpath: c.primary,
     disabled: c.textSecondary,
+    blocked: c.red,
   };
 }
 
@@ -199,6 +218,7 @@ export function getDashboardStateIcons(mode: ThemeMode): Record<string, string> 
     active: c.green,
     idle: c.textSecondary,
     "idle in transaction": c.yellow,
+    blocked: c.red,
   };
 }
 

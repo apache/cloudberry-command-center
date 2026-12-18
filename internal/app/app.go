@@ -30,10 +30,13 @@ import (
 
 	"github.com/gofrs/flock"
 	gogrpc "google.golang.org/grpc"
+	"google.golang.org/grpc/credentials"
 	"google.golang.org/grpc/reflection"
 
 	pbm "github.com/apache/cloudberry-command-center/api/proto/agent_coordinator"
 	pb "github.com/apache/cloudberry-command-center/api/proto/agent_segment"
+	"github.com/apache/cloudberry-command-center/internal/alerts"
+	authn "github.com/apache/cloudberry-command-center/internal/auth"
 	"github.com/apache/cloudberry-command-center/internal/baseapp"
 	"github.com/apache/cloudberry-command-center/internal/config"
 	"github.com/apache/cloudberry-command-center/internal/coordinator"
@@ -45,8 +48,12 @@ import (
 	"github.com/apache/cloudberry-command-center/internal/httpcsv"
 	"github.com/apache/cloudberry-command-center/internal/httpui"
 	"github.com/apache/cloudberry-command-center/internal/metrics"
+	"github.com/apache/cloudberry-command-center/internal/queryhistory"
+	"github.com/apache/cloudberry-command-center/internal/recommendations"
+	"github.com/apache/cloudberry-command-center/internal/sqleditor"
 	"github.com/apache/cloudberry-command-center/internal/storage"
 	"github.com/apache/cloudberry-command-center/internal/uds"
+	"github.com/apache/cloudberry-command-center/internal/workload"
 	"go.uber.org/zap"
 
 	"github.com/prometheus/client_golang/prometheus"
@@ -63,6 +70,10 @@ type AgentApp struct {
 	pingHttp             *http.Server
 	csvHttp              *http.Server
 	uiHttp               *http.Server
+	authManager          *authn.Manager
+	alertService         *alerts.Service
+	sqlEditorService     *sqleditor.Service
+	workloadRuleService  *workload.RuleService
 	filelock             *flock.Flock
 }
 
@@ -315,19 +326,42 @@ func InitMetrics() {
 	}
 }
 
+func grpcServerOptions(cfg *config.Config) ([]gogrpc.ServerOption, error) {
+	options := []gogrpc.ServerOption{
+		gogrpc.MaxRecvMsgSize(int(cfg.MaxMessageSize)),
+		gogrpc.MaxSendMsgSize(int(cfg.MaxMessageSize)),
+	}
+	if cfg.GRPCTLS.Enabled {
+		serverTLS, err := config.LoadGRPCServerTLS(cfg.GRPCTLS)
+		if err != nil {
+			return nil, fmt.Errorf("configure gRPC server TLS: %w", err)
+		}
+		options = append(options, gogrpc.Creds(credentials.NewTLS(serverTLS)))
+	}
+	return options, nil
+}
+
 func NewApp(
 	baseApp *baseapp.App,
 	config *config.Config,
 	backgroundStorage *coordinator.BackgroundStorage,
 ) (*AgentApp, error) {
-	s := gogrpc.NewServer(
-		gogrpc.MaxRecvMsgSize(int(config.MaxMessageSize)),
-		gogrpc.MaxSendMsgSize(int(config.MaxMessageSize)),
-	)
+	if err := coordinator.ConfigureGRPCTLS(config.GRPCTLS); err != nil {
+		return nil, fmt.Errorf("configure gRPC client TLS: %w", err)
+	}
+	serverOptions, err := grpcServerOptions(config)
+	if err != nil {
+		return nil, err
+	}
+	s := gogrpc.NewServer(serverOptions...)
 	agentApp := &AgentApp{
-		App:        baseApp,
-		Config:     config,
-		GrpcServer: s,
+		App:                 baseApp,
+		Config:              config,
+		GrpcServer:          s,
+		authManager:         authn.NewManager(config.Auth.SessionSecret, config.Auth.SessionTTL),
+		alertService:        alerts.NewService(config.Alerts, baseApp.L()),
+		sqlEditorService:    sqleditor.NewService(config.SQLEditor, config.CoordinatorConnection, baseApp.L()),
+		workloadRuleService: workload.NewRuleService(config.WorkloadRules, baseApp.L()),
 	}
 	if config.Role == "segment" {
 		agentApp.SetQIServer = &grpc.SetQueryInfoServer{Logger: baseApp.L(), LogWorkAmount: config.SegmentLogWorkAmount, RQStorage: backgroundStorage.RQStorage, SessionsStorage: backgroundStorage.SessionStorage}
@@ -392,11 +426,34 @@ func (app *AgentApp) RunPingHandler(backgroundStorage *coordinator.BackgroundSto
 // RunCSVHandler starts the HTTP server that serves CSV endpoints mirroring the gRPC GetGPInfo service.
 func (app *AgentApp) RunCSVHandler() error {
 	csvHandler := httpcsv.NewHandler(app.L(), app.getCoordinatorServer)
-	csvAddr := fmt.Sprintf("[::1]:%d", app.Config.CSVPort)
+	csvHost := app.Config.CSVListenAddress
+	if csvHost == "" {
+		csvHost = "::1"
+	}
+	csvAddr := net.JoinHostPort(csvHost, fmt.Sprint(app.Config.CSVPort))
 	app.csvHttp = httpcsv.NewCSVServer(csvAddr, csvHandler)
-	if err := baseapp.Serve(app.csvHttp, app.L()); err != nil {
-		app.L().Errorf("got error in serve csv %v", err)
-		return err
+	if app.Config.Auth.Enabled {
+		app.csvHttp.Handler = httpcsv.WithSessionAuth(app.csvHttp.Handler, app.authManager, app.Config.Auth.CookieName)
+	}
+	if app.Config.CSVTLS.Enabled {
+		tlsConfig, err := config.LoadUIServerTLS(app.Config.CSVTLS)
+		if err != nil {
+			app.L().Errorf("failed to load CSV TLS config: %v", err)
+			return err
+		}
+		app.csvHttp.TLSConfig = tlsConfig
+		if err := baseapp.ServeTLS(app.csvHttp, app.L(), app.Config.CSVTLS.CertFile, app.Config.CSVTLS.KeyFile); err != nil {
+			app.L().Errorf("got error in serve CSV TLS %v", err)
+			return err
+		}
+	} else {
+		if app.Config.Auth.Enabled {
+			app.L().Warn("CSV authentication is enabled but csv_tls is disabled; session tokens are sent over plaintext HTTP")
+		}
+		if err := baseapp.Serve(app.csvHttp, app.L()); err != nil {
+			app.L().Errorf("got error in serve csv %v", err)
+			return err
+		}
 	}
 	return nil
 }
@@ -404,11 +461,35 @@ func (app *AgentApp) RunCSVHandler() error {
 // RunUIHandler starts the HTTP server that serves the web UI and JSON API endpoints.
 func (app *AgentApp) RunUIHandler() error {
 	uiServer := httpui.NewServer(app.L(), app.getCoordinatorServer, app.actionServer, app.Config.ClusterID)
+	uiServer.SetHistoryService(queryhistory.NewService(app.Config))
+	uiServer.SetRecommendationsService(recommendations.NewService(app.Config.Recommendations, app.L()))
+	uiServer.ConfigureAuth(app.Config.Auth, app.Config.CoordinatorConnection)
+	uiServer.SetAuthManager(app.authManager)
+	uiServer.SetAlertsService(app.alertService)
+	uiServer.SetSQLEditorService(app.sqlEditorService)
+	uiServer.SetWorkloadRuleService(app.workloadRuleService)
+	uiServer.SetSettingsConfig(app.Config)
 	uiAddr := fmt.Sprintf("[::1]:%d", app.Config.UIPort)
 	app.uiHttp = httpui.NewHTTPServer(uiAddr, uiServer)
-	if err := baseapp.Serve(app.uiHttp, app.L()); err != nil {
-		app.L().Errorf("got error in serve ui %v", err)
-		return err
+	if app.Config.UITLS.Enabled {
+		tlsConfig, err := config.LoadUIServerTLS(app.Config.UITLS)
+		if err != nil {
+			app.L().Errorf("failed to load UI TLS config: %v", err)
+			return err
+		}
+		app.uiHttp.TLSConfig = tlsConfig
+		if err := baseapp.ServeTLS(app.uiHttp, app.L(), app.Config.UITLS.CertFile, app.Config.UITLS.KeyFile); err != nil {
+			app.L().Errorf("got error in serve UI TLS %v", err)
+			return err
+		}
+	} else {
+		if app.Config.Auth.Enabled {
+			app.L().Warn("UI authentication is enabled but ui_tls is disabled; login credentials are sent over plaintext HTTP")
+		}
+		if err := baseapp.Serve(app.uiHttp, app.L()); err != nil {
+			app.L().Errorf("got error in serve ui %v", err)
+			return err
+		}
 	}
 	return nil
 }
@@ -492,7 +573,9 @@ func Run(ctx context.Context, configFile string) error {
 	rqStorage := storage.NewConfiguredRunningQueriesStorage(cfg)
 	metrics.AgentMetrics.ExecutingQueryLatencies.AssignQueryGetter(rqStorage.GetQueriesStartTime)
 	aggStorage := storage.NewConfiguredAggregatedStorage(logger, cfg)
-	procfsStorage := storage.NewProcfsStorage()
+	procfsStorage := storage.NewProcfsStorage(
+		storage.WithRetentionWindow(storage.DefaultProcfsRetention, cfg.ProcfsRefreshInterval),
+	)
 	sessionsStorage := gp.NewSessionsStorage(logger, rqStorage, procfsStorage)
 
 	coordinatorConnection := gp.NewConnection(baseApp.L(), &cfg.CoordinatorConnection, nil)
@@ -554,7 +637,11 @@ func Run(ctx context.Context, configFile string) error {
 	defer agentApp.Shutdown()
 
 	if agentApp.Config.ListenPort > 0 {
-		lisTCP, lisErr := net.Listen("tcp", fmt.Sprintf(":%d", agentApp.Config.ListenPort))
+		listenAddr := fmt.Sprintf(":%d", agentApp.Config.ListenPort)
+		if agentApp.Config.GRPCListenAddress != "" {
+			listenAddr = net.JoinHostPort(agentApp.Config.GRPCListenAddress, fmt.Sprint(agentApp.Config.ListenPort))
+		}
+		lisTCP, lisErr := net.Listen("tcp", listenAddr)
 		if lisErr != nil {
 			logger.Fatalf("failed to listen tcp %v", lisErr)
 			return lisErr
@@ -563,7 +650,7 @@ func Run(ctx context.Context, configFile string) error {
 			_ = lisTCP.Close()
 		}()
 		go func() {
-			logger.Infof("grpc ran on tcp protocol %v", agentApp.Config.ListenPort)
+			logger.Infof("grpc ran on tcp protocol %v addr %s", agentApp.Config.ListenPort, listenAddr)
 			serveErr := agentApp.GrpcServer.Serve(lisTCP)
 			if serveErr != nil {
 				logger.Fatalf("failed to serve GRPC on tcp - got %v", serveErr)
@@ -655,6 +742,8 @@ func Run(ctx context.Context, configFile string) error {
 		logger.Infof("Starting coordinator background tasks")
 		ctxC, ctxF := context.WithCancel(ctx)
 		defer ctxF()
+		agentApp.RunAlerts(ctxC)
+		agentApp.RunWorkloadRules(ctxC)
 		if err = coordinator.InitBG(ctxC, logger, coordinatorSentinel, cfg, backgroundStorage); err != nil {
 			logger.Fatal(err.Error())
 			return err

@@ -581,11 +581,61 @@ func (bs *BackgroundStorage) GetQueryRunningMetrics(queryKey *pbc.QueryKey) ([]*
 	return bs.procfsStorage.GetQueryRunningMetrics(queryKey)
 }
 
+func (bs *BackgroundStorage) GetQueryRuntimeReplay(queryKey *pbc.QueryKey) (*storage.QueryRuntimeReplay, error) {
+	if bs.procfsStorage == nil {
+		return nil, fmt.Errorf("procfs storage is nil")
+	}
+	return bs.procfsStorage.GetQueryRuntimeReplay(queryKey)
+}
+
 func (bs *BackgroundStorage) GetHostsRunningQueries() ([]*storage.HostRunningQueriesInfo, error) {
 	if bs.procfsStorage == nil {
 		return nil, fmt.Errorf("procfs storage is nil")
 	}
 	return bs.procfsStorage.GetHostsRunningQueries()
+}
+
+func (bs *BackgroundStorage) GetMetricsTrend(from, to time.Time) (*storage.MetricsTrendReport, error) {
+	if bs.procfsStorage == nil {
+		return nil, fmt.Errorf("procfs storage is nil")
+	}
+	return bs.procfsStorage.GetMetricsTrend(from, to)
+}
+
+func (bs *BackgroundStorage) SubscribeProcfsUpdates() (<-chan time.Time, func(), error) {
+	if bs.procfsStorage == nil {
+		return nil, nil, fmt.Errorf("procfs storage is nil")
+	}
+	updates, cancel := bs.procfsStorage.SubscribeUpdates()
+	return updates, cancel, nil
+}
+
+func (bs *BackgroundStorage) GetHostFilesystems() ([]*storage.HostFilesystemInfo, error) {
+	if bs.procfsStorage == nil {
+		return nil, fmt.Errorf("procfs storage is nil")
+	}
+	return bs.procfsStorage.GetHostFilesystems()
+}
+
+func (bs *BackgroundStorage) GetHostMemoryInfo() ([]*storage.HostMemoryInfo, error) {
+	if bs.procfsStorage == nil {
+		return nil, fmt.Errorf("procfs storage is nil")
+	}
+	return bs.procfsStorage.GetHostMemoryInfo()
+}
+
+func (bs *BackgroundStorage) GetHostPXFStatuses() ([]*storage.HostPXFStatusInfo, error) {
+	if bs.procfsStorage == nil {
+		return nil, fmt.Errorf("procfs storage is nil")
+	}
+	return bs.procfsStorage.GetHostPXFStatuses()
+}
+
+func (bs *BackgroundStorage) GetHostOSConfigs() ([]*storage.HostOSInfo, error) {
+	if bs.procfsStorage == nil {
+		return nil, fmt.Errorf("procfs storage is nil")
+	}
+	return bs.procfsStorage.GetHostOSConfigs()
 }
 
 func (bs *BackgroundStorage) GetHostRunningQueries(hostname string) (*storage.HostRunningQueriesDetailInfo, error) {

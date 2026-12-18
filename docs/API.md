@@ -639,6 +639,11 @@ The gRPC `Extension` also includes `default_version` and `comment` from
 `comment`, separately from `installedVersion`. They are empty when an installed
 extension has no matching available control file.
 
+The UI JSON API `GET /api/extensions` response also includes a top-level
+`available[]` catalog from `pg_available_extensions` (`name`, `defaultVersion`,
+`comment`). This lists all extensions available for installation, including
+extensions not installed in any database.
+
 ---
 
 ## CSV HTTP API
@@ -796,8 +801,87 @@ serialized using `protojson` with camelCase field names and zero-value fields in
 | `GET` | `/api/hosts/{host_name}/running-queries` | Get paginated per-host process/query details. Query params: `page_size` (default 50), `page_token`. Idle session processes are grouped by session ID and returned with `isIdle=true`, parsed `queryKey.ccnt` when available, `dbName`/`queryText` from coordinator query metadata when available, and runtime metrics. |
 | `GET` | `/api/procfs/pid-proc-info` | Get paginated procfs process rows for a query/session. Query params: `ssid` (required), `hostname` or `segindex` (at least one required), optional `ccnt`, optional `slice_id`, `page_size` (default 50), `page_token`. Returns `pidProcData[]` and `nextPageToken`. Default sort is CPU descending. Rows are compact by default; full detailed procfs fields require `extended_procfs_stat: true`. |
 | `GET` | `/api/stats/sessions` | Get session state statistics (counts by state) |
-| `GET` | `/api/extensions` | List extensions (optional `database_name` param) |
+| `GET` | `/api/extensions` | List installed extensions (optional `database_name` param) plus the `available[]` installable extension catalog |
 | `GET` | `/api/databases` | List available databases |
+| `GET` | `/api/settings` | Read-only effective Command Center configuration snapshot. Requires the admin role when authentication is enabled. |
+
+### Settings Endpoint
+
+#### GET /api/settings
+
+Returns a read-only snapshot of the running Command Center instance and its
+effective configuration. When authentication is enabled, the caller must be an
+admin: unauthenticated requests return `401` and basic/operator roles return
+`403`. The endpoint never returns passwords, session secrets, or certificate and
+key file paths.
+
+```json
+{
+  "generatedAt": "2026-12-18T10:16:34Z",
+  "readOnly": true,
+  "instance": {
+    "clusterId": "cbdb-220",
+    "role": "coordinator",
+    "uptimeSeconds": 125,
+    "uiPort": 1441,
+    "grpcPort": 1432,
+    "csvPort": 1440,
+    "grpcListenAddress": "0.0.0.0",
+    "csvListenAddress": "0.0.0.0",
+    "build": {
+      "version": "v0.0.0-20261218101634-90ca727c24e5",
+      "revision": "90ca727c24e5703a6823fcc2bb36c6ba7d8f84b8",
+      "buildTime": "2026-12-18T10:16:34Z",
+      "goVersion": "go1.25.10",
+      "vcsModified": false
+    }
+  },
+  "security": {
+    "authEnabled": true,
+    "sessionTtlSeconds": 43200,
+    "adminRoles": ["gpadmin"],
+    "operatorRoles": ["cc_operator"],
+    "auditLogLimit": 1000,
+    "uiTlsEnabled": true,
+    "grpcTlsEnabled": true,
+    "grpcClientCertRequired": true,
+    "csvTlsEnabled": true
+  },
+  "monitoring": {
+    "procfsEnabled": true,
+    "procfsRefreshSeconds": 15,
+    "procfsRetentionSeconds": 1800,
+    "sessionRefreshSeconds": 30,
+    "queriesRefreshSeconds": 1,
+    "alertsEnabled": true,
+    "alertEvaluationSeconds": 15,
+    "alertHistoryLimit": 500,
+    "alertRuleCount": 8,
+    "enabledAlertRuleCount": 8,
+    "workloadRulesEnabled": true,
+    "workloadRuleEvaluationSeconds": 15,
+    "workloadRuleHistoryLimit": 200,
+    "workloadRuleCount": 2,
+    "workloadRuleEnabledCount": 2,
+    "workloadRuleDryRunCount": 2,
+    "workloadRuleEnforceCount": 0
+  },
+  "sqlEditor": {
+    "enabled": true,
+    "maxRows": 500,
+    "statementTimeoutSeconds": 30,
+    "historyLimit": 100,
+    "writeRoles": ["admin"]
+  }
+}
+```
+
+Durations are returned as seconds. `instance.build.revision` and `buildTime`
+come from Go build metadata and may be empty for builds without VCS info.
+`security.adminRoles` / `operatorRoles`, `sqlEditor.writeRoles` and all count
+fields reflect the effective startup configuration. The `Settings` page in the
+UI renders this response as a read-only view; changing values requires editing
+`cloudberry-command-center.yaml` and restarting the service.
 
 ### Action Endpoints
 

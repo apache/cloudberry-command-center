@@ -17,29 +17,77 @@
  */
 
 import { Routes, Route } from "react-router-dom";
+import { Spin } from "antd";
 import Layout from "./components/Layout";
+import { useAuth } from "./contexts/AuthContext";
+import { LiveUpdatesProvider } from "./contexts/LiveUpdatesContext";
+import LoginPage from "./pages/LoginPage";
+import AuditLogPage from "./pages/AuditLogPage";
+import UsersRolesPage from "./pages/UsersRolesPage";
+import SettingsPage from "./pages/SettingsPage";
+import AlertsPage from "./pages/AlertsPage";
+import SqlEditorPage from "./pages/SqlEditorPage";
+import WorkloadPage from "./pages/WorkloadPage";
+import WorkloadRulesPage from "./pages/WorkloadRulesPage";
 import DashboardPage from "./pages/DashboardPage";
 import SessionsPage from "./pages/SessionsPage";
 import SessionDetailPage from "./pages/SessionDetailPage";
+import LocksPage from "./pages/LocksPage";
 import QueriesPage from "./pages/QueriesPage";
 import QueryDetailPage from "./pages/QueryDetailPage";
 import ExtensionsPage from "./pages/ExtensionsPage";
 import HostsPage from "./pages/HostsPage";
 import PidProcInfoPage from "./pages/PidProcInfoPage";
+import ClusterPage from "./pages/ClusterPage";
+import ConfigurationPage from "./pages/ConfigurationPage";
+import StoragePage from "./pages/StoragePage";
+import DatabasesPage from "./pages/DatabasesPage";
+import RecommendationsPage from "./pages/RecommendationsPage";
+import ConfigAdvisorPage from "./pages/ConfigAdvisorPage";
+import BackupsPage from "./pages/BackupsPage";
 
 export default function App() {
+  const { loading, user } = useAuth();
+  if (loading) {
+    return (
+      <div style={{ minHeight: "100vh", display: "flex", alignItems: "center", justifyContent: "center" }}>
+        <Spin size="large" />
+      </div>
+    );
+  }
+  if (!user) {
+    return <LoginPage />;
+  }
   return (
-    <Routes>
+    <LiveUpdatesProvider>
+      <Routes>
       <Route element={<Layout />}>
         <Route path="/" element={<DashboardPage />} />
         <Route path="/sessions" element={<SessionsPage />} />
         <Route path="/session/:sessId" element={<SessionDetailPage />} />
+        <Route path="/locks" element={<LocksPage />} />
         <Route path="/queries" element={<QueriesPage />} />
         <Route path="/query/:ssid/:ccnt" element={<QueryDetailPage />} />
+        <Route path="/cluster" element={<ClusterPage />} />
+        <Route path="/configuration" element={<ConfigurationPage />} />
+        <Route path="/storage" element={<StoragePage />} />
+        <Route path="/databases" element={<DatabasesPage />} />
+        <Route path="/recommendations" element={<RecommendationsPage />} />
+        <Route path="/config-advisor" element={<ConfigAdvisorPage />} />
+        <Route path="/backups" element={<BackupsPage />} />
+        <Route path="/audit-log" element={<AuditLogPage />} />
+        <Route path="/users" element={<UsersRolesPage />} />
+        <Route path="/settings" element={<SettingsPage />} />
+        <Route path="/alerts" element={<AlertsPage />} />
+        <Route path="/sql-editor" element={<SqlEditorPage />} />
+        <Route path="/resource-groups" element={<WorkloadPage />} />
+        <Route path="/workload-rules" element={<WorkloadRulesPage />} />
         <Route path="/hosts" element={<HostsPage />} />
         <Route path="/procfs/pid-proc-info" element={<PidProcInfoPage />} />
+        <Route path="/components" element={<ExtensionsPage />} />
         <Route path="/extensions" element={<ExtensionsPage />} />
-      </Route>
-    </Routes>
+        </Route>
+      </Routes>
+    </LiveUpdatesProvider>
   );
 }

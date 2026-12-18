@@ -37,6 +37,13 @@ type PgExtension struct {
 	Comment        string `db:"comment"`
 }
 
+// PgAvailableExtension is an extension that can be installed in a database.
+type PgAvailableExtension struct {
+	Name           string `db:"name" json:"name"`
+	DefaultVersion string `db:"default_version" json:"defaultVersion"`
+	Comment        string `db:"comment" json:"comment"`
+}
+
 // DatabaseExtensions holds extensions for a single database
 type DatabaseExtensions struct {
 	Extensions []PgExtension
@@ -64,6 +71,15 @@ JOIN pg_roles r ON r.oid = e.extowner
 JOIN pg_namespace n ON n.oid = e.extnamespace
 LEFT JOIN pg_available_extensions a ON a.name = e.extname
 ORDER BY e.extname`
+
+	// AvailableExtensionsQ lists every extension available for installation,
+	// including extensions that are not installed in any database.
+	AvailableExtensionsQ = `
+SELECT name,
+       COALESCE(default_version, '') AS default_version,
+       COALESCE(comment, '') AS comment
+FROM pg_available_extensions
+ORDER BY name`
 )
 
 // connectToDatabase creates a temporary connection to a specific database
@@ -231,4 +247,35 @@ func GetDatabaseExtensions(ctx context.Context, durability time.Duration, databa
 		Extensions: make([]PgExtension, 0),
 		Error:      fmt.Sprintf("database %s not found", databaseName),
 	}, nil
+}
+
+// GetAvailableExtensions returns the cluster-wide extension catalog from
+// pg_available_extensions. The result is cached for durability so callers on
+// the hot request path do not query it repeatedly.
+func GetAvailableExtensions(ctx context.Context, durability time.Duration) ([]PgAvailableExtension, error) {
+	cachedItem, ok := GetCachedItem(AvailableExtensionsConfig)
+	if ok && checkCacheItem(cachedItem, durability) {
+		if extensions, ok := cachedItem.ItemValue.([]PgAvailableExtension); ok {
+			return extensions, nil
+		}
+	}
+
+	dbMutex.Lock()
+	currentDB := db
+	dbMutex.Unlock()
+	if currentDB == nil {
+		return nil, fmt.Errorf("internal - DB not initialized")
+	}
+
+	extensions := make([]PgAvailableExtension, 0)
+	if err := execQueryOnCurrentDB(ctx, currentDB, AvailableExtensionsQ, &extensions); err != nil {
+		return nil, err
+	}
+
+	SetCachedItem(AvailableExtensionsConfig, &CacheItem{
+		ItemValue:   extensions,
+		Status:      CacheOk,
+		RefreshDate: time.Now(),
+	})
+	return extensions, nil
 }

@@ -50,6 +50,10 @@ import {
 import ErrorAlert from "../components/ErrorAlert";
 import QueryStatusBadge from "../components/QueryStatusBadge";
 import { GPMetricsCard, AggregatedMetricsCard } from "../components/MetricsDisplay";
+import PlanText from "../components/PlanText";
+import PlanReplayPanel from "../components/PlanReplayPanel";
+import QueryDiagnosisPanel from "../components/QueryDiagnosisPanel";
+import { diagnosisSourceFromQuery } from "../diagnosis";
 import { useTheme } from "../contexts/ThemeContext";
 import { FONT_MONO, getCodeBlockStyle, getColors, type ThemeColors } from "../theme";
 
@@ -325,6 +329,13 @@ export default function QueryDetailPage() {
         {query && (
           <>
             <RuntimeMetricsMatrix key={`${ssid}/${ccnt}`} ssid={Number(ssid)} ccnt={Number(ccnt)} completed={query.completed} />
+            <QueryDiagnosisPanel
+              source={diagnosisSourceFromQuery(query)}
+              ssid={Number(ssid)}
+              ccnt={Number(ccnt)}
+              completed={query.completed}
+            />
+            <PlanReplayPanel ssid={Number(ssid)} ccnt={Number(ccnt)} completed={query.completed} />
 
             <Card
               title="Query Info"
@@ -472,9 +483,11 @@ export default function QueryDetailPage() {
 
             {query.queryInfo?.planText && (
               <Card title="Plan Text" style={{ marginBottom: 16 }}>
-                <pre style={cbStyle}>
-                  {query.queryInfo.planText}
-                </pre>
+                <PlanText
+                  text={query.queryInfo.planText}
+                  database={query.queryInfo.databaseName}
+                  style={cbStyle}
+                />
               </Card>
             )}
 

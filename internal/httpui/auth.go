@@ -1,0 +1,408 @@
+// Licensed to the Apache Software Foundation (ASF) under one or more
+// contributor license agreements. See the NOTICE file distributed
+// with this work for additional information regarding copyright
+// ownership. The ASF licenses this file to You under the Apache
+// License, Version 2.0 (the "License"); you may not use this file
+// except in compliance with the License. You may obtain a copy of the
+// License at
+//
+//    http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or
+// implied. See the License for the specific language governing
+// permissions and limitations under the License.
+
+package httpui
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"fmt"
+	"io"
+	"net"
+	"net/http"
+	"strconv"
+	"strings"
+	"time"
+
+	"github.com/apache/cloudberry-command-center/internal/audit"
+	authn "github.com/apache/cloudberry-command-center/internal/auth"
+	"github.com/apache/cloudberry-command-center/internal/config"
+)
+
+type authContextKey struct{}
+
+type authUserResponse struct {
+	Username  string     `json:"username"`
+	Role      authn.Role `json:"role"`
+	ExpiresAt time.Time  `json:"expiresAt"`
+}
+
+type authStatusResponse struct {
+	Enabled       bool              `json:"enabled"`
+	Authenticated bool              `json:"authenticated"`
+	User          *authUserResponse `json:"user,omitempty"`
+}
+
+func (s *Server) authEnabled() bool {
+	return s.authManager != nil && s.authConfig.Enabled
+}
+
+func (s *Server) ConfigureAuth(authConfig config.AuthConfig, pgConfig config.PGConfig) {
+	if authConfig.CookieName == "" {
+		authConfig.CookieName = "cc_session"
+	}
+	if authConfig.SessionTTL <= 0 {
+		authConfig.SessionTTL = 12 * time.Hour
+	}
+	if authConfig.AuditLogLimit <= 0 {
+		authConfig.AuditLogLimit = 1000
+	}
+	s.authConfig = authConfig
+	s.pgConfig = pgConfig
+	s.authManager = authn.NewManager(authConfig.SessionSecret, authConfig.SessionTTL)
+	s.auditLog = audit.NewLogger(authConfig.AuditLogFile, authConfig.AuditLogLimit)
+	if authConfig.Enabled {
+		if authConfig.SessionSecret == "" {
+			s.logger.Warnf("auth.session_secret is empty; using a per-process random session secret (sessions will not survive restart)")
+		}
+		s.logger.Infof("UI authentication enabled with database role login (admin_roles=%v, operator_roles=%v)", authConfig.AdminRoles, authConfig.OperatorRoles)
+	} else {
+		s.logger.Warnf("UI authentication is DISABLED; anyone who can reach the UI can perform management actions")
+	}
+}
+
+// SetAuthManager replaces the manager created by ConfigureAuth so the UI and
+// CSV API share the same session-signing key and token format.
+func (s *Server) SetAuthManager(manager *authn.Manager) {
+	if manager != nil {
+		s.authManager = manager
+	}
+}
+
+func withAuthIdentity(ctx context.Context, identity *authn.Identity) context.Context {
+	return context.WithValue(ctx, authContextKey{}, identity)
+}
+
+func authIdentityFromContext(ctx context.Context) (*authn.Identity, bool) {
+	identity, ok := ctx.Value(authContextKey{}).(*authn.Identity)
+	return identity, ok && identity != nil
+}
+
+func (s *Server) identityFromRequest(r *http.Request) (*authn.Identity, bool) {
+	if !s.authEnabled() || s.authManager == nil {
+		return nil, false
+	}
+	cookie, err := r.Cookie(s.authConfig.CookieName)
+	if err != nil || cookie.Value == "" {
+		return nil, false
+	}
+	identity, err := s.authManager.Verify(cookie.Value)
+	return identity, err == nil
+}
+
+func isAuthPublicPath(path string) bool {
+	switch path {
+	case "/api/auth/login", "/api/auth/me", "/api/auth/logout":
+		return true
+	default:
+		return false
+	}
+}
+
+func (s *Server) authMiddleware(next http.Handler) http.Handler {
+	if !s.authEnabled() {
+		return next
+	}
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if !strings.HasPrefix(r.URL.Path, "/api/") || isAuthPublicPath(r.URL.Path) {
+			next.ServeHTTP(w, r)
+			return
+		}
+		identity, ok := s.identityFromRequest(r)
+		if !ok {
+			writeJSONError(w, http.StatusUnauthorized, "authentication required")
+			return
+		}
+		next.ServeHTTP(w, r.WithContext(withAuthIdentity(r.Context(), identity)))
+	})
+}
+
+func (s *Server) requireOperator(w http.ResponseWriter, r *http.Request) bool {
+	if !s.authEnabled() {
+		return true
+	}
+	identity, ok := authIdentityFromContext(r.Context())
+	if !ok {
+		writeJSONError(w, http.StatusUnauthorized, "authentication required")
+		return false
+	}
+	if !identity.Role.CanOperate() {
+		writeJSONError(w, http.StatusForbidden, "operator or admin role required")
+		return false
+	}
+	return true
+}
+
+func (s *Server) requireAdmin(w http.ResponseWriter, r *http.Request) bool {
+	if !s.authEnabled() {
+		return true
+	}
+	identity, ok := authIdentityFromContext(r.Context())
+	if !ok {
+		writeJSONError(w, http.StatusUnauthorized, "authentication required")
+		return false
+	}
+	if identity.Role != authn.RoleAdmin {
+		writeJSONError(w, http.StatusForbidden, "admin role required")
+		return false
+	}
+	return true
+}
+
+func (s *Server) authUser(identity *authn.Identity) *authUserResponse {
+	if identity == nil {
+		return nil
+	}
+	return &authUserResponse{Username: identity.Username, Role: identity.Role, ExpiresAt: identity.ExpiresAt}
+}
+
+func (s *Server) handleAuthMe(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodGet {
+		writeJSONError(w, http.StatusMethodNotAllowed, "method not allowed")
+		return
+	}
+	if !s.authEnabled() {
+		writeJSON(w, http.StatusOK, authStatusResponse{
+			Enabled:       false,
+			Authenticated: true,
+			User:          &authUserResponse{Username: "local", Role: authn.RoleAdmin},
+		})
+		return
+	}
+	identity, ok := s.identityFromRequest(r)
+	if !ok {
+		writeJSON(w, http.StatusOK, authStatusResponse{Enabled: true, Authenticated: false})
+		return
+	}
+	writeJSON(w, http.StatusOK, authStatusResponse{Enabled: true, Authenticated: true, User: s.authUser(identity)})
+}
+
+type authLoginRequest struct {
+	Username string `json:"username"`
+	Password string `json:"password"`
+}
+
+func (s *Server) handleAuthLogin(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		writeJSONError(w, http.StatusMethodNotAllowed, "method not allowed")
+		return
+	}
+	if !s.authEnabled() {
+		writeJSONError(w, http.StatusBadRequest, "authentication is disabled")
+		return
+	}
+	if !validateActionRequest(w, r) {
+		return
+	}
+	var body authLoginRequest
+	if !decodeJSONBody(w, r, &body) {
+		return
+	}
+	username := strings.TrimSpace(body.Username)
+	if username == "" {
+		writeJSONError(w, http.StatusBadRequest, "username is required")
+		return
+	}
+
+	ctx, cancel := context.WithTimeout(r.Context(), 5*time.Second)
+	defer cancel()
+	identity, err := authn.AuthenticateDatabase(ctx, s.pgConfig, s.authConfig, username, body.Password)
+	if err != nil {
+		s.logger.Warnf("UI login failed for %q: %v", username, err)
+		s.recordAudit(audit.Entry{User: username, Role: "", Action: "auth.login", Target: "user=" + username, Outcome: "failure", Status: http.StatusUnauthorized, ClientIP: clientIP(r)})
+		writeJSONError(w, http.StatusUnauthorized, "invalid username or password")
+		return
+	}
+	token, err := s.authManager.Issue(identity.Username, identity.Role)
+	if err != nil {
+		s.logger.Errorf("UI login session issue error: %v", err)
+		writeJSONError(w, http.StatusInternalServerError, "failed to create session")
+		return
+	}
+	verified, err := s.authManager.Verify(token)
+	if err != nil {
+		s.logger.Errorf("UI login session verify error: %v", err)
+		writeJSONError(w, http.StatusInternalServerError, "failed to create session")
+		return
+	}
+	s.setSessionCookie(w, r, token, s.authConfig.SessionTTL)
+	s.recordAudit(audit.Entry{User: identity.Username, Role: string(identity.Role), Action: "auth.login", Target: "user=" + identity.Username, Outcome: "success", Status: http.StatusOK, ClientIP: clientIP(r)})
+	writeJSON(w, http.StatusOK, authStatusResponse{Enabled: true, Authenticated: true, User: s.authUser(verified)})
+}
+
+func (s *Server) handleAuthLogout(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		writeJSONError(w, http.StatusMethodNotAllowed, "method not allowed")
+		return
+	}
+	identity, _ := s.identityFromRequest(r)
+	http.SetCookie(w, &http.Cookie{
+		Name:     s.authConfig.CookieName,
+		Value:    "",
+		Path:     "/",
+		HttpOnly: true,
+		Secure:   r.TLS != nil,
+		SameSite: http.SameSiteStrictMode,
+		MaxAge:   -1,
+		Expires:  time.Unix(1, 0),
+	})
+	if identity != nil {
+		s.recordAudit(audit.Entry{User: identity.Username, Role: string(identity.Role), Action: "auth.logout", Target: "user=" + identity.Username, Outcome: "success", Status: http.StatusOK, ClientIP: clientIP(r)})
+	}
+	writeJSON(w, http.StatusOK, map[string]bool{"ok": true})
+}
+
+func (s *Server) setSessionCookie(w http.ResponseWriter, r *http.Request, token string, ttl time.Duration) {
+	http.SetCookie(w, &http.Cookie{
+		Name:     s.authConfig.CookieName,
+		Value:    token,
+		Path:     "/",
+		HttpOnly: true,
+		Secure:   r.TLS != nil,
+		SameSite: http.SameSiteStrictMode,
+		MaxAge:   int(ttl.Seconds()),
+		Expires:  time.Now().Add(ttl),
+	})
+}
+
+func clientIP(r *http.Request) string {
+	host, _, err := net.SplitHostPort(r.RemoteAddr)
+	if err == nil {
+		return host
+	}
+	return r.RemoteAddr
+}
+
+type statusRecorder struct {
+	http.ResponseWriter
+	status int
+}
+
+func (w *statusRecorder) WriteHeader(status int) {
+	w.status = status
+	w.ResponseWriter.WriteHeader(status)
+}
+
+func (w *statusRecorder) Write(data []byte) (int, error) {
+	if w.status == 0 {
+		w.status = http.StatusOK
+	}
+	return w.ResponseWriter.Write(data)
+}
+
+func (s *Server) withActionAudit(action string, next http.HandlerFunc) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodPost {
+			next(w, r)
+			return
+		}
+		bodyBytes, _ := io.ReadAll(io.LimitReader(r.Body, 1<<20))
+		r.Body = io.NopCloser(bytes.NewReader(bodyBytes))
+
+		identity, _ := authIdentityFromContext(r.Context())
+		if s.authEnabled() {
+			if identity == nil {
+				writeJSONError(w, http.StatusUnauthorized, "authentication required")
+				return
+			}
+			if !identity.Role.CanOperate() {
+				s.recordAudit(audit.Entry{User: identity.Username, Role: string(identity.Role), Action: "action." + action, Target: describeActionTarget(action, bodyBytes), Outcome: "denied", Status: http.StatusForbidden, ClientIP: clientIP(r)})
+				writeJSONError(w, http.StatusForbidden, "operator or admin role required")
+				return
+			}
+		}
+		recorder := &statusRecorder{ResponseWriter: w}
+		next(recorder, r)
+		status := recorder.status
+		if status == 0 {
+			status = http.StatusOK
+		}
+		user, role := "anonymous", "disabled"
+		if identity != nil {
+			user, role = identity.Username, string(identity.Role)
+		}
+		outcome := "success"
+		if status == http.StatusForbidden {
+			outcome = "denied"
+		} else if status >= 400 {
+			outcome = "failure"
+		}
+		s.recordAudit(audit.Entry{User: user, Role: role, Action: "action." + action, Target: describeActionTarget(action, bodyBytes), Outcome: outcome, Status: status, ClientIP: clientIP(r)})
+	}
+}
+
+func describeActionTarget(action string, body []byte) string {
+	switch action {
+	case "terminate-session":
+		var request terminateSessionRequest
+		if json.Unmarshal(body, &request) == nil {
+			return fmt.Sprintf("session=%d tm=%d", request.SessID, request.TmID)
+		}
+	case "terminate-query":
+		var request terminateQueryRequest
+		if json.Unmarshal(body, &request) == nil {
+			return fmt.Sprintf("ssid=%d ccnt=%d", request.SSID, request.CCNT)
+		}
+	case "terminate-sessions":
+		var request terminateSessionsRequest
+		if json.Unmarshal(body, &request) == nil {
+			return fmt.Sprintf("database=%s username=%s query_id=%d", request.Database, request.Username, request.QueryID)
+		}
+	case "ack-alert":
+		var request ackAlertRequest
+		if json.Unmarshal(body, &request) == nil {
+			return "alert=" + request.ID
+		}
+	case "move-query-rsg":
+		var request moveQueryRSGRequest
+		if json.Unmarshal(body, &request) == nil {
+			return fmt.Sprintf("ssid=%d ccnt=%d resource_group=%s", request.SSID, request.CCNT, request.ResourceGroupName)
+		}
+	}
+	return "request"
+}
+
+func (s *Server) recordAudit(entry audit.Entry) {
+	if s.auditLog == nil {
+		return
+	}
+	if err := s.auditLog.Append(entry); err != nil {
+		s.logger.Warnf("audit log append failed: %v", err)
+	}
+}
+
+func (s *Server) handleGetAuditLog(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodGet {
+		writeJSONError(w, http.StatusMethodNotAllowed, "method not allowed")
+		return
+	}
+	if !s.requireAdmin(w, r) {
+		return
+	}
+	limit := 200
+	if raw := r.URL.Query().Get("limit"); raw != "" {
+		parsed, err := strconv.Atoi(raw)
+		if err != nil || parsed <= 0 {
+			writeJSONError(w, http.StatusBadRequest, "limit must be a positive integer")
+			return
+		}
+		limit = parsed
+	}
+	writeJSON(w, http.StatusOK, map[string]interface{}{
+		"entries": s.auditLog.List(limit),
+	})
+}
