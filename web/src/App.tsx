@@ -21,6 +21,7 @@ import Layout from "./components/Layout";
 import DashboardPage from "./pages/DashboardPage";
 import SessionsPage from "./pages/SessionsPage";
 import SessionDetailPage from "./pages/SessionDetailPage";
+import LocksPage from "./pages/LocksPage";
 import QueriesPage from "./pages/QueriesPage";
 import QueryDetailPage from "./pages/QueryDetailPage";
 import ExtensionsPage from "./pages/ExtensionsPage";
@@ -28,6 +29,8 @@ import HostsPage from "./pages/HostsPage";
 import PidProcInfoPage from "./pages/PidProcInfoPage";
 import ClusterPage from "./pages/ClusterPage";
 import ConfigurationPage from "./pages/ConfigurationPage";
+import StoragePage from "./pages/StoragePage";
+import DatabasesPage from "./pages/DatabasesPage";
 
 export default function App() {
   return (
@@ -36,10 +39,13 @@ export default function App() {
         <Route path="/" element={<DashboardPage />} />
         <Route path="/sessions" element={<SessionsPage />} />
         <Route path="/session/:sessId" element={<SessionDetailPage />} />
+        <Route path="/locks" element={<LocksPage />} />
         <Route path="/queries" element={<QueriesPage />} />
         <Route path="/query/:ssid/:ccnt" element={<QueryDetailPage />} />
         <Route path="/cluster" element={<ClusterPage />} />
         <Route path="/configuration" element={<ConfigurationPage />} />
+        <Route path="/storage" element={<StoragePage />} />
+        <Route path="/databases" element={<DatabasesPage />} />
         <Route path="/hosts" element={<HostsPage />} />
         <Route path="/procfs/pid-proc-info" element={<PidProcInfoPage />} />
         <Route path="/components" element={<ExtensionsPage />} />

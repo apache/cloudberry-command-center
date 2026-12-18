@@ -46,14 +46,14 @@ export function testPlannedNavigationItems() {
     throw new Error("Expected some navigation items to be marked as planned");
   }
 
-  for (const key of ["locks", "alerts", "storage", "config-advisor"]) {
+  for (const key of ["alerts", "config-advisor"]) {
     const item = items.find((candidate) => candidate.key === key);
     if (!item || !item.planned) {
       throw new Error(`Expected navigation item ${key} to be planned`);
     }
   }
 
-  for (const key of ["dashboard", "queries", "sessions", "cluster", "configuration", "components"]) {
+  for (const key of ["dashboard", "queries", "sessions", "locks", "storage", "databases", "cluster", "configuration", "components"]) {
     const item = items.find((candidate) => candidate.key === key);
     if (!item || item.planned) {
       throw new Error(`Expected navigation item ${key} to be available`);

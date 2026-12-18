@@ -19,8 +19,8 @@
 import { useResourceManager } from "../hooks/useResourceManager";
 import ResourceManagerNotice from "../components/ResourceManagerNotice";
 import { useState, useCallback, useEffect } from "react";
-import { useNavigate } from "react-router-dom";
-import { Table, Card, Typography, Button, Space, Input, Modal, message } from "antd";
+import { useNavigate, useSearchParams } from "react-router-dom";
+import { Table, Card, Typography, Button, Space, Input, Modal, message, Tabs } from "antd";
 import { ReloadOutlined, StopOutlined } from "@ant-design/icons";
 import { useApi } from "../hooks/useApi";
 import {
@@ -31,11 +31,12 @@ import {
 } from "../api/client";
 import ErrorAlert from "../components/ErrorAlert";
 import QueryStatusBadge from "../components/QueryStatusBadge";
+import QueryHistoryTab from "./QueryHistoryTab";
 
 const { Title } = Typography;
 const { Search } = Input;
 
-export default function QueriesPage() {
+function RunningQueriesPage() {
   const resourceManager = useResourceManager();
   const { usesResourceGroups } = resourceManager;
   const navigate = useNavigate();
@@ -181,7 +182,6 @@ export default function QueriesPage() {
   return (
     <div>
       <ResourceManagerNotice mode={resourceManager.data?.resourceManager} error={resourceManager.error} />
-      <Title level={3}>Queries</Title>
       <ErrorAlert error={error} />
 
       <Card style={{ marginBottom: 16 }}>
@@ -239,6 +239,35 @@ export default function QueriesPage() {
           scroll={{ x: 2400 }}
         />
       </Card>
+    </div>
+  );
+}
+
+export default function QueriesPage() {
+  const [searchParams, setSearchParams] = useSearchParams();
+  const activeTab = searchParams.get("tab") === "history" ? "history" : "running";
+
+  const handleTabChange = (key: string) => {
+    const next = new URLSearchParams(searchParams);
+    if (key === "history") {
+      next.set("tab", "history");
+    } else {
+      next.delete("tab");
+    }
+    setSearchParams(next, { replace: true });
+  };
+
+  return (
+    <div>
+      <Title level={3}>Queries</Title>
+      <Tabs
+        activeKey={activeTab}
+        onChange={handleTabChange}
+        items={[
+          { key: "running", label: "Running", children: <RunningQueriesPage /> },
+          { key: "history", label: "History", children: <QueryHistoryTab /> },
+        ]}
+      />
     </div>
   );
 }

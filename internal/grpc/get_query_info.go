@@ -74,7 +74,8 @@ func (s *GetQueryInfoServer) GetHostStat(ctx context.Context, in *pb.GetHostStat
 			Avg5:  loadAvg.Load5,
 			Avg15: loadAvg.Load15,
 		},
-		CpuUsage: &pb.CpuUsage{CpuUsage: cpuUsage(stat.CPUTotal)},
+		CpuUsage:    &pb.CpuUsage{CpuUsage: cpuUsage(stat.CPUTotal)},
+		Filesystems: collectHostFilesystemUsage(),
 	}, nil
 }
 

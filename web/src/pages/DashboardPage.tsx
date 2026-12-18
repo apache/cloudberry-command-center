@@ -18,11 +18,13 @@
 
 import { Card, Col, Row, Statistic, Spin, Typography, Table } from "antd";
 import type { ReactNode } from "react";
+import { Link } from "react-router-dom";
 import {
   UserOutlined,
   ThunderboltOutlined,
   PauseCircleOutlined,
   ClockCircleOutlined,
+  LockOutlined,
 } from "@ant-design/icons";
 import { useApi } from "../hooks/useApi";
 import { getSessionStats, getSessions, type SessionStat } from "../api/client";
@@ -40,7 +42,15 @@ function useStateIcons(): Record<string, ReactNode> {
     active: <ThunderboltOutlined style={{ color: colors.active }} />,
     idle: <PauseCircleOutlined style={{ color: colors.idle }} />,
     "idle in transaction": <ClockCircleOutlined style={{ color: colors["idle in transaction"] }} />,
+    blocked: <LockOutlined style={{ color: colors.blocked }} />,
   };
+}
+
+function normalizeState(state: string): string {
+  return state
+    .toLowerCase()
+    .replace(/session_status_/i, "")
+    .replace(/_/g, " ");
 }
 
 export default function DashboardPage() {
@@ -53,6 +63,10 @@ export default function DashboardPage() {
 
   const totalSessions =
     stats.data?.stats?.reduce((sum: number, s: SessionStat) => sum + (s.count ?? 0), 0) ?? 0;
+  const blockedSessions =
+    stats.data?.stats?.find((s) => normalizeState(s.state ?? "") === "blocked")?.count ?? 0;
+  const otherStates =
+    stats.data?.stats?.filter((s) => normalizeState(s.state ?? "") !== "blocked") ?? [];
 
   return (
     <div>
@@ -73,11 +87,19 @@ export default function DashboardPage() {
               />
             </Card>
           </Col>
-          {stats.data?.stats?.map((s: SessionStat) => {
-            const normalized = s.state
-              ?.toLowerCase()
-              .replace(/session_status_/i, "")
-              .replace(/_/g, " ");
+          <Col xs={24} sm={12} md={6}>
+            <Link to="/locks" style={{ color: "inherit", textDecoration: "none" }}>
+              <Card hoverable>
+                <Statistic
+                  title="Blocked Sessions"
+                  value={blockedSessions}
+                  prefix={stateIcons.blocked}
+                />
+              </Card>
+            </Link>
+          </Col>
+          {otherStates.map((s: SessionStat) => {
+            const normalized = normalizeState(s.state ?? "");
             return (
               <Col xs={24} sm={12} md={6} key={s.state}>
                 <Card>

@@ -413,6 +413,16 @@ func (s *GetCoordinatorInfoServer) GetGPHostsRunningQueries(ctx context.Context,
 	return response, nil
 }
 
+// GetHostFilesystems returns the latest filesystem usage reported by the
+// segment agents. It is called by the local HTTP UI rather than through the
+// public gRPC service definition.
+func (s *GetCoordinatorInfoServer) GetHostFilesystems() ([]*storage.HostFilesystemInfo, error) {
+	if s.backgroundStorage == nil {
+		return nil, fmt.Errorf("background storage is not initialized")
+	}
+	return s.backgroundStorage.GetHostFilesystems()
+}
+
 func (s *GetCoordinatorInfoServer) GetGPHostRunningQueries(ctx context.Context, in *pbm.GetGPHostRunningQueriesReq) (*pbm.GetGPHostRunningQueriesResponse, error) {
 	s.logger.Debugf("got get host running queries request %v", in)
 	start := time.Now()

@@ -158,6 +158,24 @@ func (ps *ProcfsGatherStorage) processHostStatRequest(ctx context.Context, hostn
 	if cpuUsage := response.GetCpuUsage(); cpuUsage != nil {
 		result.CPUUsage = cpuUsage.GetCpuUsage()
 	}
+	if len(response.GetFilesystems()) > 0 {
+		result.Filesystems = make([]storage.HostFilesystem, 0, len(response.GetFilesystems()))
+		for _, fs := range response.GetFilesystems() {
+			if fs == nil {
+				continue
+			}
+			result.Filesystems = append(result.Filesystems, storage.HostFilesystem{
+				MountPoint:     fs.GetMountPoint(),
+				Device:         fs.GetDevice(),
+				FSType:         fs.GetFsType(),
+				TotalBytes:     fs.GetTotalBytes(),
+				UsedBytes:      fs.GetUsedBytes(),
+				FreeBytes:      fs.GetFreeBytes(),
+				AvailableBytes: fs.GetAvailableBytes(),
+				UsedPercent:    fs.GetUsedPercent(),
+			})
+		}
+	}
 	return result, nil
 }
 
