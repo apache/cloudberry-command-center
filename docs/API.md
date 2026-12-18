@@ -639,6 +639,11 @@ The gRPC `Extension` also includes `default_version` and `comment` from
 `comment`, separately from `installedVersion`. They are empty when an installed
 extension has no matching available control file.
 
+The UI JSON API `GET /api/extensions` response also includes a top-level
+`available[]` catalog from `pg_available_extensions` (`name`, `defaultVersion`,
+`comment`). This lists all extensions available for installation, including
+extensions not installed in any database.
+
 ---
 
 ## CSV HTTP API
@@ -796,7 +801,7 @@ serialized using `protojson` with camelCase field names and zero-value fields in
 | `GET` | `/api/hosts/{host_name}/running-queries` | Get paginated per-host process/query details. Query params: `page_size` (default 50), `page_token`. Idle session processes are grouped by session ID and returned with `isIdle=true`, parsed `queryKey.ccnt` when available, `dbName`/`queryText` from coordinator query metadata when available, and runtime metrics. |
 | `GET` | `/api/procfs/pid-proc-info` | Get paginated procfs process rows for a query/session. Query params: `ssid` (required), `hostname` or `segindex` (at least one required), optional `ccnt`, optional `slice_id`, `page_size` (default 50), `page_token`. Returns `pidProcData[]` and `nextPageToken`. Default sort is CPU descending. Rows are compact by default; full detailed procfs fields require `extended_procfs_stat: true`. |
 | `GET` | `/api/stats/sessions` | Get session state statistics (counts by state) |
-| `GET` | `/api/extensions` | List extensions (optional `database_name` param) |
+| `GET` | `/api/extensions` | List installed extensions (optional `database_name` param) plus the `available[]` installable extension catalog |
 | `GET` | `/api/databases` | List available databases |
 
 ### Action Endpoints

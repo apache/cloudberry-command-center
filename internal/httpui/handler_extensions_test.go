@@ -30,6 +30,21 @@ import (
 )
 
 func TestExtensionsMetadata(t *testing.T) {
+	oldAvailable, hadOldAvailable := gp.GetCachedItem(gp.AvailableExtensionsConfig)
+	t.Cleanup(func() {
+		if hadOldAvailable {
+			gp.SetCachedItem(gp.AvailableExtensionsConfig, oldAvailable)
+		} else {
+			gp.DeleteCachedItem(gp.AvailableExtensionsConfig)
+		}
+	})
+	gp.SetCachedItem(gp.AvailableExtensionsConfig, &gp.CacheItem{
+		Status: gp.CacheOk, RefreshDate: time.Now(),
+		ItemValue: []gp.PgAvailableExtension{
+			{Name: "hstore", DefaultVersion: "1.8", Comment: "key-value pairs"},
+			{Name: "pgcrypto", DefaultVersion: "1.3", Comment: "cryptographic functions"},
+		},
+	})
 	old, hadOld := gp.GetCachedItem(gp.ExtensionsConfig)
 	t.Cleanup(func() {
 		if hadOld {
@@ -60,6 +75,9 @@ func TestExtensionsMetadata(t *testing.T) {
 					Name, InstalledVersion, DefaultVersion, Comment string
 				}
 			}
+			Available []struct {
+				Name, DefaultVersion, Comment string
+			}
 		}
 		require.NoError(t, json.Unmarshal(w.Body.Bytes(), &body))
 		require.Len(t, body.Databases, 1)
@@ -72,5 +90,9 @@ func TestExtensionsMetadata(t *testing.T) {
 		require.Equal(t, "missing-control-file", extensions[1].Name)
 		require.Empty(t, extensions[1].DefaultVersion)
 		require.Empty(t, extensions[1].Comment)
+		require.Len(t, body.Available, 2)
+		require.Equal(t, "hstore", body.Available[0].Name)
+		require.Equal(t, "1.8", body.Available[0].DefaultVersion)
+		require.Equal(t, "key-value pairs", body.Available[0].Comment)
 	}
 }
