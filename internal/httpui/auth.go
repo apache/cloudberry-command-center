@@ -362,6 +362,11 @@ func describeActionTarget(action string, body []byte) string {
 		if json.Unmarshal(body, &request) == nil {
 			return fmt.Sprintf("database=%s username=%s query_id=%d", request.Database, request.Username, request.QueryID)
 		}
+	case "ack-alert":
+		var request ackAlertRequest
+		if json.Unmarshal(body, &request) == nil {
+			return "alert=" + request.ID
+		}
 	case "move-query-rsg":
 		var request moveQueryRSGRequest
 		if json.Unmarshal(body, &request) == nil {

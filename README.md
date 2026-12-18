@@ -250,6 +250,43 @@ certificate/key format as `ui_tls`, is configured independently, and has no
 HTTP-to-HTTPS redirect. When `csv_tls.enabled` is false, a warning is logged if
 authentication is enabled for the CSV listener.
 
+### Alerts
+
+The coordinator evaluates built-in alert rules in the background and keeps
+active alerts plus resolved history in `alerts.state_file` (in-memory history is
+kept when the path is empty). The **Alerts** page shows Active, History and Rules
+tabs; operators and admins can acknowledge an active alert. Every evaluation
+cycle reads segment health, active queries (duration and spill) and the latest
+host CPU/memory frame.
+
+```yaml
+alerts:
+  enabled: true
+  evaluation_interval: 15s
+  history_limit: 500
+  state_file: /var/lib/cloudberry-command-center/alerts_state.json
+  host_cpu_high:
+    threshold: 90       # percent, 0-100
+    for: 60s
+  query_long_running:
+    threshold: 3600     # seconds
+  query_spill_large:
+    threshold: 10737418240  # bytes (10 GiB)
+  blocked_session:
+    threshold: 300      # seconds
+```
+
+Every built-in rule accepts `enabled`, `severity` (`warning` or `critical`),
+`threshold`, and `for` (how long the condition must persist before firing).
+Rule IDs are `segment_down`, `mirror_not_in_sync`, `cluster_unbalanced`,
+`query_long_running`, `query_spill_large`, `blocked_session`, `host_cpu_high`
+and `host_memory_high`. Defaults: segment/mirror/unbalance rules are critical or
+warning without a numeric threshold; query long-running 3600s, spill 10 GiB,
+blocked 300s, host CPU/memory 90% for 60s. Numeric thresholds `<= 0` skip that
+rule. Alert evaluation is read-only; notifications (webhook/email) are not
+implemented yet.
+
+### ClickHouse archiving
 ### ClickHouse archiving
 
 The coordinator can archive telemetry to ClickHouse in addition to (or alongside) the file writer. Add a `clickhouse` entry to `writers.targets` and the top-level `clickhouse:` block for schema management. The ClickHouse password may be supplied out of the config file via the `CLOUDBERRY_COMMAND_CENTER_CH_PASSWORD` environment variable. See [Historical stats flow](docs/historical-stats-flow.md) for a full example and the schema layout.

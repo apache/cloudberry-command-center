@@ -1,0 +1,339 @@
+// Licensed to the Apache Software Foundation (ASF) under one or more
+// contributor license agreements. See the NOTICE file distributed
+// with this work for additional information regarding copyright
+// ownership. The ASF licenses this file to You under the Apache
+// License, Version 2.0 (the "License"); you may not use this file
+// except in compliance with the License. You may obtain a copy of the
+// License at
+//
+//    http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or
+// implied. See the License for the specific language governing
+// permissions and limitations under the License.
+
+package alerts
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"os"
+	"path/filepath"
+	"sort"
+	"sync"
+	"time"
+
+	"go.uber.org/zap"
+
+	"github.com/apache/cloudberry-command-center/internal/config"
+)
+
+var ErrAlertNotFound = errors.New("alert not found")
+
+type Service struct {
+	mu      sync.Mutex
+	cfg     config.AlertsConfig
+	logger  *zap.SugaredLogger
+	active  map[string]*Alert
+	history []Alert
+	pending map[string]time.Time
+	nextID  uint64
+}
+
+type persistedState struct {
+	Version int                  `json:"version"`
+	Active  []Alert              `json:"active"`
+	History []Alert              `json:"history"`
+	Pending map[string]time.Time `json:"pending,omitempty"`
+	NextID  uint64               `json:"nextId"`
+}
+
+func NewService(cfg config.AlertsConfig, logger *zap.SugaredLogger) *Service {
+	if logger == nil {
+		logger = zap.NewNop().Sugar()
+	}
+	s := &Service{
+		cfg:     cfg,
+		logger:  logger,
+		active:  make(map[string]*Alert),
+		history: make([]Alert, 0),
+		pending: make(map[string]time.Time),
+	}
+	if err := s.load(); err != nil {
+		s.logger.Warnf("alerts: could not load state file %s: %v", cfg.StateFile, err)
+	}
+	return s
+}
+
+func (s *Service) load() error {
+	if s.cfg.StateFile == "" {
+		return nil
+	}
+	data, err := os.ReadFile(s.cfg.StateFile)
+	if errors.Is(err, os.ErrNotExist) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	var state persistedState
+	if err := json.Unmarshal(data, &state); err != nil {
+		return err
+	}
+	for i := range state.Active {
+		alert := state.Active[i]
+		s.active[alert.Fingerprint] = &alert
+	}
+	s.history = append(s.history, state.History...)
+	for fingerprint, since := range state.Pending {
+		s.pending[fingerprint] = since
+	}
+	s.nextID = state.NextID
+	return nil
+}
+
+func (s *Service) saveLocked() error {
+	if s.cfg.StateFile == "" {
+		return nil
+	}
+	state := persistedState{
+		Version: 1,
+		Active:  make([]Alert, 0, len(s.active)),
+		History: append([]Alert{}, s.history...),
+		Pending: make(map[string]time.Time, len(s.pending)),
+		NextID:  s.nextID,
+	}
+	for _, alert := range s.active {
+		state.Active = append(state.Active, *alert)
+	}
+	sortAlerts(state.Active)
+	for fingerprint, since := range s.pending {
+		state.Pending[fingerprint] = since
+	}
+	data, err := json.MarshalIndent(state, "", "  ")
+	if err != nil {
+		return err
+	}
+	dir := filepath.Dir(s.cfg.StateFile)
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		return err
+	}
+	tmp, err := os.CreateTemp(dir, ".alerts-*.tmp")
+	if err != nil {
+		return err
+	}
+	tmpName := tmp.Name()
+	defer os.Remove(tmpName)
+	if _, err := tmp.Write(append(data, '\n')); err != nil {
+		_ = tmp.Close()
+		return err
+	}
+	if err := tmp.Chmod(0o600); err != nil {
+		_ = tmp.Close()
+		return err
+	}
+	if err := tmp.Close(); err != nil {
+		return err
+	}
+	return os.Rename(tmpName, s.cfg.StateFile)
+}
+
+func (s *Service) Evaluate(snapshot Snapshot) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	now := snapshot.Time
+	if now.IsZero() {
+		now = time.Now()
+	}
+	findings := EvaluateSnapshot(snapshot, s.cfg)
+	byFingerprint := make(map[string]Finding, len(findings))
+	ordered := make([]string, 0, len(findings))
+	for _, finding := range findings {
+		if _, exists := byFingerprint[finding.Fingerprint]; !exists {
+			ordered = append(ordered, finding.Fingerprint)
+		}
+		byFingerprint[finding.Fingerprint] = finding
+	}
+
+	for _, fingerprint := range ordered {
+		finding := byFingerprint[fingerprint]
+		if existing, ok := s.active[fingerprint]; ok {
+			existing.RuleName = ruleCatalog[finding.RuleID].Name
+			existing.Severity = finding.Severity
+			existing.Title = finding.Title
+			existing.Detail = finding.Detail
+			existing.Target = finding.Target
+			existing.Value = finding.Value
+			existing.Threshold = finding.Threshold
+			existing.Unit = finding.Unit
+			existing.LastSeenAt = now
+			continue
+		}
+		since, pending := s.pending[fingerprint]
+		if !pending {
+			since = now
+			s.pending[fingerprint] = since
+		}
+		if !hasElapsed(since, now, finding.For) {
+			continue
+		}
+
+		s.nextID++
+		alert := &Alert{
+			ID:          fmt.Sprintf("alert-%06d", s.nextID),
+			RuleID:      finding.RuleID,
+			RuleName:    ruleCatalog[finding.RuleID].Name,
+			Severity:    finding.Severity,
+			Fingerprint: fingerprint,
+			Title:       finding.Title,
+			Detail:      finding.Detail,
+			Target:      finding.Target,
+			Value:       finding.Value,
+			Threshold:   finding.Threshold,
+			Unit:        finding.Unit,
+			StartedAt:   since,
+			FiredAt:     now,
+			LastSeenAt:  now,
+		}
+		s.active[fingerprint] = alert
+		delete(s.pending, fingerprint)
+	}
+
+	for fingerprint, alert := range s.active {
+		if _, present := byFingerprint[fingerprint]; present {
+			continue
+		}
+		resolvedAt := now
+		alert.ResolvedAt = &resolvedAt
+		s.history = append(s.history, *alert)
+		delete(s.active, fingerprint)
+		delete(s.pending, fingerprint)
+	}
+	for fingerprint := range s.pending {
+		if _, present := byFingerprint[fingerprint]; !present {
+			delete(s.pending, fingerprint)
+		}
+	}
+	s.trimHistoryLocked()
+	return s.saveLocked()
+}
+
+func (s *Service) trimHistoryLocked() {
+	if s.cfg.HistoryLimit <= 0 || len(s.history) <= s.cfg.HistoryLimit {
+		return
+	}
+	s.history = append([]Alert(nil), s.history[len(s.history)-s.cfg.HistoryLimit:]...)
+}
+
+// Run evaluates alerts until ctx is cancelled. Each cycle collects one
+// snapshot; a failed cycle is logged and retried at the next interval.
+func (s *Service) Run(ctx context.Context, gather func(context.Context) (Snapshot, error)) {
+	if !s.cfg.Enabled {
+		return
+	}
+	interval := s.cfg.EvaluationInterval
+	if interval <= 0 {
+		interval = 15 * time.Second
+	}
+	// Procfs and query storage are empty right after a restart. Wait for the
+	// first background collection tick so old active alerts are not resolved
+	// merely because their data source is not populated yet.
+	firstWait := time.NewTimer(interval + 2*time.Second)
+	select {
+	case <-ctx.Done():
+		firstWait.Stop()
+		return
+	case <-firstWait.C:
+	}
+	for {
+		evalCtx, cancel := context.WithTimeout(ctx, 20*time.Second)
+		snapshot, err := gather(evalCtx)
+		cancel()
+		if err != nil {
+			s.logger.Warnf("alert evaluation data collection failed: %v", err)
+		} else if err := s.Evaluate(snapshot); err != nil {
+			s.logger.Warnf("alert evaluation persist failed: %v", err)
+		}
+		select {
+		case <-ctx.Done():
+			return
+		case <-time.After(interval):
+		}
+	}
+}
+
+func (s *Service) Snapshot() View {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	active := make([]Alert, 0, len(s.active))
+	for _, alert := range s.active {
+		active = append(active, *alert)
+	}
+	sortAlerts(active)
+	history := append([]Alert{}, s.history...)
+	sort.SliceStable(history, func(i, j int) bool {
+		left, right := history[i].ResolvedAt, history[j].ResolvedAt
+		if left == nil || right == nil {
+			return left != nil
+		}
+		return left.After(*right)
+	})
+	summary := Summary{Active: len(active)}
+	for _, alert := range active {
+		if alert.Severity == "critical" {
+			summary.Critical++
+		} else {
+			summary.Warning++
+		}
+		if alert.AcknowledgedAt != nil {
+			summary.Acknowledged++
+		}
+	}
+	return View{
+		GeneratedAt:               time.Now(),
+		Enabled:                   s.cfg.Enabled,
+		EvaluationIntervalSeconds: s.cfg.EvaluationInterval.Seconds(),
+		StateFile:                 s.cfg.StateFile,
+		Active:                    active,
+		History:                   history,
+		Rules:                     RuleViews(s.cfg),
+		Summary:                   summary,
+	}
+}
+
+func (s *Service) Acknowledge(id, user string) (Alert, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for _, alert := range s.active {
+		if alert.ID != id {
+			continue
+		}
+		if alert.AcknowledgedAt == nil {
+			now := time.Now()
+			alert.AcknowledgedAt = &now
+			alert.AcknowledgedBy = user
+			if err := s.saveLocked(); err != nil {
+				return Alert{}, err
+			}
+		}
+		return *alert, nil
+	}
+	return Alert{}, ErrAlertNotFound
+}
+
+func sortAlerts(list []Alert) {
+	sort.SliceStable(list, func(i, j int) bool {
+		left, right := list[i], list[j]
+		if left.Severity != right.Severity {
+			return left.Severity == "critical"
+		}
+		if !left.FiredAt.Equal(right.FiredAt) {
+			return left.FiredAt.After(right.FiredAt)
+		}
+		return left.RuleID < right.RuleID
+	})
+}

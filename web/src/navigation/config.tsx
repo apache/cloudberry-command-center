@@ -92,7 +92,6 @@ export const navigationConfig: NavigationConfig = {
           label: "Alerts",
           icon: <AlertOutlined />,
           path: "/alerts",
-          planned: true,
         },
       ],
     },
