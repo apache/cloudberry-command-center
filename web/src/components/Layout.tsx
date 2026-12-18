@@ -16,7 +16,7 @@
  * permissions and limitations under the License.
  */
 
-import { useState } from "react";
+import { useState, type CSSProperties } from "react";
 import { Outlet, useNavigate, useLocation } from "react-router-dom";
 import { Layout as AntLayout, Menu, Button, Tooltip } from "antd";
 import {
@@ -42,16 +42,66 @@ export default function Layout() {
   const activeNavItem = getActiveNavItem(location.pathname);
   const selectedKey = activeNavItem?.key ?? "dashboard";
 
+  const plannedBadgeStyle: CSSProperties = {
+    flexShrink: 0,
+    padding: "0 4px",
+    border: `1px solid ${c.borderActive}`,
+    borderRadius: 3,
+    color: c.textSecondary,
+    fontSize: 9,
+    lineHeight: "14px",
+    letterSpacing: 0.3,
+    textTransform: "uppercase",
+  };
+
   // Build menu items from navigation config
   const menuItems = navigationConfig.groups.map((group) => ({
     type: "group" as const,
     label: group.label,
-    children: group.items.map((item) => ({
-      key: item.key,
-      icon: item.icon,
-      label: item.label,
-      path: item.path,
-    })),
+    children: group.items.map((item) => {
+      const label = item.planned ? (
+        <span
+          style={{
+            display: "inline-flex",
+            alignItems: "center",
+            gap: 4,
+            maxWidth: "100%",
+          }}
+        >
+          <span
+            style={{
+              overflow: "hidden",
+              textOverflow: "ellipsis",
+              whiteSpace: "nowrap",
+              fontSize: 13,
+            }}
+          >
+            {item.label}
+          </span>
+          <span
+            style={plannedBadgeStyle}
+            title="Planned - not implemented yet"
+          >
+            Soon
+          </span>
+        </span>
+      ) : (
+        item.label
+      );
+
+      return {
+        key: item.key,
+        icon: item.icon,
+        label,
+        // Planned pages have no route yet. Keep the entry visible but make
+        // it non-clickable instead of navigating to a blank page.
+        disabled: item.planned === true,
+        title: item.planned
+          ? `${item.label} - planned, not implemented yet`
+          : undefined,
+        path: item.path,
+      };
+    }),
   }));
 
   return (
@@ -66,7 +116,7 @@ export default function Layout() {
         style={{
           background: c.bgSidebar,
           borderRight: `1px solid ${c.border}`,
-          overflow: "auto",
+          overflow: "hidden",
           height: "100vh",
           position: "fixed",
           left: 0,
@@ -75,92 +125,109 @@ export default function Layout() {
           zIndex: 10,
         }}
       >
-        {/* Logo / Title */}
         <div
           style={{
-            padding: collapsed ? "20px 0" : "20px 16px",
-            textAlign: collapsed ? "center" : "left",
-            borderBottom: `1px solid ${c.border}`,
-            marginBottom: 8,
-            cursor: "pointer",
+            display: "flex",
+            flexDirection: "column",
+            height: "100vh",
           }}
-          onClick={() => navigate("/")}
         >
-          <span
+          {/* Logo / Title */}
+          <div
             style={{
-              color: c.cyan,
-              fontSize: collapsed ? 20 : 16,
-              fontWeight: 700,
-              fontFamily: FONT_MONO,
-              whiteSpace: "nowrap",
-              letterSpacing: collapsed ? 0 : 1,
+              flexShrink: 0,
+              padding: collapsed ? "20px 0" : "20px 16px",
+              textAlign: collapsed ? "center" : "left",
+              borderBottom: `1px solid ${c.border}`,
+              marginBottom: 8,
+              cursor: "pointer",
+            }}
+            onClick={() => navigate("/")}
+          >
+            <span
+              style={{
+                color: c.cyan,
+                fontSize: collapsed ? 20 : 16,
+                fontWeight: 700,
+                fontFamily: FONT_MONO,
+                whiteSpace: "nowrap",
+                letterSpacing: collapsed ? 0 : 1,
+              }}
+            >
+              {collapsed ? "🐘" : (
+                <>
+                  <span style={{ display: "block" }}>Apache Cloudberry</span>
+                  <span style={{ display: "block", fontSize: 12, letterSpacing: 0 }}>Command Center</span>
+                </>
+              )}
+            </span>
+          </div>
+
+          {/* Navigation menu: scrolls independently above the bottom controls */}
+          <div
+            style={{
+              flex: 1,
+              minHeight: 0,
+              overflowY: "auto",
+              overflowX: "hidden",
             }}
           >
-            {collapsed ? "🐘" : (
-              <>
-                <span style={{ display: "block" }}>Apache Cloudberry</span>
-                <span style={{ display: "block", fontSize: 12, letterSpacing: 0 }}>Command Center</span>
-              </>
-            )}
-          </span>
-        </div>
+            <Menu
+              theme={mode === "dark" ? "dark" : "light"}
+              mode="inline"
+              selectedKeys={[selectedKey]}
+              items={menuItems}
+              onClick={({ key }) => {
+                const item = getAllNavigationItems().find((it) => it.key === key);
+                if (item && !item.planned) {
+                  navigate(item.path);
+                }
+              }}
+              style={{
+                background: "transparent",
+                borderRight: "none",
+                fontFamily: FONT_MONO,
+              }}
+            />
+          </div>
 
-        {/* Navigation menu */}
-        <Menu
-          theme={mode === "dark" ? "dark" : "light"}
-          mode="inline"
-          selectedKeys={[selectedKey]}
-          items={menuItems}
-          onClick={({ key }) => {
-            const item = getAllNavigationItems().find((it) => it.key === key);
-            if (item) {
-              navigate(item.path);
-            }
-          }}
-          style={{
-            background: "transparent",
-            borderRight: "none",
-            fontFamily: FONT_MONO,
-          }}
-        />
-
-        {/* Bottom controls: theme toggle + collapse toggle */}
-        <div
-          style={{
-            position: "absolute",
-            bottom: 0,
-            width: "100%",
-            borderTop: `1px solid ${c.border}`,
-            padding: "8px 0",
-            textAlign: "center",
-            display: "flex",
-            flexDirection: collapsed ? "column" : "row",
-            justifyContent: "center",
-            gap: 4,
-          }}
-        >
-          <Tooltip title={mode === "dark" ? "Switch to light theme" : "Switch to dark theme"}>
+          {/* Bottom controls: theme toggle + collapse toggle */}
+          <div
+            style={{
+              flexShrink: 0,
+              width: "100%",
+              borderTop: `1px solid ${c.border}`,
+              padding: "8px 0",
+              textAlign: "center",
+              display: "flex",
+              flexDirection: collapsed ? "column" : "row",
+              justifyContent: "center",
+              gap: 4,
+            }}
+          >
+            <Tooltip title={mode === "dark" ? "Switch to light theme" : "Switch to dark theme"}>
+              <Button
+                type="text"
+                icon={mode === "dark" ? <SunOutlined /> : <MoonOutlined />}
+                onClick={toggle}
+                style={{
+                  color: c.textSecondary,
+                  fontSize: 16,
+                  flex: collapsed ? undefined : 1,
+                }}
+              />
+            </Tooltip>
             <Button
               type="text"
-              icon={mode === "dark" ? <SunOutlined /> : <MoonOutlined />}
-              onClick={toggle}
+              icon={collapsed ? <MenuUnfoldOutlined /> : <MenuFoldOutlined />}
+              onClick={() => setCollapsed(!collapsed)}
               style={{
                 color: c.textSecondary,
                 fontSize: 16,
                 flex: collapsed ? undefined : 1,
               }}
             />
-          </Tooltip>
-          <Button
-            type="text"
-            icon={collapsed ? <MenuUnfoldOutlined /> : <MenuFoldOutlined />}
-            onClick={() => setCollapsed(!collapsed)}
-            style={{
-              color: c.textSecondary,
-              fontSize: 16,
-              flex: collapsed ? undefined : 1,
-            }}
-          />
+          </div>
         </div>
       </Sider>
 

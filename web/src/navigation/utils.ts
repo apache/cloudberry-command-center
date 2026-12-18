@@ -83,6 +83,10 @@ export function convertToAntMenuItems() {
       key: item.key,
       icon: item.icon,
       label: item.label,
+      disabled: item.planned === true,
+      title: item.planned
+        ? `${item.label} - planned, not implemented yet`
+        : undefined,
       path: item.path,
     })),
   }));

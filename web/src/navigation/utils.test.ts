@@ -32,6 +32,38 @@ import {
 } from "./utils";
 
 /**
+ * Test planned navigation items
+ *
+ * Expected behavior:
+ * - Planned entries are still present in the navigation
+ * - Implemented pages are not marked as planned
+ */
+export function testPlannedNavigationItems() {
+  const items = getAllNavigationItems();
+  const planned = items.filter((item) => item.planned);
+
+  if (planned.length === 0) {
+    throw new Error("Expected some navigation items to be marked as planned");
+  }
+
+  for (const key of ["locks", "alerts", "storage", "config-advisor"]) {
+    const item = items.find((candidate) => candidate.key === key);
+    if (!item || !item.planned) {
+      throw new Error(`Expected navigation item ${key} to be planned`);
+    }
+  }
+
+  for (const key of ["dashboard", "queries", "sessions", "cluster", "configuration", "components"]) {
+    const item = items.find((candidate) => candidate.key === key);
+    if (!item || item.planned) {
+      throw new Error(`Expected navigation item ${key} to be available`);
+    }
+  }
+
+  console.log("✓ planned navigation items test passed");
+}
+
+/**
  * Test getAllNavigationItems
  * 
  * Expected behavior:
@@ -195,6 +227,7 @@ export function runAllNavigationTests() {
     testFindNavItemByKey();
     testGetActiveNavItem();
     testGetNavGroupForItem();
+    testPlannedNavigationItems();
     
     console.log("\n✓ All navigation tests passed!");
     return true;
