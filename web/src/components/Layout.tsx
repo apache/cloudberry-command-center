@@ -16,9 +16,9 @@
  * permissions and limitations under the License.
  */
 
-import { useState, type CSSProperties } from "react";
+import { Suspense, useState, type CSSProperties } from "react";
 import { Outlet, useNavigate, useLocation } from "react-router-dom";
-import { Layout as AntLayout, Menu, Button, Space, Tooltip } from "antd";
+import { Layout as AntLayout, Menu, Button, Space, Spin, Tooltip } from "antd";
 import {
   MenuFoldOutlined,
   MenuUnfoldOutlined,
@@ -310,7 +310,10 @@ export default function Layout() {
             </div>
           )}
           <div style={{ padding: "16px 20px 24px" }}>
-            <Outlet />
+            {/* Pages are lazy-loaded; keep the menu and header while one loads. */}
+            <Suspense fallback={<div style={{ padding: 48, textAlign: "center" }}><Spin /></div>}>
+              <Outlet />
+            </Suspense>
           </div>
         </Content>
         <Footer

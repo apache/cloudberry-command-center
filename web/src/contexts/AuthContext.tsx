@@ -28,6 +28,9 @@ interface AuthContextValue {
   loading: boolean;
   enabled: boolean;
   user: AuthUser | null;
+  /** Set when the auth state could not be read (for example, the server is down). */
+  error: Error | null;
+  retry: () => void;
   login: (username: string, password: string) => Promise<void>;
   logout: () => Promise<void>;
 }
@@ -38,17 +41,24 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [loading, setLoading] = useState(true);
   const [enabled, setEnabled] = useState(false);
   const [user, setUser] = useState<AuthUser | null>(null);
+  const [error, setError] = useState<Error | null>(null);
+  const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
     let active = true;
+    setLoading(true);
     getAuthMe()
       .then((response) => {
         if (!active) return;
+        setError(null);
         setEnabled(response.enabled);
         setUser(response.authenticated ? (response.user ?? null) : null);
       })
-      .catch(() => {
+      .catch((err: unknown) => {
         if (!active) return;
+        // Without this the app would look like auth is off and every page
+        // would fail on its own; show one clear error instead.
+        setError(err instanceof Error ? err : new Error(String(err)));
         setUser(null);
       })
       .finally(() => {
@@ -57,7 +67,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return () => {
       active = false;
     };
-  }, []);
+  }, [attempt]);
+
+  const retry = useCallback(() => setAttempt((n) => n + 1), []);
 
   useEffect(() => {
     const onUnauthorized = () => {
@@ -80,8 +92,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const value = useMemo<AuthContextValue>(
-    () => ({ loading, enabled, user, login, logout }),
-    [enabled, loading, login, logout, user],
+    () => ({ loading, enabled, user, error, retry, login, logout }),
+    [enabled, error, loading, login, logout, retry, user],
   );
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }

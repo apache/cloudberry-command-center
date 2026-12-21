@@ -16,7 +16,7 @@
  * permissions and limitations under the License.
  */
 
-import { useMemo, useState, type Key } from "react";
+import { useDeferredValue, useEffect, useMemo, useState, type Key } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import {
   Button,
@@ -400,6 +400,10 @@ function TableDetailView({ detail }: { detail: TableDetail }) {
 export default function DatabasesPage() {
   const [searchParams, setSearchParams] = useSearchParams();
   const [search, setSearch] = useState("");
+  // Filtering the full tree on every keystroke is slow on large catalogs;
+  // let React filter with the deferred value while the input stays responsive.
+  const deferredSearch = useDeferredValue(search);
+  const [expandedKeys, setExpandedKeys] = useState<Key[]>([]);
   const database = searchParams.get("database") ?? "";
   const schema = searchParams.get("schema") ?? "";
   const table = searchParams.get("table") ?? "";
@@ -448,7 +452,7 @@ export default function DatabasesPage() {
   }, [tree]);
 
   const filteredTree: DataNode[] = useMemo(() => {
-    const needle = search.trim().toLowerCase();
+    const needle = deferredSearch.trim().toLowerCase();
     const result: DataNode[] = [];
     for (const db of tree?.databases ?? []) {
       const dbMatch = !needle || db.name.toLowerCase().includes(needle);
@@ -474,12 +478,22 @@ export default function DatabasesPage() {
               <span>
                 <span className="mono">{tbl.name}</span>
                 {tbl.isPartition && <Tag style={{ marginLeft: 6 }}>partition</Tag>}
+                {(tbl.partitionCount ?? 0) > 0 && (
+                  <Tag style={{ marginLeft: 6 }}>{tbl.partitionCount} partitions</Tag>
+                )}
               </span>
             ),
           })),
         });
       }
-      if (schemaNodes.length === 0 && dbMatch) {
+      if (db.error && dbMatch) {
+        schemaNodes.push({
+          key: `error:${db.name}`,
+          title: <span style={{ color: "var(--cc-text-secondary)" }}>Could not read this database</span>,
+          selectable: false,
+          isLeaf: true,
+        });
+      } else if (schemaNodes.length === 0 && dbMatch) {
         schemaNodes.push({
           key: `empty:${db.name}`,
           title: <span style={{ color: "var(--cc-text-secondary)" }}>No user tables</span>,
@@ -497,7 +511,30 @@ export default function DatabasesPage() {
       }
     }
     return result;
-  }, [tree, search]);
+  }, [tree, deferredSearch]);
+
+  // Expand only the database level by default; while searching, expand every
+  // node that is left so matches are visible.
+  useEffect(() => {
+    if (deferredSearch.trim()) {
+      const keys: Key[] = [];
+      for (const db of filteredTree) {
+        keys.push(db.key);
+        for (const schema of db.children ?? []) keys.push(schema.key);
+      }
+      setExpandedKeys(keys);
+      return;
+    }
+    const keys: Key[] = filteredTree.map((db) => db.key);
+    const selected = selectedKey ? tableLookup.get(selectedKey) : undefined;
+    if (selected) {
+      keys.push(`schema:${JSON.stringify([selected.database, selected.schema])}`);
+    }
+    setExpandedKeys(keys);
+    // Re-run only when the tree or the search changes, not on every
+    // selection, so manual collapse/expand is kept while browsing.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [filteredTree, deferredSearch]);
 
   const handleRefresh = () => {
     refreshTree();
@@ -556,16 +593,17 @@ export default function DatabasesPage() {
               {filteredTree.length === 0 && !treeLoading ? (
                 <Empty description="No matching tables" image={Empty.PRESENTED_IMAGE_SIMPLE} />
               ) : (
-                <div style={{ maxHeight: "calc(100vh - 270px)", overflow: "auto" }}>
-                  <Tree
-                    key={`${search}:${tree?.collectedAt ?? ""}`}
-                    treeData={filteredTree}
-                    selectedKeys={selectedKey ? [selectedKey] : []}
-                    onSelect={handleSelect}
-                    defaultExpandAll
-                    blockNode
-                  />
-                </div>
+                <Tree
+                  // A fixed height turns on antd's virtual list, so only the
+                  // visible rows are rendered on catalogs with many tables.
+                  height={Math.max(320, window.innerHeight - 290)}
+                  treeData={filteredTree}
+                  expandedKeys={expandedKeys}
+                  onExpand={(keys) => setExpandedKeys(keys)}
+                  selectedKeys={selectedKey ? [selectedKey] : []}
+                  onSelect={handleSelect}
+                  blockNode
+                />
               )}
             </Spin>
           </Card>

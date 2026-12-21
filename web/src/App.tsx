@@ -17,45 +17,53 @@
  */
 
 import { Navigate, Routes, Route } from "react-router-dom";
-import { Spin } from "antd";
+import { lazy, Suspense } from "react";
+import { Button, Result, Spin } from "antd";
 import Layout from "./components/Layout";
 import RequireRole from "./components/RequireRole";
 import { useAuth } from "./contexts/AuthContext";
 import { LiveUpdatesProvider } from "./contexts/LiveUpdatesContext";
 import LoginPage from "./pages/LoginPage";
-import AuditLogPage from "./pages/AuditLogPage";
-import UsersRolesPage from "./pages/UsersRolesPage";
-import SettingsPage from "./pages/SettingsPage";
-import AlertsPage from "./pages/AlertsPage";
-import SqlEditorPage from "./pages/SqlEditorPage";
-import WorkloadPage from "./pages/WorkloadPage";
-import WorkloadRulesPage from "./pages/WorkloadRulesPage";
-import DashboardPage from "./pages/DashboardPage";
-import SessionsPage from "./pages/SessionsPage";
-import SessionDetailPage from "./pages/SessionDetailPage";
-import LocksPage from "./pages/LocksPage";
-import QueriesPage from "./pages/QueriesPage";
-import QueryDetailPage from "./pages/QueryDetailPage";
-import ExtensionsPage from "./pages/ExtensionsPage";
-import PXFPage from "./pages/PXFPage";
-import HostsPage from "./pages/HostsPage";
-import PidProcInfoPage from "./pages/PidProcInfoPage";
-import ClusterPage from "./pages/ClusterPage";
-import MaintenancePage from "./pages/MaintenancePage";
-import ConfigurationPage from "./pages/ConfigurationPage";
-import StoragePage from "./pages/StoragePage";
-import DatabasesPage from "./pages/DatabasesPage";
-import RecommendationsPage from "./pages/RecommendationsPage";
-import ConfigAdvisorPage from "./pages/ConfigAdvisorPage";
-import BackupsPage from "./pages/BackupsPage";
+const AuditLogPage = lazy(() => import("./pages/AuditLogPage"));
+const UsersRolesPage = lazy(() => import("./pages/UsersRolesPage"));
+const SettingsPage = lazy(() => import("./pages/SettingsPage"));
+const AlertsPage = lazy(() => import("./pages/AlertsPage"));
+const SqlEditorPage = lazy(() => import("./pages/SqlEditorPage"));
+const WorkloadPage = lazy(() => import("./pages/WorkloadPage"));
+const WorkloadRulesPage = lazy(() => import("./pages/WorkloadRulesPage"));
+const DashboardPage = lazy(() => import("./pages/DashboardPage"));
+const SessionsPage = lazy(() => import("./pages/SessionsPage"));
+const SessionDetailPage = lazy(() => import("./pages/SessionDetailPage"));
+const LocksPage = lazy(() => import("./pages/LocksPage"));
+const QueriesPage = lazy(() => import("./pages/QueriesPage"));
+const QueryDetailPage = lazy(() => import("./pages/QueryDetailPage"));
+const ExtensionsPage = lazy(() => import("./pages/ExtensionsPage"));
+const PXFPage = lazy(() => import("./pages/PXFPage"));
+const HostsPage = lazy(() => import("./pages/HostsPage"));
+const PidProcInfoPage = lazy(() => import("./pages/PidProcInfoPage"));
+const ClusterPage = lazy(() => import("./pages/ClusterPage"));
+const MaintenancePage = lazy(() => import("./pages/MaintenancePage"));
+const ConfigurationPage = lazy(() => import("./pages/ConfigurationPage"));
+const StoragePage = lazy(() => import("./pages/StoragePage"));
+const DatabasesPage = lazy(() => import("./pages/DatabasesPage"));
+const RecommendationsPage = lazy(() => import("./pages/RecommendationsPage"));
+const ConfigAdvisorPage = lazy(() => import("./pages/ConfigAdvisorPage"));
+const BackupsPage = lazy(() => import("./pages/BackupsPage"));
 
+// Pages load on demand so the first screen does not download every page.
 export default function App() {
-  const { loading, user } = useAuth();
+  const { loading, user, error, retry } = useAuth();
   if (loading) {
+    return <FullPageSpin />;
+  }
+  if (error) {
     return (
-      <div style={{ minHeight: "100vh", display: "flex", alignItems: "center", justifyContent: "center" }}>
-        <Spin size="large" />
-      </div>
+      <Result
+        status="warning"
+        title="Cannot reach Command Center"
+        subTitle={error.message}
+        extra={<Button type="primary" onClick={retry}>Retry</Button>}
+      />
     );
   }
   if (!user) {
@@ -63,6 +71,7 @@ export default function App() {
   }
   return (
     <LiveUpdatesProvider>
+      <Suspense fallback={<FullPageSpin />}>
       <Routes>
       <Route element={<Layout />}>
         <Route path="/" element={<DashboardPage />} />
@@ -93,6 +102,15 @@ export default function App() {
         <Route path="/pxf" element={<PXFPage />} />
         </Route>
       </Routes>
+      </Suspense>
     </LiveUpdatesProvider>
+  );
+}
+
+function FullPageSpin() {
+  return (
+    <div style={{ minHeight: "100vh", display: "flex", alignItems: "center", justifyContent: "center" }}>
+      <Spin size="large" />
+    </div>
   );
 }

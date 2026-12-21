@@ -633,6 +633,8 @@ export interface TableObjectNode {
   oid: number;
   relKind: string;
   isPartition: boolean;
+  /** Number of leaf partitions folded under this partitioned table. */
+  partitionCount?: number;
 }
 
 export interface SchemaObjectNode {
@@ -643,11 +645,15 @@ export interface SchemaObjectNode {
 export interface DatabaseObjectNode {
   name: string;
   schemas: SchemaObjectNode[];
+  /** Set when this database could not be read; schemas is then empty. */
+  error?: string;
 }
 
 export interface DatabaseTreeResponse {
   databases: DatabaseObjectNode[];
   collectedAt: string;
+  fromCache?: boolean;
+  stale?: boolean;
 }
 
 export interface TableColumn {
