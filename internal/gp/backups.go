@@ -121,7 +121,10 @@ func GetBackupHistory(ctx context.Context) (*BackupHistoryReport, error) {
 		return nil, err
 	}
 	dataDirs := make([]backupDataDirRow, 0)
-	if err = queryOnDB(ctx, currentDB, `SELECT current_setting('data_directory') AS data_directory`, &dataDirs); err != nil {
+	// Use the reconnect-aware path: the default connection's *sqlx.DB is
+	// replaced after a database restart, so a pointer captured earlier can be
+	// closed ("sql: database is closed").
+	if err = currentDB.ExecQuery(ctx, `SELECT current_setting('data_directory') AS data_directory`, &dataDirs); err != nil {
 		return nil, fmt.Errorf("query coordinator data directory: %w", err)
 	}
 	if len(dataDirs) == 0 || dataDirs[0].DataDirectory == "" {

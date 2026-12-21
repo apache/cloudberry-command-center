@@ -98,7 +98,7 @@ func GetHostConfigAdvisorReport(ctx context.Context, osInfos []*storage.HostOSIn
 		return nil, err
 	}
 	segmentRows := make([]osSegmentRow, 0)
-	if err := queryOnDB(ctx, currentDB, osSegmentsQ, &segmentRows); err != nil {
+	if err := currentDB.ExecQuery(ctx, osSegmentsQ, &segmentRows); err != nil {
 		return nil, fmt.Errorf("query segment configuration for OS advisor: %w", err)
 	}
 
