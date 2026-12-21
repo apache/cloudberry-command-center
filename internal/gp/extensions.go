@@ -168,21 +168,9 @@ func getConfigKey(connString string, dbConfig config.PGConfig) (string, error) {
 	return configKey, nil
 }
 
-func execQueryOnCurrentDB(ctx context.Context, conn *Connection, query string, dest interface{}) error {
-	if conn == nil || conn.db == nil {
-		return fmt.Errorf("not initialized connection")
-	}
-
-	conn.log.Debugf("will execute query %v", query)
-	err := conn.db.SelectContext(ctx, dest, query)
-	if err != nil {
-		conn.log.Warnf("got error %v while select %v", err, query)
-		return err
-	}
-	return nil
-}
-
-// GetAllExtensions retrieves extension information from all user databases
+// GetAllExtensions retrieves extension information from all user databases.
+// A database that cannot be read is reported through its Error field; the
+// other databases are still listed.
 func GetAllExtensions(ctx context.Context, durability time.Duration) (AllDatabaseExtensions, error) {
 	// Check cache first
 	cachedItem, ok := GetCachedItem(ExtensionsConfig)
@@ -190,63 +178,29 @@ func GetAllExtensions(ctx context.Context, durability time.Duration) (AllDatabas
 		return cachedItem.ItemValue.(AllDatabaseExtensions), nil
 	}
 
-	dbMutex.Lock()
-	currentDB := db
-	dbMutex.Unlock()
-	if currentDB == nil {
-		return nil, fmt.Errorf("internal - DB not initialized")
-	}
-
-	// Get list of databases
-	databaseNames := make([]string, 0)
-	err := currentDB.ExecQuery(ctx, DatabaseListQ, &databaseNames)
-	if err != nil {
-		return nil, fmt.Errorf("failed to query database list: %w", err)
-	}
-
-	// Query extensions for each database
-	allExtensions := make(AllDatabaseExtensions) // Initialize the map
-	hasDatabaseError := false
-
-	for _, dbName := range databaseNames {
-		dbExtensions := DatabaseExtensions{
-			Extensions: make([]PgExtension, 0),
-			Error:      "", // Initialize as empty
-		}
-
-		// Create a temporary connection to this database
-		dbConn, err := connectToDatabase(ctx, currentDB.log, currentDB.config, dbName)
-		if err != nil {
-			// Log the error but continue with other databases
-			dbExtensions.Error = err.Error()
-			allExtensions[dbName] = dbExtensions
-			hasDatabaseError = true
-			continue
-		}
-
-		// Query extensions in this database
+	allExtensions := make(AllDatabaseExtensions)
+	failures, err := forEachDatabase(ctx, func(ctx context.Context, dbName string, conn *Connection) error {
 		extensions := make([]PgExtension, 0)
-		err = execQueryOnCurrentDB(ctx, dbConn, ExtensionsQ, &extensions)
-		if err != nil {
-			// Log the error but continue with other databases
-			dbExtensions.Error = err.Error()
-			hasDatabaseError = true
-		} else {
-			dbExtensions.Extensions = extensions
+		if err := queryOnDB(ctx, conn, ExtensionsQ, &extensions); err != nil {
+			return err
 		}
-
-		// Close the temporary connection
-		if dbConn.db != nil {
-			_ = dbConn.db.Close()
+		allExtensions[dbName] = DatabaseExtensions{Extensions: extensions}
+		return nil
+	}, skipFailedDatabases)
+	if err != nil {
+		return nil, fmt.Errorf("failed to query extensions: %w", err)
+	}
+	for _, failure := range failures {
+		allExtensions[failure.Database] = DatabaseExtensions{
+			Extensions: make([]PgExtension, 0),
+			Error:      failure.Error,
 		}
-
-		allExtensions[dbName] = dbExtensions
 	}
 
 	// Never cache a partial inventory as a successful result; otherwise a
 	// transient per-database failure would look like "no extensions" until the
 	// cache expires. A future request retries the failed databases.
-	if !hasDatabaseError {
+	if len(failures) == 0 {
 		SetCachedItem(ExtensionsConfig, &CacheItem{
 			ItemValue:   allExtensions,
 			Status:      CacheOk,

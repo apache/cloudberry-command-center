@@ -59,6 +59,9 @@ type RecommendationSnapshot struct {
 	Thresholds      config.RecommendationsConfig `json:"thresholds"`
 	Counts          RecommendationCounts         `json:"counts"`
 	Recommendations []Recommendation             `json:"recommendations"`
+	// DatabaseErrors lists databases that were skipped because they could
+	// not be read; recommendations for the other databases are still valid.
+	DatabaseErrors []DatabaseError `json:"databaseErrors,omitempty"`
 }
 
 type recTableStats struct {
@@ -155,30 +158,18 @@ GROUP BY pa.relid`
 // from catalog statistics. Callers are expected to cache the result.
 func GetRecommendations(ctx context.Context, thresholds config.RecommendationsConfig) (*RecommendationSnapshot, error) {
 	start := time.Now()
-	currentDB, err := currentGPConnection()
-	if err != nil {
-		return nil, err
-	}
-	names, err := databaseNames(ctx, currentDB)
-	if err != nil {
-		return nil, err
-	}
 	snapshot := &RecommendationSnapshot{
 		GeneratedAt:     start,
 		Thresholds:      thresholds,
 		Recommendations: make([]Recommendation, 0),
 	}
-	for _, database := range names {
-		conn, err := connectToDatabase(ctx, currentDB.log, currentDB.config, database)
-		if err != nil {
-			return nil, fmt.Errorf("connect to database %s for recommendations: %w", database, err)
-		}
-		err = collectDatabaseRecommendations(ctx, conn, database, thresholds, snapshot)
-		_ = conn.db.Close()
-		if err != nil {
-			return nil, fmt.Errorf("collect recommendations for database %s: %w", database, err)
-		}
+	failures, err := forEachDatabase(ctx, func(ctx context.Context, database string, conn *Connection) error {
+		return collectDatabaseRecommendations(ctx, conn, database, thresholds, snapshot)
+	}, skipFailedDatabases)
+	if err != nil {
+		return nil, fmt.Errorf("collect recommendations: %w", err)
 	}
+	snapshot.DatabaseErrors = failures
 	sort.SliceStable(snapshot.Recommendations, func(i, j int) bool {
 		left, right := snapshot.Recommendations[i], snapshot.Recommendations[j]
 		if left.Score != right.Score {

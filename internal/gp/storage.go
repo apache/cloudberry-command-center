@@ -91,6 +91,9 @@ type StorageOverview struct {
 	WorkfileSegments []StorageWorkfileSegment `json:"workfileSegments"`
 	WorkfileQueries  []StorageWorkfileQuery   `json:"workfileQueries"`
 	CollectedAt      time.Time                `json:"collectedAt"`
+	// DatabaseErrors lists databases that were skipped because they could
+	// not be read; the rest of the overview is still valid.
+	DatabaseErrors []DatabaseError `json:"databaseErrors,omitempty"`
 }
 
 type storageSkewRow struct {
@@ -183,11 +186,9 @@ LIMIT 100`
 // connects to each user database for catalog-local views (schemas, tables and
 // skew). Database sizes are read once from the coordinator connection.
 func GetStorageOverview(ctx context.Context) (*StorageOverview, error) {
-	dbMutex.Lock()
-	currentDB := db
-	dbMutex.Unlock()
-	if currentDB == nil {
-		return nil, fmt.Errorf("internal - DB not initialized")
+	currentDB, err := currentGPConnection()
+	if err != nil {
+		return nil, err
 	}
 
 	result := &StorageOverview{
@@ -208,17 +209,26 @@ func GetStorageOverview(ctx context.Context) (*StorageOverview, error) {
 		}
 	}
 
+	databases := make([]string, 0, len(result.Databases))
 	for _, database := range result.Databases {
-		dbConn, err := connectToDatabase(ctx, currentDB.log, currentDB.config, database.Name)
-		if err != nil {
-			return nil, fmt.Errorf("connect to database %s for storage: %w", database.Name, err)
-		}
-		err = collectDatabaseStorage(ctx, dbConn, database.Name, result)
-		_ = dbConn.db.Close()
-		if err != nil {
-			return nil, fmt.Errorf("collect storage for database %s: %w", database.Name, err)
-		}
+		databases = append(databases, database.Name)
 	}
+	failures, err := forEachNamedDatabase(ctx, currentDB, databases, func(ctx context.Context, database string, conn *Connection) error {
+		// Collect into a scratch overview so a database that fails half way
+		// does not leave partial rows behind.
+		local := &StorageOverview{}
+		if err := collectDatabaseStorage(ctx, conn, database, local); err != nil {
+			return err
+		}
+		result.Schemas = append(result.Schemas, local.Schemas...)
+		result.Tables = append(result.Tables, local.Tables...)
+		result.Skew = append(result.Skew, local.Skew...)
+		return nil
+	}, skipFailedDatabases)
+	if err != nil {
+		return nil, fmt.Errorf("collect storage: %w", err)
+	}
+	result.DatabaseErrors = failures
 
 	if err := currentDB.ExecQuery(ctx, storageWorkfileSegmentsQ, &result.WorkfileSegments); err != nil {
 		return nil, fmt.Errorf("query workfile usage per segment: %w", err)
@@ -246,7 +256,7 @@ func GetStorageOverview(ctx context.Context) (*StorageOverview, error) {
 
 func collectDatabaseStorage(ctx context.Context, dbConn *Connection, database string, result *StorageOverview) error {
 	schemas := make([]StorageSchema, 0)
-	if err := execQueryOnCurrentDB(ctx, dbConn, storageSchemaSizesQ, &schemas); err != nil {
+	if err := queryOnDB(ctx, dbConn, storageSchemaSizesQ, &schemas); err != nil {
 		return fmt.Errorf("query schema sizes: %w", err)
 	}
 	for i := range schemas {
@@ -255,7 +265,7 @@ func collectDatabaseStorage(ctx context.Context, dbConn *Connection, database st
 	result.Schemas = append(result.Schemas, schemas...)
 
 	tables := make([]StorageTable, 0)
-	if err := execQueryOnCurrentDB(ctx, dbConn, storageTableSizesQ, &tables); err != nil {
+	if err := queryOnDB(ctx, dbConn, storageTableSizesQ, &tables); err != nil {
 		return fmt.Errorf("query table sizes: %w", err)
 	}
 	for i := range tables {
@@ -264,7 +274,7 @@ func collectDatabaseStorage(ctx context.Context, dbConn *Connection, database st
 	result.Tables = append(result.Tables, tables...)
 
 	skewRows := make([]storageSkewRow, 0)
-	if err := execQueryOnCurrentDB(ctx, dbConn, storageSkewQ, &skewRows); err != nil {
+	if err := queryOnDB(ctx, dbConn, storageSkewQ, &skewRows); err != nil {
 		return fmt.Errorf("query table skew: %w", err)
 	}
 	skewByOID := make(map[uint32]*StorageSkew)
@@ -320,7 +330,7 @@ FROM gp_dist_random('pg_class') c
 WHERE c.oid IN (%s)
 ORDER BY c.oid, c.gp_segment_id`, strings.Join(oids, ","))
 		segmentSizes := make([]storageSegmentSizeRow, 0)
-		if err := execQueryOnCurrentDB(ctx, dbConn, sizeQ, &segmentSizes); err != nil {
+		if err := queryOnDB(ctx, dbConn, sizeQ, &segmentSizes); err != nil {
 			return fmt.Errorf("query per-segment table sizes: %w", err)
 		}
 		byOID := make(map[uint32][]StorageSkewSegment)

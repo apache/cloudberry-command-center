@@ -33,11 +33,15 @@ var ErrTableNotFound = errors.New("table not found")
 type DatabaseTree struct {
 	Databases   []DatabaseObject `json:"databases"`
 	CollectedAt time.Time        `json:"collectedAt"`
+	// DatabaseErrors lists databases whose objects could not be read. Those
+	// databases are still listed, with an empty schema list and Error set.
+	DatabaseErrors []DatabaseError `json:"databaseErrors,omitempty"`
 }
 
 type DatabaseObject struct {
 	Name    string         `json:"name"`
 	Schemas []SchemaObject `json:"schemas"`
+	Error   string         `json:"error,omitempty"`
 }
 
 type SchemaObject struct {
@@ -353,35 +357,6 @@ JOIN pg_class c ON c.oid = pt.relid
 WHERE pt.level > 0
 ORDER BY pt.level, c.relname`
 
-func queryOnDB(ctx context.Context, conn *Connection, query string, dest interface{}, args ...interface{}) error {
-	if conn == nil || conn.db == nil {
-		return fmt.Errorf("not initialized connection")
-	}
-	if err := conn.db.SelectContext(ctx, dest, query, args...); err != nil {
-		conn.log.Warnf("got error %v while select %v", err, query)
-		return err
-	}
-	return nil
-}
-
-func currentGPConnection() (*Connection, error) {
-	dbMutex.Lock()
-	currentDB := db
-	dbMutex.Unlock()
-	if currentDB == nil {
-		return nil, fmt.Errorf("internal - DB not initialized")
-	}
-	return currentDB, nil
-}
-
-func databaseNames(ctx context.Context, currentDB *Connection) ([]string, error) {
-	names := make([]string, 0)
-	if err := currentDB.ExecQuery(ctx, DatabaseListQ, &names); err != nil {
-		return nil, fmt.Errorf("query database list: %w", err)
-	}
-	return names, nil
-}
-
 func databaseAllowed(ctx context.Context, currentDB *Connection, database string) (bool, error) {
 	names, err := databaseNames(ctx, currentDB)
 	if err != nil {
@@ -396,7 +371,9 @@ func databaseAllowed(ctx context.Context, currentDB *Connection, database string
 }
 
 // GetDatabaseTree lists user databases, their schemas and tables. System
-// schemas (pg_*, information_schema, gp_toolkit) are hidden.
+// schemas (pg_*, information_schema, gp_toolkit) are hidden. A database that
+// cannot be read is kept in the list with its error instead of failing the
+// whole tree.
 func GetDatabaseTree(ctx context.Context) (*DatabaseTree, error) {
 	currentDB, err := currentGPConnection()
 	if err != nil {
@@ -411,42 +388,58 @@ func GetDatabaseTree(ctx context.Context) (*DatabaseTree, error) {
 		Databases:   make([]DatabaseObject, 0, len(names)),
 		CollectedAt: time.Now(),
 	}
-	for _, name := range names {
-		conn, err := connectToDatabase(ctx, currentDB.log, currentDB.config, name)
-		if err != nil {
-			return nil, fmt.Errorf("connect to database %s for object tree: %w", name, err)
-		}
+	byName := make(map[string]DatabaseObject, len(names))
+	failures, err := forEachNamedDatabase(ctx, currentDB, names, func(ctx context.Context, name string, conn *Connection) error {
 		rows := make([]dbTreeTableRow, 0)
-		err = queryOnDB(ctx, conn, dbTreeTablesQ, &rows)
-		_ = conn.db.Close()
-		if err != nil {
-			return nil, fmt.Errorf("query objects in database %s: %w", name, err)
+		if err := queryOnDB(ctx, conn, dbTreeTablesQ, &rows); err != nil {
+			return fmt.Errorf("query objects in database %s: %w", name, err)
 		}
-
-		schemas := make(map[string]*SchemaObject)
-		orderedSchemas := make([]string, 0)
-		for _, row := range rows {
-			schema, ok := schemas[row.SchemaName]
-			if !ok {
-				schema = &SchemaObject{Name: row.SchemaName, Tables: make([]TableObject, 0)}
-				schemas[row.SchemaName] = schema
-				orderedSchemas = append(orderedSchemas, row.SchemaName)
-			}
-			schema.Tables = append(schema.Tables, TableObject{
-				Name:        row.TableName,
-				OID:         row.OID,
-				RelKind:     row.RelKind,
-				IsPartition: row.IsPartition,
-			})
-		}
-		sort.Strings(orderedSchemas)
-		dbObject := DatabaseObject{Name: name, Schemas: make([]SchemaObject, 0, len(orderedSchemas))}
-		for _, schemaName := range orderedSchemas {
-			dbObject.Schemas = append(dbObject.Schemas, *schemas[schemaName])
-		}
-		result.Databases = append(result.Databases, dbObject)
+		byName[name] = buildDatabaseObject(name, rows)
+		return nil
+	}, skipFailedDatabases)
+	if err != nil {
+		return nil, err
 	}
+	errorsByName := make(map[string]string, len(failures))
+	for _, failure := range failures {
+		errorsByName[failure.Database] = failure.Error
+	}
+	for _, name := range names {
+		if object, ok := byName[name]; ok {
+			result.Databases = append(result.Databases, object)
+			continue
+		}
+		result.Databases = append(result.Databases, DatabaseObject{
+			Name: name, Schemas: make([]SchemaObject, 0), Error: errorsByName[name],
+		})
+	}
+	result.DatabaseErrors = failures
 	return result, nil
+}
+
+func buildDatabaseObject(name string, rows []dbTreeTableRow) DatabaseObject {
+	schemas := make(map[string]*SchemaObject)
+	orderedSchemas := make([]string, 0)
+	for _, row := range rows {
+		schema, ok := schemas[row.SchemaName]
+		if !ok {
+			schema = &SchemaObject{Name: row.SchemaName, Tables: make([]TableObject, 0)}
+			schemas[row.SchemaName] = schema
+			orderedSchemas = append(orderedSchemas, row.SchemaName)
+		}
+		schema.Tables = append(schema.Tables, TableObject{
+			Name:        row.TableName,
+			OID:         row.OID,
+			RelKind:     row.RelKind,
+			IsPartition: row.IsPartition,
+		})
+	}
+	sort.Strings(orderedSchemas)
+	dbObject := DatabaseObject{Name: name, Schemas: make([]SchemaObject, 0, len(orderedSchemas))}
+	for _, schemaName := range orderedSchemas {
+		dbObject.Schemas = append(dbObject.Schemas, *schemas[schemaName])
+	}
+	return dbObject
 }
 
 // GetTableDetail returns the full Details view for a user table. database is
@@ -467,7 +460,7 @@ func GetTableDetail(ctx context.Context, database, schema, table string) (*Table
 	if err != nil {
 		return nil, fmt.Errorf("connect to database %s for table detail: %w", database, err)
 	}
-	defer func() { _ = conn.db.Close() }()
+	defer conn.closeTemporary()
 
 	baseRows := make([]dbTableBaseRow, 0)
 	if err := queryOnDB(ctx, conn, dbTableBaseQ, &baseRows, schema, table); err != nil {

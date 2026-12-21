@@ -99,13 +99,13 @@ const SharedLockDetailsQ = lockDetailsSelect + `
        OR l.database NOT IN (SELECT oid FROM pg_database WHERE ` + lockDatabasesPredicate + `))
 ` + lockDetailsOrder
 
-// GetLockDetails returns current lock rows from all user databases.
+// GetLockDetails returns current lock rows from all user databases. It stops
+// at the first database that cannot be read: a partial lock list could hide
+// the blocker the user is looking for.
 func GetLockDetails(ctx context.Context) ([]LockDetail, error) {
-	dbMutex.Lock()
-	currentDB := db
-	dbMutex.Unlock()
-	if currentDB == nil {
-		return nil, fmt.Errorf("internal - DB not initialized")
+	currentDB, err := currentGPConnection()
+	if err != nil {
+		return nil, err
 	}
 
 	var databaseNames []string
@@ -120,24 +120,19 @@ func GetLockDetails(ctx context.Context) ([]LockDetail, error) {
 	}
 	all = append(all, shared...)
 
-	for _, dbName := range databaseNames {
-		dbConn, err := connectToDatabase(ctx, currentDB.log, currentDB.config, dbName)
-		if err != nil {
-			return nil, fmt.Errorf("failed to connect to database %s: %w", dbName, err)
-		}
-
+	_, err = forEachNamedDatabase(ctx, currentDB, databaseNames, func(ctx context.Context, dbName string, conn *Connection) error {
 		rows := make([]LockDetail, 0)
-		err = execQueryOnCurrentDB(ctx, dbConn, LockDetailsQ, &rows)
-		_ = dbConn.db.Close()
-		if err != nil {
-			return nil, fmt.Errorf("failed to query locks in database %s: %w", dbName, err)
+		if err := queryOnDB(ctx, conn, LockDetailsQ, &rows); err != nil {
+			return fmt.Errorf("failed to query locks in database %s: %w", dbName, err)
 		}
-
 		for i := range rows {
 			rows[i].Database = dbName
 		}
 		all = append(all, rows...)
+		return nil
+	}, failOnDatabaseError)
+	if err != nil {
+		return nil, err
 	}
-
 	return all, nil
 }
