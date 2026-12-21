@@ -1,0 +1,974 @@
+/*
+ * Licensed to the Apache Software Foundation (ASF) under one or more
+ * contributor license agreements. See the NOTICE file distributed
+ * with this work for additional information regarding copyright
+ * ownership. The ASF licenses this file to You under the Apache
+ * License, Version 2.0 (the "License"); you may not use this file
+ * except in compliance with the License. You may obtain a copy of the
+ * License at
+ *
+ *    http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or
+ * implied. See the License for the specific language governing
+ * permissions and limitations under the License.
+ */
+
+// ─── Response types ──────────────────────────────────────────────
+// These mirror the JSON output from the Go backend handlers.
+
+export interface SessionKey {
+  sessId: string; // int64 as string
+  tmId: string;
+}
+
+export interface SessionInfo {
+  // Session identification
+  sessionKey: SessionKey;
+  host: string;
+  clusterId: string;
+  collectTime: string;
+
+  // pg_stat_activity fields
+  pid: number;
+  user: string;
+  database: string;
+  applicationName: string;
+  clientAddr: string;
+  clientHostname: string;
+  clientPort: number;
+  backendStart: string;
+  xactStart: string;
+  queryStart: string;
+  stateChange: string;
+  waitingReason: string;
+  waiting: boolean;
+  state: string;
+  backendXid: string;
+  backendXmin: string;
+  rsgId: number;
+  rsgName: string;
+  rsgQueueDuration: string;
+  blockedBySessId: number;
+  waitMode: string;
+  lockedItem: string;
+  lockedMode: string;
+  waitEventType: string;
+  waitEvent: string;
+
+  // Computed fields
+  totalRunningTimeSeconds: number;
+
+  // Running query info
+  runningQuery: QueryKey | null;
+  runningQueryStatus: string;
+  runningQueryText: string;
+  runningQueryLevel: number;
+  runningQuerySlices: number;
+  runningQueryError: string;
+  blockedSessionLevel: number;
+
+  // Running query detailed info
+  runningQueryInfo: QueryDetailInfo | null;
+
+  // Metrics
+  totalMetrics: GPMetrics | null;
+  lastMetrics: GPMetrics | null;
+  queryMetrics: GPMetrics | null;
+
+  // Aggregated metrics
+  aggregatedMetrics: AggregatedMetrics | null;
+
+  // Nested queries
+  queries: QueryDesc[];
+}
+
+export interface QueryDesc {
+  queryKey: QueryKey;
+  queryText: string;
+  queryStart: string;
+  queryDurationSeconds: number;
+  status: string;
+}
+
+export interface QueryKey {
+  ssid: number;
+  ccnt: number;
+}
+
+export interface QueryDetailInfo {
+  generator: string;
+  queryId: number;
+  planId: number;
+  queryText: string;
+  planText: string;
+  userName: string;
+  databaseName: string;
+  rsgname: string;
+  analyzeText: string;
+  submitTime: string;
+  startTime: string;
+  endTime: string;
+}
+
+export interface QueryInfo {
+  queryKey: QueryKey;
+  queryText: string;
+  queryStart: string;
+  queryDurationSeconds: number;
+  status: string;
+  sessionKey: SessionKey;
+  user: string;
+  database: string;
+  rsgName: string;
+  host: string;
+  pid: number;
+  state: string;
+  waitEventType: string;
+  waitEvent: string;
+  runningQueryLevel: number;
+  runningQuerySlices: number;
+  runningQueryError: string;
+  metrics: GPMetrics | null;
+
+  // QueryStat fields
+  clusterId: string;
+  collectTime: string;
+  statKind: string;
+  startTime: string;
+  endTime: string;
+  completed: boolean;
+  message: string;
+  blockedBySessId: number;
+  waitMode: string;
+  lockedItem: string;
+  lockedMode: string;
+  sessionState: string;
+  slices: number;
+
+  // Detailed query info
+  queryInfo: QueryDetailInfo | null;
+  aggregatedMetrics: AggregatedMetrics | null;
+
+  // Segment metrics
+  segmentMetrics: SegmentMetricsInfo[];
+}
+
+export interface NetworkStat {
+  totalBytes: number;
+  tupleBytes: number;
+  chunks: number;
+}
+
+export interface InterconnectStat {
+  totalRecvQueueSize: number;
+  recvQueueSizeCountingTime: number;
+  totalCapacity: number;
+  capacityCountingTime: number;
+  totalBuffers: number;
+  bufferCountingTime: number;
+  activeConnectionsNum: number;
+  retransmits: number;
+  startupCachedPktNum: number;
+  mismatchNum: number;
+  crcErrors: number;
+  sndPktNum: number;
+  recvPktNum: number;
+  disorderedPktNum: number;
+  duplicatedPktNum: number;
+  recvAckNum: number;
+  statusQueryMsgNum: number;
+}
+
+export interface SystemStat {
+  runningTimeSeconds: number;
+  userTimeSeconds: number;
+  kernelTimeSeconds: number;
+  vsize: number;
+  rss: number;
+  vmPeakKb: number;
+  rchar: number;
+  wchar: number;
+  syscr: number;
+  syscw: number;
+  readBytes: number;
+  writeBytes: number;
+  cancelledWriteBytes: number;
+}
+
+export interface Instrumentation {
+  ntuples: number;
+  nloops: number;
+  tuplecount: number;
+  firsttuple: number;
+  startup: number;
+  total: number;
+  sharedBlksHit: number;
+  sharedBlksRead: number;
+  sharedBlksDirtied: number;
+  sharedBlksWritten: number;
+  localBlksHit: number;
+  localBlksRead: number;
+  localBlksDirtied: number;
+  localBlksWritten: number;
+  tempBlksRead: number;
+  tempBlksWritten: number;
+  blkReadTime: number;
+  blkWriteTime: number;
+  startupTime: number;
+  inheritedCalls: number;
+  inheritedTime: number;
+  sent: NetworkStat | null;
+  received: NetworkStat | null;
+  interconnect: InterconnectStat | null;
+}
+
+export interface SpillInfo {
+  fileCount: number;
+  totalBytes: number;
+}
+
+export interface GPMetrics {
+  // Summary fields
+  cpuUsage: number;
+  memoryUsage: number;
+  diskRead: number;
+  diskWrite: number;
+  networkSent: number;
+  networkReceived: number;
+
+  // Detailed fields
+  systemStat: SystemStat | null;
+  instrumentation: Instrumentation | null;
+  spill: SpillInfo | null;
+}
+
+export interface AggregatedMetrics {
+  calls: number;
+  minTime: number;
+  maxTime: number;
+  meanTime: number;
+  stddevTime: number;
+  totalTime: number;
+}
+
+export interface ProcIO {
+  rchar: number;
+  wchar: number;
+  syscr: number;
+  syscw: number;
+  readBytes: number;
+  writeBytes: number;
+  cancelledWriteBytes: number;
+}
+
+export interface ProcSpill {
+  size: number;
+  files: number;
+}
+
+export interface RuntimeMetrics {
+  utime: number;
+  stime: number;
+  vmPeak: number;
+  vmRss: number;
+  state: string;
+  procIo: ProcIO | null;
+  procSpill: ProcSpill | null;
+}
+
+export interface ProcStat {
+  utime: number;
+  stime: number;
+  vsize: number;
+  rss: number;
+}
+
+export interface ProcStatus {
+  vmPeak: number;
+  vmRss: number;
+}
+
+export interface GpPidProcInfo {
+  gpSegmentId: string;
+  sessId: string;
+  pid: string;
+  cmdline: string;
+  state: string;
+  procStat: ProcStat | null;
+  procStatus: ProcStatus | null;
+  procIo: ProcIO | null;
+  procSpill: ProcSpill | null;
+  ccnt: number;
+  sliceId: string;
+}
+
+export interface PidProcInfoResponse {
+  pidProcData: GpPidProcInfo[];
+  nextPageToken: string;
+}
+
+export interface SkewInfo {
+  skew: number;
+  segindex: number;
+}
+
+export interface DataQuality {
+  segmentsExpected: number;
+  segmentsReceived: number;
+  isPartial: boolean;
+  freshnessMs: number;
+}
+
+export interface RuntimeMetricsCell {
+  sliceId: number;
+  segindex: number;
+  runtimeMetrics: RuntimeMetrics | null;
+}
+
+export interface QueryRunningMetricsResponse {
+  sliceId: number[];
+  segindex: number[];
+  runtimeMetrics: RuntimeMetricsCell[];
+  skew: SkewInfo | null;
+  dataQuality: DataQuality | null;
+}
+
+export interface QueryReplayTotal {
+  cpuTicks: number;
+  rssBytes: number;
+  spillBytes: number;
+  readBytes: number;
+  writeBytes: number;
+  cellCount: number;
+}
+
+export interface QueryReplayFrame {
+  index?: number;
+  time: string;
+  /** Empty unless hasCells is true. */
+  cells: RuntimeMetricsCell[];
+  /** True when this response includes the frame's cells. */
+  hasCells?: boolean;
+  /** False for older frames that only keep totals (outside the detail window). */
+  detailed?: boolean;
+  dataQuality: DataQuality | null;
+  total: QueryReplayTotal;
+}
+
+export interface QueryRuntimeReplayResponse {
+  available: boolean;
+  message?: string;
+  queryKey: { ssid: number; ccnt: number };
+  frames: QueryReplayFrame[];
+  totalFrames?: number;
+  cellsMode?: string;
+  sliceIds: number[];
+  segindexes: number[];
+  firstSample?: string;
+  lastSample?: string;
+}
+
+export interface SegmentKey {
+  dbid: number;
+  segindex: number;
+}
+
+export interface SegmentMetricsInfo {
+  segmentKey: SegmentKey | null;
+  clusterId: string;
+  hostname: string;
+  collectTime: string;
+  queryStatus: string;
+  startTime: string;
+  endTime: string;
+  metrics: GPMetrics | null;
+}
+
+export interface SessionStat {
+  state: string;
+  count: number;
+}
+
+export interface SessionsResponse {
+  sessions: SessionInfo[];
+  nextPageToken: string;
+  totalCount: string;
+}
+
+export interface SessionResponse {
+  session: SessionInfo;
+}
+
+export interface QueriesResponse {
+  queries: QueryInfo[];
+  nextPageToken: string;
+  totalCount: string;
+}
+
+export interface QueryResponse {
+  query: QueryInfo;
+}
+
+export interface SessionStatsResponse {
+  stats: SessionStat[];
+}
+
+export interface LockQueryKey {
+  ssid: number;
+  ccnt: number;
+}
+
+export interface LockTreeNode {
+  sessionId: number;
+  tmId: number;
+  pid: number;
+  user: string;
+  database: string;
+  host: string;
+  applicationName: string;
+  state: string;
+  blocked: boolean;
+  blockedBySessId: number;
+  blockedLevel: number;
+  waitSeconds: number;
+  waitMode: string;
+  lockedItem: string;
+  lockedMode: string;
+  queryText: string;
+  queryKey?: LockQueryKey;
+  children: LockTreeNode[];
+}
+
+export interface LockDetail {
+  database: string;
+  segmentId: number;
+  sessionId: number;
+  pid: number;
+  lockType: string;
+  relation: string;
+  schema: string;
+  relationOid: string;
+  mode: string;
+  granted: boolean;
+  transactionId: string;
+  virtualXid: string;
+  virtualTransaction: string;
+}
+
+export interface LocksResponse {
+  summary: {
+    blockedSessions: number;
+    blockingChains: number;
+    waitingLocks: number;
+    totalLocks: number;
+  };
+  tree: LockTreeNode[];
+  locks: LockDetail[];
+}
+
+export interface HistoryQuery {
+  clusterId: string;
+  hostname: string;
+  ssid: number;
+  tmId: number;
+  ccnt: number;
+  queryId: string;
+  planId: string;
+  user: string;
+  database: string;
+  rsgName: string;
+  statKind: string;
+  queryStatus: string;
+  startTime: string;
+  endTime: string;
+  collectTime: string;
+  completed: boolean;
+  queryText: string;
+  querySlices: number;
+  calls: number;
+  durationSeconds: number;
+  totalRunningSeconds: number;
+  totalRss: number;
+  totalSpillTotalBytes: number;
+  totalNtuples: number;
+  totalNloops: number;
+}
+
+export interface QueryHistoryDetail extends HistoryQuery {
+  planText: string;
+  planJson: string;
+  analyzeJson: string;
+  templateQueryText: string;
+  totalUserSeconds: number;
+  totalKernelSeconds: number;
+  totalVsize: number;
+  totalVmPeakKb: number;
+  totalReadBytes: number;
+  totalWriteBytes: number;
+  totalTupleCount: number;
+  totalFirstTuple: number;
+  totalStartup: number;
+  totalSpillFileCount: number;
+  totalSharedBlksHit: number;
+  totalSharedBlksRead: number;
+  totalTempBlksRead: number;
+  totalTempBlksWritten: number;
+  totalBlkReadTime: number;
+  totalBlkWriteTime: number;
+  minTime: number;
+  maxTime: number;
+  meanTime: number;
+  stddevTime: number;
+  totalTime: number;
+  totalSentTotalBytes: number;
+  totalReceiveTotalBytes: number;
+  totalStartupTime: number;
+  totalTotalCost: number;
+}
+
+export interface QueryHistoryResponse {
+  available: boolean;
+  message?: string;
+  queries: HistoryQuery[];
+  total: number;
+  page: number;
+  pageSize: number;
+}
+
+export interface QueryHistoryDetailResponse {
+  query: QueryHistoryDetail;
+}
+
+export interface StorageDatabase {
+  name: string;
+  sizeBytes: number;
+}
+
+export interface StorageSchema {
+  database: string;
+  schema: string;
+  tableBytes: number;
+  indexBytes: number;
+}
+
+export interface StorageTable {
+  database: string;
+  schema: string;
+  table: string;
+  oid: number;
+  tableBytes: number;
+  indexBytes: number;
+  dataBytes: number;
+  toastBytes: number;
+  additionalBytes: number;
+}
+
+export interface StorageSkewSegment {
+  segmentId: number;
+  rowCount: number;
+  sizeBytes: number;
+}
+
+export interface StorageSkew {
+  database: string;
+  schema: string;
+  table: string;
+  oid: number;
+  coefficient: number;
+  segments: StorageSkewSegment[];
+}
+
+export interface StorageWorkfileSegment {
+  segmentId: number;
+  hostname: string;
+  sizeBytes: number;
+  numFiles: number;
+}
+
+export interface StorageWorkfileQuery {
+  database: string;
+  pid: number;
+  ssid: number;
+  ccnt: number;
+  user: string;
+  queryText: string;
+  segmentId: number;
+  sizeBytes: number;
+  numFiles: number;
+}
+
+export interface HostFilesystem {
+  mountPoint: string;
+  device: string;
+  fsType: string;
+  totalBytes: number;
+  usedBytes: number;
+  freeBytes: number;
+  availableBytes: number;
+  usedPercent: number;
+}
+
+export interface HostFilesystemInfo {
+  hostname: string;
+  filesystems: HostFilesystem[];
+}
+
+export interface StorageOverviewResponse {
+  databases: StorageDatabase[];
+  schemas: StorageSchema[];
+  tables: StorageTable[];
+  skew: StorageSkew[];
+  workfileSegments: StorageWorkfileSegment[];
+  workfileQueries: StorageWorkfileQuery[];
+  collectedAt: string;
+  hostDisks: HostFilesystemInfo[];
+  hostDisksError?: string;
+}
+
+export interface TableObjectNode {
+  name: string;
+  oid: number;
+  relKind: string;
+  isPartition: boolean;
+}
+
+export interface SchemaObjectNode {
+  name: string;
+  tables: TableObjectNode[];
+}
+
+export interface DatabaseObjectNode {
+  name: string;
+  schemas: SchemaObjectNode[];
+}
+
+export interface DatabaseTreeResponse {
+  databases: DatabaseObjectNode[];
+  collectedAt: string;
+}
+
+export interface TableColumn {
+  position: number;
+  name: string;
+  dataType: string;
+  notNull: boolean;
+  defaultExpr: string;
+}
+
+export interface TableSegment {
+  segmentId: number;
+  hostname: string;
+  rowCount: number;
+  sizeBytes: number;
+}
+
+export interface TableIndex {
+  oid: number;
+  name: string;
+  isUnique: boolean;
+  isPrimary: boolean;
+  isValid: boolean;
+  definition: string;
+  sizeBytes: number;
+  scanCount: number;
+  tuplesRead: number;
+  tuplesFetched: number;
+}
+
+export interface TablePartition {
+  oid: number;
+  name: string;
+  level: number;
+  isLeaf: boolean;
+  bound: string;
+}
+
+export interface TableDetail {
+  database: string;
+  schema: string;
+  name: string;
+  oid: number;
+  owner: string;
+  relKind: string;
+  isPartition: boolean;
+  relTuples: number;
+  relPages: number;
+  distribution: string;
+  partitionKey: string;
+  partitionBound: string;
+  accessMethod: string;
+  storageType: string;
+  compression: string;
+  columns: TableColumn[];
+  ddl: string;
+  tableBytes: number;
+  indexBytes: number;
+  dataBytes: number;
+  toastBytes: number;
+  additionalBytes: number;
+  totalBytes: number;
+  rowEstimate: number;
+  deadTuples: number;
+  lastVacuum: string | null;
+  lastAutovacuum: string | null;
+  lastAnalyze: string | null;
+  lastAutoanalyze: string | null;
+  bloatActualPages: number;
+  bloatExpectedPages: number;
+  bloatRatioPercent: number;
+  bloatBytes: number;
+  bloatDiagnosis: string;
+  segments: TableSegment[];
+  indexes: TableIndex[];
+  partitions: TablePartition[];
+}
+
+export interface TableDetailResponse {
+  table: TableDetail;
+}
+
+export interface RecommendationMeasurement {
+  label: string;
+  value: string;
+}
+
+export interface RecommendationItem {
+  id: string;
+  kind: string;
+  severity: string;
+  score: number;
+  database: string;
+  schema: string;
+  table: string;
+  oid: number;
+  reason: string;
+  measurements: RecommendationMeasurement[];
+  suggestion: string;
+  hint?: string;
+}
+
+export interface RecommendationThresholds {
+  cacheTtl: number;
+  vacuumMinDeadTuples: number;
+  vacuumDeadTuplePercent: number;
+  vacuumBloatPercent: number;
+  vacuumAoInvisiblePercent: number;
+  analyzeMinModifiedRows: number;
+  analyzeModifiedPercent: number;
+  analyzeNeverMinTableBytes: number;
+  skewMinCoefficient: number;
+  skewMinRows: number;
+}
+
+export interface RecommendationCounts {
+  vacuum: number;
+  analyze: number;
+  skew: number;
+}
+
+export interface RecommendationsResponse {
+  generatedAt: string;
+  durationMs: number;
+  scannedTables: number;
+  thresholds: RecommendationThresholds;
+  counts: RecommendationCounts;
+  recommendations: RecommendationItem[];
+  fromCache: boolean;
+}
+
+export interface ConfigAdvisorDetail {
+  label: string;
+  value: string;
+}
+
+export interface ConfigAdvisorCheck {
+  id: string;
+  setting: string;
+  title: string;
+  severity: string;
+  current: string;
+  recommended: string;
+  reason: string;
+  fix: string;
+  docUrl: string;
+  details: ConfigAdvisorDetail[] | null;
+}
+
+export interface ConfigAdvisorSummary {
+  total: number;
+  ok: number;
+  info: number;
+  warning: number;
+  critical: number;
+  unknown: number;
+}
+
+export interface ConfigMatrixColumn {
+  name: string;
+  label: string;
+  unit: string;
+}
+
+export interface ConfigMatrixRow {
+  host: string;
+  role: string;
+  segmentIds: number[];
+  values: Record<string, string>;
+}
+
+export interface ConfigAdvisorMemoryBasis {
+  hostname: string;
+  memoryTotalBytes: number;
+  swapTotalBytes: number;
+  primarySegments: number;
+  mirrorSegments: number;
+  maxActingPrimaries: number;
+  gpVmemGB: number;
+  recommendedLimitMB: number;
+}
+
+export interface ConfigAdvisorReport {
+  generatedAt: string;
+  summary: ConfigAdvisorSummary;
+  checks: ConfigAdvisorCheck[];
+  matrixColumns: ConfigMatrixColumn[];
+  matrixRows: ConfigMatrixRow[];
+  memoryBasis: ConfigAdvisorMemoryBasis[];
+  missingMemoryHosts?: string[];
+}
+
+export interface HostConfigAdvisorReport {
+  generatedAt: string;
+  summary: ConfigAdvisorSummary;
+  checks: ConfigAdvisorCheck[];
+  matrixColumns: ConfigMatrixColumn[];
+  matrixRows: ConfigMatrixRow[];
+  memoryBasis: ConfigAdvisorMemoryBasis[];
+  hostCount: number;
+}
+
+export interface HostPXFStatus {
+  hostname: string;
+  reachable: boolean;
+  status: string;
+  version: string;
+  apiVersion: string;
+  buildTime: string;
+  error?: string;
+  jvmMemoryUsedBytes: number;
+  processCpuUsage: number;
+  processUptimeSeconds: number;
+  metricCount: number;
+  pxfMetricNames: string[] | null;
+}
+
+export interface PXFActivity {
+  segmentId: number;
+  sessionId: number;
+  commandCount: number;
+  xid: string;
+  operation: string;
+  user: string;
+  server: string;
+  profile: string;
+  schemaName: string;
+  tableName: string;
+  dataSource: string;
+  queryStart: string | null;
+  pxfHost: string;
+}
+
+export interface PXFActivityReport {
+  available: boolean;
+  database?: string;
+  extensionVersion?: string;
+  activities: PXFActivity[];
+  message?: string;
+}
+
+export interface PXFOverviewResponse {
+  generatedAt: string;
+  hosts: HostPXFStatus[];
+  hostsError?: string;
+  activity: PXFActivityReport;
+}
+
+export interface BackupRecord {
+  timestamp: string;
+  backupTime: string | null;
+  endTime: string | null;
+  status: string;
+  database: string;
+  backupType: string;
+  backupVersion: string;
+  databaseVersion: string;
+  compressionType: string;
+  compressed: boolean;
+  plugin: string;
+  pluginVersion: string;
+  segmentCount: number;
+  withStatistics: boolean;
+  backupDir: string;
+  dateDeleted: string;
+  deleted: boolean;
+  durationSeconds: number;
+}
+
+export interface BackupSummary {
+  total: number;
+  successful: number;
+  failed: number;
+  inProgress: number;
+  deleted: number;
+  lastSuccessAt: string | null;
+}
+
+export interface BackupHistoryReport {
+  available: boolean;
+  message?: string;
+  historyFile?: string;
+  generatedAt: string;
+  summary: BackupSummary;
+  backups: BackupRecord[];
+}
+
+export interface PgExtensionInfo {
+  name: string;
+  defaultVersion: string;
+  installedVersion: string;
+  comment: string;
+}
+
+export interface PgAvailableExtensionInfo {
+  name: string;
+  defaultVersion: string;
+  comment: string;
+}
+
+export interface DatabaseExtensionsInfo {
+  databaseName: string;
+  extensions: PgExtensionInfo[];
+  error?: string;
+}
+
+export interface ExtensionsResponse {
+  databases: DatabaseExtensionsInfo[];
+  available: PgAvailableExtensionInfo[];
+  availableError?: string;
+}
+
+export interface DatabasesResponse {
+  databases: string[];
+}
+
+export interface TerminateResponse {
+  statusCode: string;
+  statusText: string;
+}
+
+export interface TerminateResponses {
+  terminateResponse: TerminateResponse[];
+}
