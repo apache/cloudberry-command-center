@@ -1924,11 +1924,14 @@ func (*GetTotalSessionsReq) Descriptor() ([]byte, []int) {
 }
 
 type GetGPQueriesReq struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Field         []*SessionFieldWrapper `protobuf:"bytes,1,rep,name=field,proto3" json:"field,omitempty"`
-	Filter        []*SessionFilter       `protobuf:"bytes,2,rep,name=filter,proto3" json:"filter,omitempty"`
-	PageSize      int64                  `protobuf:"varint,3,opt,name=page_size,json=pageSize,proto3" json:"page_size,omitempty"`
-	PageToken     string                 `protobuf:"bytes,4,opt,name=page_token,json=pageToken,proto3" json:"page_token,omitempty"`
+	state     protoimpl.MessageState `protogen:"open.v1"`
+	Field     []*SessionFieldWrapper `protobuf:"bytes,1,rep,name=field,proto3" json:"field,omitempty"`
+	Filter    []*SessionFilter       `protobuf:"bytes,2,rep,name=filter,proto3" json:"filter,omitempty"`
+	PageSize  int64                  `protobuf:"varint,3,opt,name=page_size,json=pageSize,proto3" json:"page_size,omitempty"`
+	PageToken string                 `protobuf:"bytes,4,opt,name=page_token,json=pageToken,proto3" json:"page_token,omitempty"`
+	// Keep only queries that are submitted, started or cancelling and have
+	// query info. Applied before pagination, so pages stay full.
+	RunningOnly   bool `protobuf:"varint,5,opt,name=running_only,json=runningOnly,proto3" json:"running_only,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1989,6 +1992,13 @@ func (x *GetGPQueriesReq) GetPageToken() string {
 		return x.PageToken
 	}
 	return ""
+}
+
+func (x *GetGPQueriesReq) GetRunningOnly() bool {
+	if x != nil {
+		return x.RunningOnly
+	}
+	return false
 }
 
 type SessionStat struct {
@@ -3719,13 +3729,14 @@ const file_api_proto_agent_coordinator_get_service_proto_rawDesc = "" +
 	"\aqueries\x18\x03 \x03(\v24.apache.cloudberry.commandcenter.v1.RunningQueryInfoR\aqueries\x12R\n" +
 	"\fdata_quality\x18\x04 \x01(\v2/.apache.cloudberry.commandcenter.v1.DataQualityR\vdataQuality\x12&\n" +
 	"\x0fnext_page_token\x18\x05 \x01(\tR\rnextPageToken\"\x15\n" +
-	"\x13GetTotalSessionsReq\"\xe7\x01\n" +
+	"\x13GetTotalSessionsReq\"\x8a\x02\n" +
 	"\x0fGetGPQueriesReq\x12M\n" +
 	"\x05field\x18\x01 \x03(\v27.apache.cloudberry.commandcenter.v1.SessionFieldWrapperR\x05field\x12I\n" +
 	"\x06filter\x18\x02 \x03(\v21.apache.cloudberry.commandcenter.v1.SessionFilterR\x06filter\x12\x1b\n" +
 	"\tpage_size\x18\x03 \x01(\x03R\bpageSize\x12\x1d\n" +
 	"\n" +
-	"page_token\x18\x04 \x01(\tR\tpageToken\"9\n" +
+	"page_token\x18\x04 \x01(\tR\tpageToken\x12!\n" +
+	"\frunning_only\x18\x05 \x01(\bR\vrunningOnly\"9\n" +
 	"\vSessionStat\x12\x14\n" +
 	"\x05state\x18\x01 \x01(\tR\x05state\x12\x14\n" +
 	"\x05count\x18\x02 \x01(\x01R\x05count\"p\n" +

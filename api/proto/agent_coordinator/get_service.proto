@@ -150,6 +150,9 @@ message GetGPQueriesReq {
     repeated SessionFilter filter                   =  2;
     int64 page_size                                 =  3;
     string page_token                               =  4;
+    // Keep only queries that are submitted, started or cancelling and have
+    // query info. Applied before pagination, so pages stay full.
+    bool running_only                               =  5;
 }
 
 message SessionStat {

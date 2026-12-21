@@ -19,6 +19,7 @@ package alerts
 import (
 	"strings"
 	"testing"
+	"unicode/utf8"
 
 	"github.com/apache/cloudberry-command-center/internal/config"
 )
@@ -162,5 +163,12 @@ func TestSegmentPairRulesSkipMirrorlessCluster(t *testing.T) {
 	}}
 	if findings := EvaluateSnapshot(snapshot, cfg); len(findings) != 0 {
 		t.Fatalf("mirrorless cluster must not raise pair alerts: %+v", findings)
+	}
+}
+
+func TestQueryDetailKeepsUTF8Valid(t *testing.T) {
+	detail := queryDetail(QuerySample{QueryText: strings.Repeat("a", 119) + "数据库"})
+	if !utf8.ValidString(detail) || strings.Contains(detail, `\x`) {
+		t.Fatalf("detail is not clean UTF-8: %q", detail)
 	}
 }

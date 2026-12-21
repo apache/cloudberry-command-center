@@ -283,6 +283,9 @@ func (s *GetCoordinatorInfoServer) GetGPQueries(ctx context.Context, in *pbm.Get
 			s.logger.Errorf("Fail to get queryState %v", err)
 			continue
 		}
+		if in.GetRunningOnly() && !IsRunningQuery(sessionState) {
+			continue
+		}
 		if FilterOutSession(in.Filter, sessionState) {
 			continue
 		}
@@ -891,4 +894,22 @@ func (s *GetCoordinatorInfoServer) ListDatabases(ctx context.Context, in *pbm.Li
 		metrics.AgentMetrics.HandleLatencies.With(map[string]string{"method": "ListDatabases"}).Observe(time.Since(start).Seconds())
 	}
 	return response, nil
+}
+
+// IsRunningQuery reports whether state holds a query that is submitted,
+// started or cancelling, with its query info present. The running-query
+// storage can keep the last finished query of a session; those must not be
+// shown as running or offer a terminate action.
+func IsRunningQuery(state *pbc.SessionState) bool {
+	if state == nil || state.RunningQueryInfo == nil || state.RunningQuery == nil {
+		return false
+	}
+	switch state.GetRunningQueryStatus() {
+	case pbc.QueryStatus_QUERY_STATUS_SUBMIT,
+		pbc.QueryStatus_QUERY_STATUS_START,
+		pbc.QueryStatus_QUERY_STATUS_CANCELLING:
+		return true
+	default:
+		return false
+	}
 }
