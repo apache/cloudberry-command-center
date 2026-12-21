@@ -33,8 +33,14 @@ import ErrorAlert from "../components/ErrorAlert";
 import QueryStatusBadge from "../components/QueryStatusBadge";
 import QueryHistoryTab from "./QueryHistoryTab";
 
-const { Title } = Typography;
+const { Title, Text } = Typography;
 const { Search } = Input;
+
+function isRunningQuery(status: string): boolean {
+  return status === "QUERY_STATUS_SUBMIT" ||
+    status === "QUERY_STATUS_START" ||
+    status === "QUERY_STATUS_CANCELLING";
+}
 
 function RunningQueriesPage() {
   const resourceManager = useResourceManager();
@@ -166,16 +172,19 @@ function RunningQueriesPage() {
       key: "actions",
       fixed: "right" as const,
       width: 80,
-      render: (_: unknown, r: QueryInfo) => (
-        <Button
-          danger
-          size="small"
-          icon={<StopOutlined />}
-          onClick={() => handleTerminate(r.queryKey?.ssid ?? 0, r.queryKey?.ccnt ?? 0)}
-        >
-          Kill
-        </Button>
-      ),
+      render: (_: unknown, r: QueryInfo) =>
+        isRunningQuery(r.status) ? (
+          <Button
+            danger
+            size="small"
+            icon={<StopOutlined />}
+            onClick={() => handleTerminate(r.queryKey?.ssid ?? 0, r.queryKey?.ccnt ?? 0)}
+          >
+            Kill
+          </Button>
+        ) : (
+          <Text type="secondary">—</Text>
+        ),
     },
   ];
 
@@ -237,6 +246,7 @@ function RunningQueriesPage() {
             },
           }}
           scroll={{ x: 2400 }}
+          locale={{ emptyText: "No queries are currently running." }}
         />
       </Card>
     </div>

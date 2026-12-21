@@ -54,8 +54,11 @@ type DatabaseExtensions struct {
 type AllDatabaseExtensions map[string]DatabaseExtensions
 
 const (
-	// DatabaseListQ queries the list of user databases
-	DatabaseListQ = "SELECT datname FROM pg_database WHERE datistemplate = false AND datallowconn = true ORDER BY datname"
+	// DatabaseListQ queries the list of databases that can carry user objects.
+	// Cloudberry marks postgres as a template database, but it is still the
+	// default working database, so include it explicitly while excluding the
+	// template0/template1 maintenance databases.
+	DatabaseListQ = "SELECT datname FROM pg_database WHERE datallowconn = true AND (datistemplate = false OR datname = 'postgres') ORDER BY datname"
 
 	// ExtensionsQ queries extensions in a specific database with JOINs to resolve names
 	ExtensionsQ = `
