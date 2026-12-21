@@ -17,6 +17,7 @@
 package httpui
 
 import (
+	"context"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -26,6 +27,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	authn "github.com/apache/cloudberry-command-center/internal/auth"
 	"github.com/apache/cloudberry-command-center/internal/config"
 )
 
@@ -85,14 +87,32 @@ func TestLoginLimiterCapsConcurrentAttempts(t *testing.T) {
 
 func newLoginTestServer() *Server {
 	server := newTestServer()
-	// Nothing listens on port 1, so every database login fails fast with
-	// invalid credentials.
 	server.ConfigureAuth(config.AuthConfig{
 		Enabled:    true,
 		SessionTTL: time.Hour,
 		CookieName: "cc_session",
 	}, config.PGConfig{Addrs: []string{"127.0.0.1:1"}, DB: "postgres"})
+	// Every password is wrong.
+	server.authenticateLogin = func(context.Context, config.PGConfig, config.AuthConfig, string, string) (*authn.Identity, error) {
+		return nil, authn.ErrInvalidCredentials
+	}
 	return server
+}
+
+func TestLoginDatabaseOutageIsNotCountedAsFailure(t *testing.T) {
+	server := newTestServer()
+	// Nothing listens on port 1: the database is unreachable, which is not a
+	// wrong password.
+	server.ConfigureAuth(config.AuthConfig{
+		Enabled:    true,
+		SessionTTL: time.Hour,
+		CookieName: "cc_session",
+	}, config.PGConfig{Addrs: []string{"127.0.0.1:1", "127.0.0.1:2"}, DB: "postgres", SSLMode: "disable"})
+	for i := 0; i < loginMaxFailuresPerUser+1; i++ {
+		rec := postLogin(server, `{"username":"alice","password":"pw"}`)
+		require.Equal(t, http.StatusServiceUnavailable, rec.Code)
+		assert.NotContains(t, rec.Body.String(), "127.0.0.1")
+	}
 }
 
 func postLogin(server *Server, body string) *httptest.ResponseRecorder {

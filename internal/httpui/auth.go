@@ -246,13 +246,18 @@ func (s *Server) handleAuthLogin(w http.ResponseWriter, r *http.Request) {
 
 	ctx, cancel := context.WithTimeout(r.Context(), 5*time.Second)
 	defer cancel()
-	identity, err := authn.AuthenticateDatabase(ctx, s.pgConfig, s.authConfig, username, body.Password)
+	identity, err := s.authenticateLogin(ctx, s.pgConfig, s.authConfig, username, body.Password)
 	if err != nil {
 		if errors.Is(err, authn.ErrInvalidCredentials) {
 			s.loginLimiter.RecordFailure(username, ip)
 		}
 		s.logger.Warnf("UI login failed for %q: %v", username, err)
-		s.recordAudit(audit.Entry{User: username, Role: "", Action: "auth.login", Target: "user=" + username, Outcome: "failure", Status: http.StatusUnauthorized, ClientIP: clientIP(r)})
+		if !errors.Is(err, authn.ErrInvalidCredentials) {
+			s.recordAudit(audit.Entry{User: username, Role: "", Action: "auth.login", Target: "user=" + username, Outcome: "failure", Status: http.StatusServiceUnavailable, ClientIP: ip})
+			writeJSONError(w, http.StatusServiceUnavailable, "login is temporarily unavailable; try again later")
+			return
+		}
+		s.recordAudit(audit.Entry{User: username, Role: "", Action: "auth.login", Target: "user=" + username, Outcome: "failure", Status: http.StatusUnauthorized, ClientIP: ip})
 		writeJSONError(w, http.StatusUnauthorized, "invalid username or password")
 		return
 	}

@@ -21,8 +21,6 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/jackc/pgx/v4"
-
 	"github.com/apache/cloudberry-command-center/internal/config"
 )
 
@@ -42,11 +40,7 @@ type DatabaseRole struct {
 // ListDatabaseRoles returns non-system PostgreSQL roles and the UI permission
 // that each role would receive after the configured admin/operator mapping.
 func ListDatabaseRoles(ctx context.Context, pg config.PGConfig, authConfig config.AuthConfig) ([]DatabaseRole, error) {
-	if len(pg.Addrs) == 0 {
-		return nil, fmt.Errorf("list database roles: no coordinator address configured")
-	}
-	dsn := config.ConnString(pg.Addrs[0], pg.DB, pg.User, pg.Password, pg.SSLMode, pg.SSLRootCert, pg.StatementTimeout)
-	conn, err := pgx.Connect(ctx, dsn)
+	conn, err := ConnectCoordinator(ctx, pg, nil)
 	if err != nil {
 		return nil, fmt.Errorf("connect to coordinator database: %w", err)
 	}
