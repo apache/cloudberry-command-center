@@ -24,6 +24,7 @@ import { useApi } from "../hooks/useApi";
 import { useLiveRefresh } from "../hooks/useLiveRefresh";
 import { useAuth } from "../contexts/AuthContext";
 import ErrorAlert from "../components/ErrorAlert";
+import { formatBytes, formatDuration as formatDurationShared } from "../format";
 
 const { Title, Text } = Typography;
 
@@ -39,21 +40,7 @@ function formatTime(value?: string): string {
 
 function formatDuration(seconds: number): string {
   if (!Number.isFinite(seconds) || seconds <= 0) return "immediate";
-  if (seconds < 60) return `${Math.round(seconds)}s`;
-  if (seconds < 3600) return `${Math.round(seconds / 60)}m`;
-  return `${(seconds / 3600).toFixed(1)}h`;
-}
-
-function formatBytes(bytes: number): string {
-  if (!Number.isFinite(bytes) || bytes <= 0) return "0 B";
-  const units = ["B", "KB", "MB", "GB", "TB"];
-  let value = bytes;
-  let index = 0;
-  while (value >= 1024 && index < units.length - 1) {
-    value /= 1024;
-    index++;
-  }
-  return `${value.toFixed(value >= 10 ? 0 : 1)} ${units[index]}`;
+  return formatDurationShared(seconds);
 }
 
 function formatThreshold(rule: AlertRuleView): string {

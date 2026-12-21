@@ -25,15 +25,9 @@ import HostConfigAdvisorPanel from "./HostConfigAdvisorPanel";
 import ErrorAlert from "../components/ErrorAlert";
 import { useTheme } from "../contexts/ThemeContext";
 import { getCodeBlockStyle } from "../theme";
+import { formatBytes } from "../format";
 
 const { Title, Text } = Typography;
-
-function formatBytes(value?: number | null): string {
-  if (!value) return "0 B";
-  const units = ["B", "KB", "MB", "GB", "TB"];
-  const index = Math.min(Math.floor(Math.log(value) / Math.log(1024)), units.length - 1);
-  return `${(value / Math.pow(1024, index)).toFixed(2)} ${units[index]}`;
-}
 
 function severityColor(severity: string): string {
   if (severity === "critical") return "red";

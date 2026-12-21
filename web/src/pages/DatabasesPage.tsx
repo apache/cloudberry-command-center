@@ -50,6 +50,7 @@ import ErrorAlert from "../components/ErrorAlert";
 import { useTheme } from "../contexts/ThemeContext";
 import { getCodeBlockStyle } from "../theme";
 import { tableBrowserPath } from "../tableLinks";
+import { formatBytes } from "../format";
 
 const { Title, Text } = Typography;
 
@@ -61,13 +62,6 @@ interface FlatTable {
 
 function tableKey(database: string, schema: string, table: string): string {
   return `table:${JSON.stringify([database, schema, table])}`;
-}
-
-function formatBytes(value?: number | null): string {
-  if (!value) return "0 B";
-  const units = ["B", "KB", "MB", "GB", "TB", "PB"];
-  const index = Math.min(Math.floor(Math.log(value) / Math.log(1024)), units.length - 1);
-  return `${(value / Math.pow(1024, index)).toFixed(2)} ${units[index]}`;
 }
 
 function formatTime(value?: string | null): string {

@@ -39,19 +39,12 @@ import {
   type HostAvailability,
   type HostTableRow,
 } from "../hostInventory";
+import { formatBytes as formatBytesShared } from "../format";
+
+const formatBytes = (value?: number | null) => formatBytesShared(value, { decimals: 1 });
 
 const { Title } = Typography;
 const HOST_DETAIL_PAGE_SIZE = 50;
-
-/** Format bytes into a human-readable string. */
-function formatBytes(value?: number | null): string {
-  if (!value && value !== 0) return "—";
-  const v = Number(value);
-  if (v === 0) return "0 B";
-  const units = ["B", "KB", "MB", "GB", "TB"];
-  const i = Math.min(Math.floor(Math.log(v) / Math.log(1024)), units.length - 1);
-  return `${(v / Math.pow(1024, i)).toFixed(i ? 1 : 0)} ${units[i]}`;
-}
 
 function formatDataQualityTag(dq: DataQuality | null | undefined) {
   if (!dq) return "—";

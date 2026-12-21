@@ -23,15 +23,9 @@ import { useApi } from "../hooks/useApi";
 import { getStorage, type StorageSkew, type StorageTable, type StorageWorkfileQuery } from "../api/client";
 import ErrorAlert from "../components/ErrorAlert";
 import { tableBrowserPath } from "../tableLinks";
+import { formatBytes } from "../format";
 
 const { Title, Text } = Typography;
-
-function formatBytes(value?: number | null): string {
-  if (!value) return "0 B";
-  const units = ["B", "KB", "MB", "GB", "TB", "PB"];
-  const index = Math.min(Math.floor(Math.log(value) / Math.log(1024)), units.length - 1);
-  return `${(value / Math.pow(1024, index)).toFixed(2)} ${units[index]}`;
-}
 
 function formatCollectedAt(value?: string): string {
   if (!value) return "";
