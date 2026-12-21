@@ -76,36 +76,16 @@ type pxfExtensionCheck struct {
 // The view is installed per database by the pxf extension; search the current
 // database first and then the other user databases until one has it.
 func GetPXFActivity(ctx context.Context) (*PXFActivityReport, error) {
-	currentDB, err := currentGPConnection()
-	if err != nil {
-		return nil, err
-	}
-	names, err := databaseNames(ctx, currentDB)
-	if err != nil {
-		return nil, err
-	}
-
-	firstErr := ""
-	for _, database := range names {
-		conn, err := connectToDatabase(ctx, currentDB.log, currentDB.config, database)
-		if err != nil {
-			if firstErr == "" {
-				firstErr = fmt.Sprintf("connect to database %s: %v", database, err)
-			}
-			continue
-		}
+	var report *PXFActivityReport
+	failures, err := forEachDatabase(ctx, func(ctx context.Context, database string, conn *Connection) error {
 		checks := make([]pxfViewCheck, 0)
-		err = queryOnDB(ctx, conn, `SELECT COALESCE(to_regclass('pxf_stat_activity')::text, '') AS name`, &checks)
-		if err != nil {
-			_ = conn.db.Close()
-			continue
+		if err := queryOnDB(ctx, conn, `SELECT COALESCE(to_regclass('pxf_stat_activity')::text, '') AS name`, &checks); err != nil {
+			return err
 		}
 		if len(checks) == 0 || checks[0].Name == "" {
-			_ = conn.db.Close()
-			continue
+			return nil
 		}
-
-		report := &PXFActivityReport{
+		report = &PXFActivityReport{
 			Available:  true,
 			Database:   database,
 			Activities: make([]PXFActivity, 0),
@@ -117,13 +97,18 @@ func GetPXFActivity(ctx context.Context) (*PXFActivityReport, error) {
 		if err := queryOnDB(ctx, conn, pxfActivityQ, &report.Activities); err != nil {
 			report.Message = fmt.Sprintf("pxf_stat_activity query failed: %v", err)
 		}
-		_ = conn.db.Close()
+		return errStopDatabaseScan
+	}, skipFailedDatabases)
+	if err != nil {
+		return nil, err
+	}
+	if report != nil {
 		return report, nil
 	}
 
 	message := "No database has the pxf_stat_activity view. Install the PXF extension in a database to enable activity monitoring."
-	if firstErr != "" {
-		message = fmt.Sprintf("Could not inspect databases for pxf_stat_activity: %s", firstErr)
+	if len(failures) > 0 {
+		message = fmt.Sprintf("Could not inspect databases for pxf_stat_activity: %s: %s", failures[0].Database, failures[0].Error)
 	}
 	return &PXFActivityReport{Available: false, Activities: make([]PXFActivity, 0), Message: message}, nil
 }

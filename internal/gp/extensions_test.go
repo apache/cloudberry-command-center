@@ -103,14 +103,14 @@ func TestGetExtensions_DBNotInitialized(t *testing.T) {
 	require.Contains(t, err.Error(), "internal - DB not initialized")
 }
 
-func TestExecQueryOnCurrentDB_NilConnection(t *testing.T) {
-	err := execQueryOnCurrentDB(context.Background(), nil, ExtensionsQ, &[]PgExtension{})
+func TestQueryOnDB_NilConnection(t *testing.T) {
+	err := queryOnDB(context.Background(), nil, ExtensionsQ, &[]PgExtension{})
 	require.Error(t, err)
 	require.Contains(t, err.Error(), "not initialized connection")
 }
 
-func TestExecQueryOnCurrentDB_NilDB(t *testing.T) {
-	err := execQueryOnCurrentDB(
+func TestQueryOnDB_NilDB(t *testing.T) {
+	err := queryOnDB(
 		context.Background(),
 		NewConnection(zap.NewNop().Sugar(), &config.PGConfig{}, nil),
 		ExtensionsQ,
