@@ -20,11 +20,9 @@ import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { Button, Card, Empty, Input, Pagination, Space, Spin, Tooltip, Typography } from "antd";
 import {
-  CloudServerOutlined,
   ClusterOutlined,
   LockOutlined,
   ReloadOutlined,
-  SafetyCertificateOutlined,
 } from "@ant-design/icons";
 import type {
   LocksResponse,
@@ -40,7 +38,7 @@ import { getColors } from "../theme";
 
 const { Text } = Typography;
 const SMALL_CLUSTER_HOST_LIMIT = 8;
-const LARGE_CLUSTER_PAGE_SIZE = 12;
+const LARGE_CLUSTER_PAGE_SIZE = 30;
 
 interface HostGroup {
   hostname: string;
@@ -93,19 +91,17 @@ function SegmentTile({ segment }: { segment: SegmentInfo }) {
   const colors = getColors(mode);
   const down = segment.status !== "u";
   const notSync = segment.content >= 0 && segment.mode !== "s";
-  const accent = down ? colors.red : notSync ? colors.yellow : segment.role === "p" ? colors.primary : colors.mirror;
+  const unhealthy = down || notSync;
+  const roleAccent = segment.role === "p" ? colors.textPrimary : colors.mirror;
+  const tone = down ? colors.red : notSync ? colors.yellow : roleAccent;
   const tint = down
-    ? colors.bgCard
+    ? `${colors.red}14`
     : notSync
       ? colors.alertWarningBg
-      : segment.role === "p"
-        ? colors.primarySoft
-        : colors.bgCard;
+      : colors.bgCard;
   const status = statusLabel(segment.status);
   const sync = segment.content < 0 ? "" : segment.mode === "s" ? "synchronized" : "not in sync";
   const detail = `content ${segment.content} · ${roleLabel(segment.role)} · ${status} · ${segment.hostname}:${segment.port}${sync ? ` · ${sync}` : ""}`;
-  const subline = segment.role === "p" ? "primary" : segment.mode === "s" ? "mirror · sync" : "mirror · not synced";
-  const borderColor = down || notSync ? accent : colors.border;
 
   return (
     <Tooltip title={detail}>
@@ -113,25 +109,32 @@ function SegmentTile({ segment }: { segment: SegmentInfo }) {
         className="dashboard-segment"
         style={{
           minWidth: 0,
-          padding: "8px 10px",
-          borderRadius: 6,
-          border: `1px solid ${borderColor}`,
+          display: "flex",
+          alignItems: "center",
+          gap: 5,
+          padding: "3px 6px 3px 4px",
+          borderRadius: 5,
+          border: `1px solid ${unhealthy ? tone : colors.border}`,
           background: tint,
         }}
       >
-        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8 }}>
-          <span style={{ fontFamily: "monospace", fontSize: 18, fontWeight: 700, color: accent, lineHeight: 1.2 }}>
-            {roleCode(segment.role)}
-            <span style={{ marginLeft: 3 }}>{segment.content}</span>
+        <span
+          className="dashboard-role-mark"
+          style={{ background: `${roleAccent}1f`, color: roleAccent }}
+        >
+          {roleCode(segment.role)}
+        </span>
+        <span
+          className="mono"
+          style={{ fontSize: 12, fontWeight: 600, lineHeight: "16px", color: unhealthy ? tone : colors.textPrimary }}
+        >
+          {segment.content}
+        </span>
+        {unhealthy && (
+          <span style={{ marginLeft: "auto", color: tone, fontSize: 10, fontWeight: 600, whiteSpace: "nowrap" }}>
+            {down ? "down" : "not sync"}
           </span>
-          <span title={status} style={{ width: 8, height: 8, borderRadius: 8, background: accent, flexShrink: 0 }} />
-        </div>
-        <div style={{ marginTop: 2, color: colors.textSecondary, fontSize: 11 }}>
-          {status} · :{segment.port}
-        </div>
-        <div style={{ color: down || notSync ? accent : colors.textSecondary, fontSize: 11 }}>
-          {subline}
-        </div>
+        )}
       </div>
     </Tooltip>
   );
@@ -140,11 +143,11 @@ function SegmentTile({ segment }: { segment: SegmentInfo }) {
 function HostNode({ host, metric }: { host: HostGroup; metric?: MetricsTrendHostPoint }) {
   const { mode } = useTheme();
   const colors = getColors(mode);
-  const healthy = host.down === 0 && host.notSync === 0;
-  const tone = host.down > 0 ? colors.red : host.notSync > 0 ? colors.yellow : colors.green;
-  const statusText = host.down > 0 ? `${host.down} down` : host.notSync > 0 ? `${host.notSync} not in sync` : "Up";
-  const primaryCount = host.segments.filter((segment) => segment.role === "p").length;
-  const mirrorCount = host.segments.filter((segment) => segment.role === "m").length;
+  const hasDown = host.down > 0;
+  const hasNotSync = host.notSync > 0;
+  const healthy = !hasDown && !hasNotSync;
+  const tone = hasDown ? colors.red : hasNotSync ? colors.yellow : colors.green;
+  const statusText = hasDown ? `${host.down} down` : hasNotSync ? `${host.notSync} not in sync` : "Up";
   const memoryPct = metric && metric.memoryTotalBytes > 0
     ? (metric.memoryUsage / metric.memoryTotalBytes) * 100
     : null;
@@ -155,65 +158,34 @@ function HostNode({ host, metric }: { host: HostGroup; metric?: MetricsTrendHost
       style={{
         minWidth: 0,
         border: `1px solid ${healthy ? colors.border : tone}`,
-        borderRadius: 8,
-        padding: 12,
-        background: colors.bgCode,
+        borderRadius: 7,
+        padding: "7px 9px",
+        background: hasDown ? `${colors.red}14` : hasNotSync ? colors.alertWarningBg : colors.bgCode,
+        boxShadow: healthy ? undefined : `inset 3px 0 0 ${tone}`,
       }}
     >
-      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, marginBottom: 8 }}>
-        <Space align="center" size={8} style={{ minWidth: 0 }}>
-          <span
-            style={{
-              width: 28,
-              height: 28,
-              borderRadius: 6,
-              background: colors.bgCard,
-              display: "inline-flex",
-              alignItems: "center",
-              justifyContent: "center",
-              color: colors.textSecondary,
-              flexShrink: 0,
-            }}
-          >
-            <CloudServerOutlined />
-          </span>
-          <span style={{ minWidth: 0 }}>
-            <span className="mono" style={{ display: "block", fontWeight: 600, fontSize: 14, lineHeight: "18px" }}>
-              {host.hostname}
-            </span>
-            <span style={{ display: "block", color: colors.textSecondary, fontSize: 11, lineHeight: "16px" }}>
-              segment host
-            </span>
-          </span>
-        </Space>
-        <span style={{ display: "inline-flex", alignItems: "center", gap: 5, color: healthy ? colors.textSecondary : tone, fontSize: 11, flexShrink: 0 }}>
-          <span style={{ width: 7, height: 7, borderRadius: 7, background: tone }} />
+      <div className="dashboard-host-head">
+        <span className="mono" style={{ fontSize: 13, fontWeight: 650, lineHeight: "18px", color: colors.textHeading }}>
+          {host.hostname}
+        </span>
+        <span className="dashboard-host-metrics">
+          {metric ? (
+            <>
+              <span title="CPU usage">CPU <b>{formatPercent(metric.cpuUsage)}</b></span>
+              <span title="Memory usage">MEM <b>{memoryPct === null ? "—" : formatPercent(memoryPct)}</b></span>
+              <span title="Active queries">Q <b>{Math.round(metric.activeQueries).toLocaleString()}</b></span>
+            </>
+          ) : (
+            <span title="No host metrics">—</span>
+          )}
+        </span>
+        <span className="dashboard-host-state" style={{ color: healthy ? colors.textSecondary : tone }}>
+          <span style={{ width: 7, height: 7, borderRadius: 7, background: tone, flexShrink: 0 }} />
           {statusText}
         </span>
       </div>
-
-      {metric && (
-        <div className="dashboard-host-metrics">
-          <span>CPU <b>{formatPercent(metric.cpuUsage)}</b></span>
-          <span>Memory <b>{memoryPct === null ? "—" : formatPercent(memoryPct)}</b></span>
-          <span>Active queries <b>{Math.round(metric.activeQueries).toLocaleString()}</b></span>
-        </div>
-      )}
-
-      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(92px, 1fr))", gap: 8 }}>
+      <div className="dashboard-host-segments">
         {host.segments.map((segment) => <SegmentTile key={segment.dbid} segment={segment} />)}
-      </div>
-
-      <div style={{ display: "flex", alignItems: "center", gap: 12, marginTop: 10, color: colors.textSecondary, fontSize: 11 }}>
-        <span style={{ display: "inline-flex", alignItems: "center", gap: 4 }}>
-          <span style={{ width: 6, height: 6, borderRadius: 6, background: colors.primary }} />
-          {primaryCount} primary
-        </span>
-        <span style={{ display: "inline-flex", alignItems: "center", gap: 4 }}>
-          <span style={{ width: 6, height: 6, borderRadius: 6, background: colors.mirror }} />
-          {mirrorCount} mirror
-        </span>
-        {host.notSync > 0 && <span style={{ color: colors.yellow }}>{host.notSync} not in sync</span>}
       </div>
     </div>
   );
@@ -223,9 +195,8 @@ function CoordinatorNode({ segment, standby, metric }: { segment: SegmentInfo; s
   const { mode } = useTheme();
   const colors = getColors(mode);
   const up = segment.status === "u";
-  const tone = up ? (standby ? colors.textSecondary : colors.primary) : colors.red;
-  const iconTint = standby ? colors.bgCode : colors.primarySoft;
-  const Icon = standby ? SafetyCertificateOutlined : ClusterOutlined;
+  const roleAccent = standby ? colors.textSecondary : colors.textPrimary;
+  const tone = up ? roleAccent : colors.red;
   const memoryPct = metric && metric.memoryTotalBytes > 0
     ? (metric.memoryUsage / metric.memoryTotalBytes) * 100
     : null;
@@ -233,51 +204,43 @@ function CoordinatorNode({ segment, standby, metric }: { segment: SegmentInfo; s
   return (
     <div
       style={{
-        padding: "10px 12px",
+        minWidth: 0,
+        padding: "7px 9px",
         border: `1px solid ${up ? colors.border : colors.red}`,
         borderLeft: `3px solid ${tone}`,
-        borderRadius: 8,
-        background: colors.bgCard,
+        borderRadius: 7,
+        background: up ? colors.bgCode : `${colors.red}14`,
       }}
     >
-      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
-        <Space align="center" size={8} style={{ minWidth: 0 }}>
-          <span
-            style={{
-              width: 30,
-              height: 30,
-              borderRadius: 6,
-              background: iconTint,
-              color: tone,
-              display: "inline-flex",
-              alignItems: "center",
-              justifyContent: "center",
-              flexShrink: 0,
-            }}
-          >
-            <Icon />
-          </span>
-          <span style={{ minWidth: 0 }}>
-            <span className="mono" style={{ display: "block", fontSize: 14, fontWeight: 600, lineHeight: "18px" }}>
-              {segment.hostname}
-            </span>
-            <span style={{ display: "block", color: standby ? colors.textSecondary : colors.primary, fontSize: 11, lineHeight: "16px" }}>
-              {standby ? "Standby coordinator" : "Coordinator"}
-            </span>
-          </span>
-        </Space>
-        <span title={statusLabel(segment.status)} style={{ width: 8, height: 8, borderRadius: 8, background: up ? colors.green : colors.red, flexShrink: 0 }} />
+      <div className="dashboard-host-head">
+        <span className="dashboard-role-mark" style={{ background: `${roleAccent}1f`, color: roleAccent }}>
+          {standby ? "S" : "C"}
+        </span>
+        <span className="mono" style={{ fontSize: 13, fontWeight: 650, lineHeight: "18px", color: colors.textHeading }}>
+          {segment.hostname}
+        </span>
+        <span className="dashboard-host-metrics">
+          {metric ? (
+            <>
+              <span title="CPU usage">CPU <b>{formatPercent(metric.cpuUsage)}</b></span>
+              <span title="Memory usage">MEM <b>{memoryPct === null ? "—" : formatPercent(memoryPct)}</b></span>
+              <span title="Active queries">Q <b>{Math.round(metric.activeQueries).toLocaleString()}</b></span>
+            </>
+          ) : (
+            <span title="No host metrics">—</span>
+          )}
+        </span>
+        <span className="dashboard-host-state" style={{ color: up ? colors.textSecondary : colors.red }}>
+          <span style={{ width: 7, height: 7, borderRadius: 7, background: up ? colors.green : colors.red, flexShrink: 0 }} />
+          {statusLabel(segment.status)}
+        </span>
       </div>
-      <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", columnGap: 8, rowGap: 2, marginTop: 8, color: colors.textSecondary, fontSize: 11 }}>
-        <span style={{ color: up ? colors.textSecondary : colors.red }}>{statusLabel(segment.status)}</span>
+      <div className="dashboard-coord-meta">
+        <span style={{ color: tone, fontWeight: 600 }}>
+          {standby ? "Standby coordinator" : "Primary coordinator"}
+        </span>
         <span>port {segment.port}</span>
         {standby && <span>{segment.mode === "s" ? "synchronized" : "not in sync"}</span>}
-        {metric && (
-          <>
-            <span>CPU {formatPercent(metric.cpuUsage)}</span>
-            <span>Memory {memoryPct === null ? "—" : formatPercent(memoryPct)}</span>
-          </>
-        )}
       </div>
     </div>
   );
@@ -443,6 +406,10 @@ export default function DashboardFlow({
   const waitingLocks = locks?.summary.waitingLocks ?? null;
   const blockingChains = locks?.summary.blockingChains ?? null;
   const totalLocks = locks?.summary.totalLocks ?? null;
+  const lockKnown = blockedSessions !== null && waitingLocks !== null;
+  const lockClean = lockKnown && blockedSessions === 0 && waitingLocks === 0;
+  const lockStateColor = lockKnown ? (lockClean ? colors.green : colors.yellow) : colors.textSecondary;
+  const lockStateText = lockKnown ? (lockClean ? "No contention" : "Inspect locks") : "Waiting for lock data";
 
   const coordinatorMetric = coordinator
     ? latestHostMetrics.get(coordinator.hostname) ??
@@ -561,15 +528,19 @@ export default function DashboardFlow({
                   )}
                 </div>
                 <div className="dashboard-lock-panel">
-                  <div className="dashboard-lock-title"><LockOutlined /> Lock coordination</div>
+                  <div className="dashboard-lock-title">
+                    <LockOutlined />
+                    <span>Lock coordination</span>
+                    <span className="dashboard-lock-state" style={{ color: lockStateColor }}>
+                      <LegendDot color={lockStateColor} />
+                      {lockStateText}
+                    </span>
+                  </div>
                   <div className="dashboard-lock-grid">
                     <span><b>{blockedSessions === null ? "—" : blockedSessions}</b> blocked</span>
                     <span><b>{blockingChains === null ? "—" : blockingChains}</b> blocking chains</span>
                     <span><b>{waitingLocks === null ? "—" : waitingLocks}</b> waiting locks</span>
                     <span><b>{totalLocks === null ? "—" : totalLocks}</b> total locks</span>
-                  </div>
-                  <div style={{ color: blockedSessions === 0 && waitingLocks === 0 ? colors.green : colors.textSecondary, fontSize: 11 }}>
-                    {blockedSessions === 0 && waitingLocks === 0 ? "No lock contention" : "Inspect locks for blocking details"}
                   </div>
                 </div>
               </div>
@@ -592,8 +563,8 @@ export default function DashboardFlow({
                     <span><LegendDot color={downCount > 0 ? colors.red : colors.green} /> {hosts.length - hosts.filter((host) => host.down > 0).length}/{hosts.length} hosts up</span>
                     <span><LegendDot color={notSyncCount > 0 ? colors.yellow : colors.green} /> {notSyncCount} not in sync</span>
                     <span className="dashboard-legend-sep">|</span>
-                    <span>P primary</span>
-                    <span>M mirror</span>
+                    <span><LegendDot color={colors.textPrimary} /> Primary</span>
+                    <span><LegendDot color={colors.mirror} /> Mirror</span>
                   </div>
                   {isLargeCluster && (
                     <div className="dashboard-large-toolbar">
@@ -620,7 +591,7 @@ export default function DashboardFlow({
                           ))}
                         </div>
                       )}
-                      {isLargeCluster && filteredHosts.length > 0 && (
+                      {isLargeCluster && filteredHosts.length > LARGE_CLUSTER_PAGE_SIZE && (
                         <div style={{ display: "flex", justifyContent: "flex-end", marginTop: 12 }}>
                           <Pagination
                             size="small"
@@ -633,12 +604,6 @@ export default function DashboardFlow({
                           />
                         </div>
                       )}
-                      <div className="dashboard-host-legend">
-                        <span><LegendDot color={colors.primary} /> Primary</span>
-                        <span><LegendDot color={colors.mirror} /> Mirror</span>
-                        <span><LegendDot color={colors.yellow} /> Not in sync</span>
-                        <span><LegendDot color={colors.red} /> Down</span>
-                      </div>
                     </div>
                     <SegmentHostTrends frames={frames} />
                   </div>
