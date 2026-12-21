@@ -19,7 +19,12 @@
 import { useMemo } from "react";
 import { Link } from "react-router-dom";
 import { Button, Card, Space, Typography } from "antd";
-import { DatabaseOutlined, ReloadOutlined, SafetyCertificateOutlined } from "@ant-design/icons";
+import {
+  DatabaseOutlined,
+  ReloadOutlined,
+  SafetyCertificateOutlined,
+  WarningFilled,
+} from "@ant-design/icons";
 import { useApi } from "../hooks/useApi";
 import { useLiveRefresh } from "../hooks/useLiveRefresh";
 import { useTimeRange } from "../contexts/TimeRangeContext";
@@ -46,6 +51,15 @@ import { getColors } from "../theme";
 const { Title } = Typography;
 
 type StatusLevel = "healthy" | "warning" | "critical" | "unknown";
+
+interface AttentionItem {
+  key: string;
+  title: string;
+  value: string;
+  detail: string;
+  to: string;
+  issue: string;
+}
 
 function plural(count: number, singular: string): string {
   return `${count} ${singular}${count === 1 ? "" : "s"}`;
@@ -161,6 +175,52 @@ function DashboardGuardrails({
   );
 }
 
+function DashboardAttention({
+  title,
+  items,
+  warning,
+}: {
+  title: string;
+  items: AttentionItem[];
+  warning: boolean;
+}) {
+  const { mode } = useTheme();
+  const colors = getColors(mode);
+  const tone = warning ? colors.yellow : colors.red;
+
+  return (
+    <Card
+      size="small"
+      className={`dashboard-attention${warning ? " dashboard-attention-warning" : ""}`}
+      style={{ marginBottom: 12 }}
+      title={
+        <Space size={8}>
+          <WarningFilled style={{ color: tone }} />
+          <span style={{ color: tone }}>{title}</span>
+        </Space>
+      }
+      extra={
+        <span className="dashboard-attention-extra" style={{ color: tone }}>
+          {plural(items.length, "issue")} to review
+        </span>
+      }
+    >
+      <div className="dashboard-attention-grid">
+        {items.map((item) => (
+          <Link key={item.key} to={item.to} className="dashboard-attention-card">
+            <div className="dashboard-attention-card-head">
+              <WarningFilled className="dashboard-attention-icon" aria-hidden />
+              <span className="dashboard-attention-label">{item.title}</span>
+            </div>
+            <div className="dashboard-attention-count">{item.value}</div>
+            <div className="dashboard-attention-detail">{item.detail}</div>
+          </Link>
+        ))}
+      </div>
+    </Card>
+  );
+}
+
 export default function DashboardPage() {
   const { mode } = useTheme();
   const colors = getColors(mode);
@@ -215,17 +275,81 @@ export default function DashboardPage() {
     else level = "healthy";
   }
 
-  const issues = useMemo(() => {
-    const result: string[] = [];
-    if ((alertsSummary?.critical ?? 0) > 0) result.push(plural(alertsSummary?.critical ?? 0, "critical alert"));
-    if ((alertsSummary?.warning ?? 0) > 0) result.push(plural(alertsSummary?.warning ?? 0, "warning alert"));
-    if (downCount > 0) result.push(`${downCount} node${downCount === 1 ? "" : "s"} down`);
-    if (notSyncCount > 0) result.push(`${plural(notSyncCount, "segment")} not in sync`);
-    if (standby && !standbyHealthy) result.push("standby coordinator not synchronized");
-    if ((blockedSessions ?? 0) > 0) result.push(plural(blockedSessions ?? 0, "blocked session"));
-    if ((blockingChains ?? 0) > 0) result.push(plural(blockingChains ?? 0, "blocking chain"));
+  const attentionItems = useMemo<AttentionItem[]>(() => {
+    const result: AttentionItem[] = [];
+    if ((alertsSummary?.critical ?? 0) > 0) {
+      result.push({
+        key: "critical-alerts",
+        title: "Critical alerts",
+        value: String(alertsSummary?.critical ?? 0),
+        detail: "Active alerts with critical severity",
+        to: "/alerts",
+        issue: plural(alertsSummary?.critical ?? 0, "critical alert"),
+      });
+    }
+    if ((alertsSummary?.warning ?? 0) > 0) {
+      result.push({
+        key: "warning-alerts",
+        title: "Warning alerts",
+        value: String(alertsSummary?.warning ?? 0),
+        detail: "Active alerts with warning severity",
+        to: "/alerts",
+        issue: plural(alertsSummary?.warning ?? 0, "warning alert"),
+      });
+    }
+    if (downCount > 0) {
+      result.push({
+        key: "segments-down",
+        title: "Segments down",
+        value: String(downCount),
+        detail: "Segment instances down in Cluster Health",
+        to: "/cluster",
+        issue: `${plural(downCount, "segment")} down`,
+      });
+    }
+    if (notSyncCount > 0) {
+      result.push({
+        key: "segments-not-in-sync",
+        title: "Segments not in sync",
+        value: String(notSyncCount),
+        detail: "Primary/mirror replication is degraded",
+        to: "/cluster",
+        issue: `${plural(notSyncCount, "segment")} not in sync`,
+      });
+    }
+    if (standby && !standbyHealthy) {
+      result.push({
+        key: "standby-coordinator",
+        title: "Standby coordinator",
+        value: "1",
+        detail: "Standby coordinator is not synchronized",
+        to: "/cluster",
+        issue: "standby coordinator not synchronized",
+      });
+    }
+    if ((blockedSessions ?? 0) > 0) {
+      result.push({
+        key: "blocked-sessions",
+        title: "Blocked sessions",
+        value: String(blockedSessions ?? 0),
+        detail: "Sessions waiting on a lock",
+        to: "/locks",
+        issue: plural(blockedSessions ?? 0, "blocked session"),
+      });
+    }
+    if ((blockingChains ?? 0) > 0) {
+      result.push({
+        key: "blocking-chains",
+        title: "Blocking chains",
+        value: String(blockingChains ?? 0),
+        detail: "Lock chains blocking other sessions",
+        to: "/locks",
+        issue: plural(blockingChains ?? 0, "blocking chain"),
+      });
+    }
     return result;
   }, [alertsSummary, downCount, notSyncCount, standby, standbyHealthy, blockedSessions, blockingChains]);
+  const issues = attentionItems.map((item) => item.issue);
 
   const statusLabel = level === "healthy"
     ? "All systems operational"
@@ -284,15 +408,23 @@ export default function DashboardPage() {
 
       <ErrorAlert error={error} />
 
-      <section className="dashboard-statusbar" aria-label="Cluster status summary">
-        <div className="dashboard-status-main">
-          <span className="dashboard-status-dot" style={{ background: tone }} />
-          <div>
-            <div className="dashboard-status-title" style={{ color: level === "critical" ? colors.red : undefined }}>{statusLabel}</div>
-            <div className="dashboard-status-detail">{statusDetail}</div>
+      {level === "critical" || level === "warning" ? (
+        <DashboardAttention
+          title={statusLabel}
+          items={attentionItems}
+          warning={level === "warning"}
+        />
+      ) : (
+        <section className="dashboard-statusbar" aria-label="Cluster status summary">
+          <div className="dashboard-status-main">
+            <span className="dashboard-status-dot" style={{ background: tone }} />
+            <div>
+              <div className="dashboard-status-title">{statusLabel}</div>
+              <div className="dashboard-status-detail">{statusDetail}</div>
+            </div>
           </div>
-        </div>
-      </section>
+        </section>
+      )}
 
       <DashboardFlow
         segments={segments}
