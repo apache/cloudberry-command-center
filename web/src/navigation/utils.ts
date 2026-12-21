@@ -19,6 +19,13 @@
 import { navigationConfig } from "./config";
 import { NavigationItem } from "./types";
 
+// Detail pages do not share their list route's prefix (e.g. /query/:ssid/:ccnt
+// belongs to /queries). Keep the detail-root to navigation-key mapping here.
+const DETAIL_ROUTE_KEYS: Record<string, string> = {
+  query: "queries",
+  session: "sessions",
+};
+
 /**
  * Get all navigation items in a flat list
  */
@@ -44,14 +51,24 @@ export function findNavItemByKey(key: string): NavigationItem | undefined {
  * Find the active navigation item based on current pathname
  */
 export function getActiveNavItem(pathname: string): NavigationItem | undefined {
+  const path = (pathname.split(/[?#]/)[0] ?? "").replace(/\/+$/, "") || "/";
+
   // Exact match first
-  const exactMatch = findNavItemByPath(pathname);
+  const exactMatch = findNavItemByPath(path);
   if (exactMatch) return exactMatch;
 
-  // Partial match for detail pages (e.g., /query/123 -> queries)
+  // A detail route such as /query/123/456 or /session/789 belongs to its
+  // list navigation item even though the path prefixes differ.
+  const detailKey = DETAIL_ROUTE_KEYS[path.split("/")[1] ?? ""];
+  if (detailKey) {
+    const detailItem = findNavItemByKey(detailKey);
+    if (detailItem) return detailItem;
+  }
+
+  // Prefix match for nested routes on the same path segment boundary.
   const allItems = getAllNavigationItems();
   for (const item of allItems) {
-    if (pathname.startsWith(item.path) && item.path !== "/") {
+    if (item.path !== "/" && (path === item.path || path.startsWith(`${item.path}/`))) {
       return item;
     }
   }
