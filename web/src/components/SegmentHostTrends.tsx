@@ -22,6 +22,7 @@ import type { MetricsTrendFrame } from "../api/client";
 import { useTheme } from "../contexts/ThemeContext";
 import { getColors } from "../theme";
 import { formatBytes as formatBytesShared, formatPercent } from "../format";
+import { aggregateMemoryUsage, memoryChartTitle, seriesMemorySource, type MemorySource } from "../hostMemory";
 
 const formatBytes = (value: number | null) => formatBytesShared(value, { decimals: 1 });
 
@@ -32,6 +33,7 @@ interface SegmentTrendPoint {
   cpuMax: number | null;
   memoryPct: number | null;
   memoryTotal: number | null;
+  memorySource: MemorySource | null;
   activeQueries: number | null;
   activeSlices: number | null;
   diskRead: number | null;
@@ -87,6 +89,7 @@ function aggregateFrames(frames: MetricsTrendFrame[]): SegmentTrendPoint[] {
         cpuMax: null,
         memoryPct: null,
         memoryTotal: null,
+        memorySource: null,
         activeQueries: null,
         activeSlices: null,
         diskRead: null,
@@ -94,8 +97,7 @@ function aggregateFrames(frames: MetricsTrendFrame[]): SegmentTrendPoint[] {
         spill: null,
       };
     }
-    const memoryUsed = sum(hosts.map((host) => host.memoryUsage));
-    const memoryTotal = sum(hosts.map((host) => host.memoryTotalBytes));
+    const memory = aggregateMemoryUsage(hosts);
     // cpuUsage is a 0..1 busy fraction from the agent; charts plot percent.
     const cpuValues = hosts.map((host) => host.cpuUsage * 100);
     return {
@@ -103,8 +105,9 @@ function aggregateFrames(frames: MetricsTrendFrame[]): SegmentTrendPoint[] {
       hostCount: new Set(hosts.map((host) => host.hostName)).size,
       cpuAvg: sum(cpuValues) / cpuValues.length,
       cpuMax: Math.max(...cpuValues),
-      memoryPct: memoryTotal > 0 ? (memoryUsed / memoryTotal) * 100 : null,
-      memoryTotal: memoryTotal > 0 ? memoryTotal : null,
+      memoryPct: memory?.percent ?? null,
+      memoryTotal: memory?.totalBytes ?? null,
+      memorySource: memory?.source ?? null,
       activeQueries: sum(hosts.map((host) => host.activeQueries)),
       activeSlices: sum(hosts.map((host) => host.activeSlices)),
       diskRead: sum(hosts.map((host) => host.diskReadBytes)),
@@ -340,7 +343,7 @@ export default function SegmentHostTrends({ frames }: { frames: MetricsTrendFram
             baseline={colors.border}
           />
           <TrendTile
-            title="Host memory used"
+            title={memoryChartTitle(seriesMemorySource(points.map((point) => point.memorySource)))}
             latest={formatPercent(latestValue(series.memory))}
             subtext={points[points.length - 1]?.memoryTotal ? `${formatBytes(points[points.length - 1]?.memoryTotal ?? null)} capacity` : undefined}
             series={[{ name: "used", color: colors.mirror, values: series.memory }]}

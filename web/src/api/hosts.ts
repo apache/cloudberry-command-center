@@ -85,8 +85,11 @@ export interface MetricsTrendHostPoint {
   segindex: number[];
   cpuUsage: number;
   avg5: number;
+  /** Summed RSS of query processes on the host, not host memory usage. */
   memoryUsage: number;
   memoryTotalBytes: number;
+  /** Host MemAvailable; 0 (or absent) when the agent does not report it. */
+  memoryAvailableBytes?: number;
   activeQueries: number;
   activeSlices: number;
   spillBytes: number;

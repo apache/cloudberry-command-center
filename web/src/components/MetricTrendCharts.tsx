@@ -23,6 +23,7 @@ import { useTimeRange } from "../contexts/TimeRangeContext";
 import { getMetricsTrend, type MetricsTrendFrame } from "../api/client";
 import ErrorAlert from "./ErrorAlert";
 import { formatBytes, formatPercent } from "../format";
+import { aggregateMemoryUsage, hostMemoryUsage, memoryChartTitle, seriesMemorySource } from "../hostMemory";
 
 const { Text } = Typography;
 
@@ -199,11 +200,10 @@ function trendSeries(frames: MetricsTrendFrame[], pick: (frame: MetricsTrendFram
 
 function ClusterTrendsContent({ frames }: { frames: MetricsTrendFrame[] }) {
   const times = frames.map((frame) => frame.time);
-  const memoryPercent = frames.map((frame) =>
-    frame.cluster.memoryTotalBytes > 0
-      ? (frame.cluster.memoryUsedBytes / frame.cluster.memoryTotalBytes) * 100
-      : 0,
-  );
+  // cluster.memoryUsedBytes is query RSS; compute real host usage per host.
+  const memoryUsage = frames.map((frame) => aggregateMemoryUsage(frame.hosts));
+  const memoryPercent = memoryUsage.map((usage) => usage?.percent ?? null);
+  const memorySource = seriesMemorySource(memoryUsage.map((usage) => usage?.source));
   const diskRead = trendSeries(frames, (frame) => frame.cluster.diskReadBytes);
   const diskWrite = trendSeries(frames, (frame) => frame.cluster.diskWriteBytes);
   return (
@@ -219,7 +219,7 @@ function ClusterTrendsContent({ frames }: { frames: MetricsTrendFrame[] }) {
         scaleMode="percent"
       />
       <MetricLineChart
-        title="Host memory used"
+        title={memoryChartTitle(memorySource)}
         times={times}
         series={[{ name: "used", color: SERIES_COLORS[0], values: memoryPercent }]}
         formatValue={formatPercent}
@@ -257,6 +257,8 @@ function HostTrendsContent({ frames, hostName }: { frames: MetricsTrendFrame[]; 
   const points = frames.map((frame) => frame.hosts.find((host) => host.hostName === hostName));
   const times = frames.map((frame) => frame.time);
   const available = points.some((point) => point !== undefined);
+  const memoryUsage = points.map((point) => hostMemoryUsage(point));
+  const memorySource = seriesMemorySource(memoryUsage.map((usage) => usage?.source));
   if (!available) return <Empty description={`No retained samples for ${hostName} in this window`} />;
   return (
     <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(280px, 1fr))", gap: 12 }}>
@@ -268,17 +270,9 @@ function HostTrendsContent({ frames, hostName }: { frames: MetricsTrendFrame[]; 
         scaleMode="percent"
       />
       <MetricLineChart
-        title="Host memory used"
+        title={memoryChartTitle(memorySource)}
         times={times}
-        series={[
-          {
-            name: "used",
-            color: SERIES_COLORS[0],
-            values: points.map((point) =>
-              point && point.memoryTotalBytes > 0 ? (point.memoryUsage / point.memoryTotalBytes) * 100 : null,
-            ),
-          },
-        ]}
+        series={[{ name: "used", color: SERIES_COLORS[0], values: memoryUsage.map((usage) => usage?.percent ?? null) }]}
         formatValue={formatPercent}
         scaleMode="percent"
       />
