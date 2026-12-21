@@ -85,3 +85,12 @@ func TestBuildSegmentConsistencyChecks(t *testing.T) {
 	assert.Equal(t, "consistency:statement_mem", checks[0].ID)
 	assert.Equal(t, "warning", checks[0].Severity)
 }
+
+func TestMaxPromotedOnHostFailureUsesMirrorLayout(t *testing.T) {
+	primaryHost := map[int]string{0: "sdw1", 1: "sdw1", 2: "sdw2", 3: "sdw2", 4: "sdw3", 5: "sdw3"}
+	// Group mirroring: both mirrors on sdw3 come from sdw1.
+	assert.Equal(t, 2, maxPromotedOnHostFailure([]int{0, 1}, primaryHost))
+	// Spread mirroring: one mirror from each host, so one failure adds one.
+	assert.Equal(t, 1, maxPromotedOnHostFailure([]int{0, 2}, primaryHost))
+	assert.Equal(t, 0, maxPromotedOnHostFailure(nil, primaryHost))
+}
