@@ -36,6 +36,8 @@ type DatabaseTree struct {
 	// DatabaseErrors lists databases whose objects could not be read. Those
 	// databases are still listed, with an empty schema list and Error set.
 	DatabaseErrors []DatabaseError `json:"databaseErrors,omitempty"`
+	FromCache      bool            `json:"fromCache"`
+	Stale          bool            `json:"stale"`
 }
 
 type DatabaseObject struct {
@@ -49,11 +51,15 @@ type SchemaObject struct {
 	Tables []TableObject `json:"tables"`
 }
 
+// TableObject is one table in the tree. Partitions are collapsed under
+// their root table: the tree lists the root with PartitionCount (leaf
+// partitions) and the table detail endpoint lists the partitions.
 type TableObject struct {
-	Name        string `json:"name" db:"table_name"`
-	OID         uint32 `json:"oid" db:"oid"`
-	RelKind     string `json:"relKind" db:"rel_kind"`
-	IsPartition bool   `json:"isPartition" db:"is_partition"`
+	Name           string `json:"name" db:"table_name"`
+	OID            uint32 `json:"oid" db:"oid"`
+	RelKind        string `json:"relKind" db:"rel_kind"`
+	IsPartition    bool   `json:"isPartition" db:"is_partition"`
+	PartitionCount int64  `json:"partitionCount,omitempty" db:"partition_count"`
 }
 
 type TableColumn struct {
@@ -133,11 +139,12 @@ type TableDetail struct {
 }
 
 type dbTreeTableRow struct {
-	SchemaName  string `db:"schema_name"`
-	TableName   string `db:"table_name"`
-	OID         uint32 `db:"oid"`
-	RelKind     string `db:"rel_kind"`
-	IsPartition bool   `db:"is_partition"`
+	SchemaName     string `db:"schema_name"`
+	TableName      string `db:"table_name"`
+	OID            uint32 `db:"oid"`
+	RelKind        string `db:"rel_kind"`
+	IsPartition    bool   `db:"is_partition"`
+	PartitionCount int64  `db:"partition_count"`
 }
 
 type dbTableBaseRow struct {
@@ -225,15 +232,22 @@ type dbPartitionRow struct {
 	Bound  string `db:"bound"`
 }
 
+// dbTreeTablesQ lists top-level tables only. A partitioned table can have
+// thousands of leaf partitions, so they are counted instead of listed.
 const dbTreeTablesQ = `
 SELECT n.nspname AS schema_name,
        c.relname AS table_name,
        c.oid AS oid,
        c.relkind::text AS rel_kind,
-       c.relispartition AS is_partition
+       c.relispartition AS is_partition,
+       CASE WHEN c.relkind = 'p'
+            THEN (SELECT count(*) FROM pg_partition_tree(c.oid) pt WHERE pt.isleaf)
+            ELSE 0
+       END::bigint AS partition_count
 FROM pg_class c
 JOIN pg_namespace n ON n.oid = c.relnamespace
 WHERE c.relkind IN ('r', 'p')
+  AND NOT c.relispartition
   AND n.nspname NOT LIKE 'pg_%'
   AND n.nspname NOT IN ('information_schema', 'gp_toolkit')
 ORDER BY n.nspname, c.relname`
@@ -370,11 +384,32 @@ func databaseAllowed(ctx context.Context, currentDB *Connection, database string
 	return false, nil
 }
 
-// GetDatabaseTree lists user databases, their schemas and tables. System
+const (
+	databaseTreeTTL         = time.Minute
+	databaseTreeLoadTimeout = 2 * time.Minute
+)
+
+var databaseTreeCache = NewSnapshotCache(databaseTreeTTL, databaseTreeLoadTimeout, collectDatabaseTree)
+
+// GetDatabaseTree lists user databases, their schemas and tables. The tree
+// is cached for a minute and shared by concurrent requests; refresh reloads
+// it now.
+func GetDatabaseTree(ctx context.Context, refresh bool) (*DatabaseTree, error) {
+	cached, err := databaseTreeCache.Get(ctx, refresh)
+	if err != nil {
+		return nil, err
+	}
+	tree := *cached.Value
+	tree.FromCache = cached.FromCache
+	tree.Stale = cached.Stale
+	return &tree, nil
+}
+
+// collectDatabaseTree reads the tree from every user database. System
 // schemas (pg_*, information_schema, gp_toolkit) are hidden. A database that
 // cannot be read is kept in the list with its error instead of failing the
 // whole tree.
-func GetDatabaseTree(ctx context.Context) (*DatabaseTree, error) {
+func collectDatabaseTree(ctx context.Context) (*DatabaseTree, error) {
 	currentDB, err := currentGPConnection()
 	if err != nil {
 		return nil, err
@@ -428,10 +463,11 @@ func buildDatabaseObject(name string, rows []dbTreeTableRow) DatabaseObject {
 			orderedSchemas = append(orderedSchemas, row.SchemaName)
 		}
 		schema.Tables = append(schema.Tables, TableObject{
-			Name:        row.TableName,
-			OID:         row.OID,
-			RelKind:     row.RelKind,
-			IsPartition: row.IsPartition,
+			Name:           row.TableName,
+			OID:            row.OID,
+			RelKind:        row.RelKind,
+			IsPartition:    row.IsPartition,
+			PartitionCount: row.PartitionCount,
 		})
 	}
 	sort.Strings(orderedSchemas)

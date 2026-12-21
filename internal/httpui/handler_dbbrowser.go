@@ -25,7 +25,8 @@ import (
 	"github.com/apache/cloudberry-command-center/internal/gp"
 )
 
-// handleDatabaseTree handles GET /api/databases/tree.
+// handleDatabaseTree handles GET /api/databases/tree. Add ?refresh=true to
+// bypass the short-lived cache.
 func (s *Server) handleDatabaseTree(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodGet {
 		writeJSONError(w, http.StatusMethodNotAllowed, "method not allowed")
@@ -36,7 +37,8 @@ func (s *Server) handleDatabaseTree(w http.ResponseWriter, r *http.Request) {
 	}
 	ctx, cancel := context.WithTimeout(r.Context(), 30*time.Second)
 	defer cancel()
-	tree, err := gp.GetDatabaseTree(ctx)
+	refresh := r.URL.Query().Get("refresh") == "true" || r.URL.Query().Get("refresh") == "1"
+	tree, err := gp.GetDatabaseTree(ctx, refresh)
 	if err != nil {
 		s.logger.Errorf("UI GetDatabaseTree error: %v", err)
 		writeJSONError(w, http.StatusInternalServerError, err.Error())
