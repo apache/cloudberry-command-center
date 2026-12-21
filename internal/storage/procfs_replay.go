@@ -37,10 +37,41 @@ type QueryRuntimeReplay struct {
 // QueryRuntimeReplayFrame is one procfs snapshot for a query. Metrics are raw
 // cumulative process metrics at that snapshot, not deltas from an earlier
 // frame, so the UI can show the selected moment without hiding growth.
+//
+// Detailed frames come from snapshots inside the detail window and carry
+// per-cell metrics. Older frames only carry Total; their Cells are nil.
 type QueryRuntimeReplayFrame struct {
 	Time        time.Time
 	Cells       []*ProcfsCellMetric
 	DataQuality *pbc.DataQuality
+	Total       QueryReplayTotal
+	Detailed    bool
+}
+
+// QueryReplayTotal is the sum over all cells of one replay frame.
+type QueryReplayTotal struct {
+	CPUTicks   int64
+	RSSBytes   int64
+	SpillBytes int64
+	ReadBytes  int64
+	WriteBytes int64
+	CellCount  int
+}
+
+func replayTotalFromCells(cells []*ProcfsCellMetric) QueryReplayTotal {
+	total := QueryReplayTotal{CellCount: len(cells)}
+	for _, cell := range cells {
+		if cell == nil || cell.RuntimeMetrics == nil {
+			continue
+		}
+		metrics := cell.RuntimeMetrics
+		total.CPUTicks += metrics.GetUtime() + metrics.GetStime()
+		total.RSSBytes += metrics.GetVmRss()
+		total.SpillBytes += metrics.GetProcSpill().GetSize()
+		total.ReadBytes += metrics.GetProcIo().GetReadBytes()
+		total.WriteBytes += metrics.GetProcIo().GetWriteBytes()
+	}
+	return total
 }
 
 // GetQueryRuntimeReplay returns all retained procfs snapshots containing
@@ -50,8 +81,11 @@ func (p *ProcfsStorage) GetQueryRuntimeReplay(queryKey *pbc.QueryKey) (*QueryRun
 		return nil, fmt.Errorf("query key cannot be nil")
 	}
 
+	// Ring elements are never changed in place (see nextRingUnlocked), so the
+	// slice can be read after the lock is released.
 	p.mx.RLock()
-	defer p.mx.RUnlock()
+	ring := p.procfsStat
+	p.mx.RUnlock()
 
 	replay := &QueryRuntimeReplay{
 		Frames:     make([]*QueryRuntimeReplayFrame, 0),
@@ -62,8 +96,23 @@ func (p *ProcfsStorage) GetQueryRuntimeReplay(queryKey *pbc.QueryKey) (*QueryRun
 	segindexSet := make(map[int32]struct{})
 	emptyFirst := &ProcfsStatType{}
 
-	for i := range p.procfsStat {
-		snapshot := &p.procfsStat[i]
+	for i := range ring {
+		snapshot := &ring[i]
+		if snapshot.compact {
+			total, sliceIDs, ok := compactQueryReplayTotal(snapshot, int64(queryKey.Ssid), queryKey.Ccnt)
+			if !ok {
+				continue
+			}
+			replay.Frames = append(replay.Frames, &QueryRuntimeReplayFrame{
+				Time:        snapshot.statTime,
+				DataQuality: procfsDataQuality(snapshot),
+				Total:       total,
+			})
+			for _, sliceID := range sliceIDs {
+				sliceSet[sliceID] = struct{}{}
+			}
+			continue
+		}
 		cells, err := p.getProcfsQueryRuntimeMetrics(emptyFirst, snapshot, queryKey)
 		if err != nil {
 			return nil, fmt.Errorf("build query replay frame: %w", err)
@@ -75,6 +124,8 @@ func (p *ProcfsStorage) GetQueryRuntimeReplay(queryKey *pbc.QueryKey) (*QueryRun
 			Time:        snapshot.statTime,
 			Cells:       cells,
 			DataQuality: procfsDataQuality(snapshot),
+			Total:       replayTotalFromCells(cells),
+			Detailed:    true,
 		})
 		for _, cell := range cells {
 			sliceSet[cell.SliceID] = struct{}{}
