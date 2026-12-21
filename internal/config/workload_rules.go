@@ -35,6 +35,10 @@ type WorkloadRuleConfig struct {
 	Action              string        `config:"action" yaml:"action" json:"action"`
 	TargetResourceGroup string        `config:"target_resource_group" yaml:"target_resource_group" json:"targetResourceGroup"`
 	Enforce             bool          `config:"enforce" yaml:"enforce" json:"enforce"`
+	// IncludeSuperusers lets the rule match sessions of superuser roles.
+	// Off by default: rules never act on superuser sessions unless this is
+	// set explicitly.
+	IncludeSuperusers bool `config:"include_superusers" yaml:"include_superusers" json:"includeSuperusers"`
 }
 
 type WorkloadRulesConfig struct {
@@ -88,6 +92,15 @@ func (cfg *WorkloadRulesConfig) NormalizeAndValidate() error {
 		}
 		if rule.Action == "move_resource_group" && strings.TrimSpace(rule.TargetResourceGroup) == "" {
 			return fmt.Errorf("workload_rules.%s target_resource_group is required for move_resource_group", rule.ID)
+		}
+		// Idle sessions have no running query, so query actions would target
+		// query 0/0.
+		if rule.Condition == "idle_seconds" && rule.Action != "terminate_session" {
+			return fmt.Errorf("workload_rules.%s condition idle_seconds only supports action terminate_session", rule.ID)
+		}
+		if rule.Enforce && strings.TrimSpace(rule.Role) == "" && strings.TrimSpace(rule.Database) == "" &&
+			strings.TrimSpace(rule.ResourceGroup) == "" {
+			return fmt.Errorf("workload_rules.%s enforce requires at least one scope field (role, database or resource_group)", rule.ID)
 		}
 	}
 	return nil
