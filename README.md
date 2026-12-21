@@ -274,7 +274,8 @@ host CPU/memory frame.
 alerts:
   enabled: true
   evaluation_interval: 15s
-  history_limit: 500
+  history_limit: 500     # must be > 0
+  resolve_for: 30s       # condition must stay absent this long before an alert resolves
   state_file: /var/lib/cloudberry-command-center/alerts_state.json
   host_cpu_high:
     threshold: 90       # percent, 0-100
@@ -295,7 +296,7 @@ Every built-in rule accepts `enabled`, `severity` (`warning` or `critical`),
 `threshold`, and `for` (how long the condition must persist before firing).
 Rule IDs are `segment_down`, `mirror_not_in_sync`, `xid_age_high`,
 `replication_lag`, `cluster_unbalanced`, `query_long_running`, `query_spill_large`,
-`blocked_session`, `host_cpu_high`, and `host_memory_high`. Defaults:
+`blocked_session`, `host_cpu_high`, `host_memory_high`, and `data_collection_error`. Defaults:
 segment/mirror/unbalance rules are critical or warning without a numeric
 threshold; query long-running 3600s, spill 10 GiB, blocked 300s, transaction ID
 (XID or MXID) age 50% of the wraparound limit, replication lag 60s, host CPU/memory
@@ -304,7 +305,9 @@ locally on the coordinator and every segment before taking the worst value.
 
 If one alert data source fails (for example the XID or replication query), the
 remaining sources are still evaluated, the existing alerts for the unavailable
-source are preserved, and a `data_collection_error` warning is raised. Notifications
+source are preserved, and a `data_collection_error` warning is raised (default
+`for: 60s`; set `data_collection_error.enabled: false` to turn it off). Pending
+`for` timers are not kept across restarts. Notifications
 (webhook/email) are not implemented yet.
 
 ### SQL Editor

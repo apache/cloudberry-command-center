@@ -17,7 +17,9 @@
 package alerts
 
 import (
+	"encoding/json"
 	"errors"
+	"os"
 	"path/filepath"
 	"testing"
 	"time"
@@ -39,6 +41,8 @@ func testAlertsConfig(t *testing.T) config.AlertsConfig {
 	cfg.Enabled = true
 	cfg.EvaluationInterval = time.Second
 	cfg.HistoryLimit = 10
+	cfg.ResolveFor = 0
+	cfg.DataCollectionError.For = 0
 	cfg.StateFile = filepath.Join(t.TempDir(), "alerts_state.json")
 	return cfg
 }
@@ -162,5 +166,176 @@ func TestUnavailableRuleKeepsExistingAlertAndReportsDataError(t *testing.T) {
 	}
 	if got := len(service.Snapshot().Active); got != 0 {
 		t.Fatalf("recovered snapshot should resolve suppressed and data-error alerts, got %d active", got)
+	}
+}
+
+func TestAlertResolveHysteresisKeepsAlertID(t *testing.T) {
+	cfg := testAlertsConfig(t)
+	cfg.SegmentDown.Enabled = true
+	cfg.ResolveFor = 30 * time.Second
+	service := NewService(cfg, zap.NewNop().Sugar())
+	base := time.Unix(1700000000, 0)
+	down := func(at time.Time) Snapshot {
+		return Snapshot{Time: at, Segments: []SegmentSample{{DBID: 2, Content: 0, Role: "p", Status: "d", Mode: "s"}}}
+	}
+	up := func(at time.Time) Snapshot {
+		return Snapshot{Time: at, Segments: []SegmentSample{{DBID: 2, Content: 0, Role: "p", Status: "u", Mode: "s"}}}
+	}
+	mustEvaluate := func(snapshot Snapshot) {
+		t.Helper()
+		if err := service.Evaluate(snapshot); err != nil {
+			t.Fatal(err)
+		}
+	}
+	mustEvaluate(down(base))
+	view := service.Snapshot()
+	if len(view.Active) != 1 {
+		t.Fatalf("expected one active alert, got %+v", view.Active)
+	}
+	id := view.Active[0].ID
+
+	// One clean cycle must not resolve; a re-hit keeps the same alert.
+	mustEvaluate(up(base.Add(15 * time.Second)))
+	if view = service.Snapshot(); len(view.Active) != 1 || len(view.History) != 0 {
+		t.Fatalf("alert resolved before resolve_for: active=%+v history=%+v", view.Active, view.History)
+	}
+	mustEvaluate(down(base.Add(30 * time.Second)))
+	if view = service.Snapshot(); len(view.Active) != 1 || view.Active[0].ID != id {
+		t.Fatalf("re-hit inside resolve window should keep alert %s, got %+v", id, view.Active)
+	}
+
+	// The clear timer restarts after the re-hit.
+	mustEvaluate(up(base.Add(45 * time.Second)))
+	mustEvaluate(up(base.Add(60 * time.Second)))
+	if view = service.Snapshot(); len(view.Active) != 1 {
+		t.Fatalf("alert resolved before a full resolve_for of absence: %+v", view.History)
+	}
+	mustEvaluate(up(base.Add(75 * time.Second)))
+	view = service.Snapshot()
+	if len(view.Active) != 0 || len(view.History) != 1 || view.History[0].ID != id {
+		t.Fatalf("alert should resolve after resolve_for, active=%+v history=%+v", view.Active, view.History)
+	}
+}
+
+func TestAlertLoadDropsPendingTimers(t *testing.T) {
+	cfg := testAlertsConfig(t)
+	cfg.HostCPUHigh.Enabled = true
+	service := NewService(cfg, zap.NewNop().Sugar())
+	base := time.Unix(1700000000, 0)
+	hot := Snapshot{Time: base, Hosts: []HostSample{{Hostname: "sdw1", CPUPercent: 95}}}
+	if err := service.Evaluate(hot); err != nil {
+		t.Fatal(err)
+	}
+	// Write a state file with a pending entry, as older versions did.
+	service.mu.Lock()
+	service.dirty = true
+	err := service.saveLocked()
+	service.mu.Unlock()
+	if err != nil {
+		t.Fatal(err)
+	}
+	data, err := os.ReadFile(cfg.StateFile)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var state persistedState
+	if err := json.Unmarshal(data, &state); err != nil {
+		t.Fatal(err)
+	}
+	state.Pending = map[string]time.Time{"host_cpu_high:host=sdw1": base}
+	data, _ = json.Marshal(state)
+	if err := os.WriteFile(cfg.StateFile, data, 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	reloaded := NewService(cfg, zap.NewNop().Sugar())
+	if len(reloaded.pending) != 0 {
+		t.Fatalf("pending timers must be dropped on load, got %+v", reloaded.pending)
+	}
+	// Ten minutes of downtime later the rule must wait its full For again.
+	hot.Time = base.Add(10 * time.Minute)
+	if err := reloaded.Evaluate(hot); err != nil {
+		t.Fatal(err)
+	}
+	if got := len(reloaded.Snapshot().Active); got != 0 {
+		t.Fatalf("downtime counted toward For: %d active", got)
+	}
+}
+
+func TestAlertStateFileWrittenOnlyOnChange(t *testing.T) {
+	cfg := testAlertsConfig(t)
+	cfg.SegmentDown.Enabled = true
+	service := NewService(cfg, zap.NewNop().Sugar())
+	base := time.Unix(1700000000, 0)
+	healthy := Snapshot{Time: base, Segments: []SegmentSample{{DBID: 2, Content: 0, Role: "p", Status: "u", Mode: "s"}}}
+	if err := service.Evaluate(healthy); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(cfg.StateFile); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("state file must not be written when nothing changed, stat err=%v", err)
+	}
+	down := Snapshot{Time: base.Add(time.Second), Segments: []SegmentSample{{DBID: 2, Content: 0, Role: "p", Status: "d", Mode: "s"}}}
+	if err := service.Evaluate(down); err != nil {
+		t.Fatal(err)
+	}
+	first, err := os.Stat(cfg.StateFile)
+	if err != nil {
+		t.Fatalf("state file should be written when an alert fires: %v", err)
+	}
+	if err := os.Remove(cfg.StateFile); err != nil {
+		t.Fatal(err)
+	}
+	down.Time = base.Add(2 * time.Second)
+	if err := service.Evaluate(down); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(cfg.StateFile); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("unchanged active alert must not rewrite the state file (first size %d), err=%v", first.Size(), err)
+	}
+	down.Time = base.Add(2*time.Second + stateFlushInterval)
+	if err := service.Evaluate(down); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(cfg.StateFile); err != nil {
+		t.Fatalf("live fields should be flushed after stateFlushInterval: %v", err)
+	}
+}
+
+func TestDataCollectionErrorRespectsConfig(t *testing.T) {
+	cfg := testAlertsConfig(t)
+	cfg.DataCollectionError.For = time.Minute
+	service := NewService(cfg, zap.NewNop().Sugar())
+	base := time.Unix(1700000000, 0)
+	failing := Snapshot{Time: base, DataErrors: []DataError{{Source: "xid_age", Message: "boom"}}}
+	if err := service.Evaluate(failing); err != nil {
+		t.Fatal(err)
+	}
+	if got := len(service.Snapshot().Active); got != 0 {
+		t.Fatalf("data_collection_error fired before its For: %d", got)
+	}
+	failing.Time = base.Add(time.Minute)
+	if err := service.Evaluate(failing); err != nil {
+		t.Fatal(err)
+	}
+	view := service.Snapshot()
+	if len(view.Active) != 1 || view.Active[0].RuleID != "data_collection_error" {
+		t.Fatalf("expected data_collection_error after For, got %+v", view.Active)
+	}
+
+	cfg.DataCollectionError.Enabled = false
+	if findings := EvaluateSnapshot(failing, cfg); len(findings) != 0 {
+		t.Fatalf("disabled data_collection_error must not produce findings: %+v", findings)
+	}
+	found := false
+	for _, rule := range RuleViews(cfg) {
+		if rule.ID == "data_collection_error" {
+			found = true
+			if rule.Enabled || rule.Name == "" {
+				t.Fatalf("unexpected rule view: %+v", rule)
+			}
+		}
+	}
+	if !found {
+		t.Fatal("data_collection_error missing from RuleViews")
 	}
 }

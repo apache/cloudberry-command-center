@@ -85,7 +85,7 @@ var ruleCatalog = map[string]ruleMetadata{
 
 var ruleOrder = []string{
 	"segment_down", "mirror_not_in_sync", "xid_age_high", "replication_lag", "cluster_unbalanced", "query_long_running",
-	"query_spill_large", "blocked_session", "host_cpu_high", "host_memory_high",
+	"query_spill_large", "blocked_session", "host_cpu_high", "host_memory_high", "data_collection_error",
 }
 
 func ruleConfig(cfg config.AlertsConfig, id string) config.AlertRuleConfig {
@@ -110,6 +110,8 @@ func ruleConfig(cfg config.AlertsConfig, id string) config.AlertRuleConfig {
 		return cfg.HostCPUHigh
 	case "host_memory_high":
 		return cfg.HostMemoryHigh
+	case "data_collection_error":
+		return cfg.DataCollectionError
 	}
 	return config.AlertRuleConfig{}
 }
@@ -335,16 +337,19 @@ func EvaluateSnapshot(snapshot Snapshot, cfg config.AlertsConfig) []Finding {
 			})
 		}
 	}
-	for _, dataErr := range snapshot.DataErrors {
-		findings = append(findings, Finding{
-			RuleID:      "data_collection_error",
-			Fingerprint: fmt.Sprintf("data_collection_error:source=%s", dataErr.Source),
-			Severity:    "warning",
-			Title:       fmt.Sprintf("Alert data source %s failed", dataErr.Source),
-			Detail:      dataErr.Message,
-			Target:      fmt.Sprintf("source=%s", dataErr.Source),
-			Value:       1,
-		})
+	if rule := cfg.DataCollectionError; rule.Enabled {
+		for _, dataErr := range snapshot.DataErrors {
+			findings = append(findings, Finding{
+				RuleID:      "data_collection_error",
+				Fingerprint: fmt.Sprintf("data_collection_error:source=%s", dataErr.Source),
+				Severity:    rule.Severity,
+				Title:       fmt.Sprintf("Alert data source %s failed", dataErr.Source),
+				Detail:      dataErr.Message,
+				Target:      fmt.Sprintf("source=%s", dataErr.Source),
+				Value:       1,
+				For:         rule.For,
+			})
+		}
 	}
 	return findings
 }
