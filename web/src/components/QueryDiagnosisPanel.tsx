@@ -96,7 +96,7 @@ export default function QueryDiagnosisPanel({
               </Space>
               <div style={{ marginTop: 8 }}>{finding.summary}</div>
               {finding.evidence.length > 0 && (
-                <ul style={{ marginTop: 8, marginBottom: 8 }}>
+                <ul className="query-diagnosis-evidence">
                   {finding.evidence.map((line) => (
                     <li key={line}>{line}</li>
                   ))}
