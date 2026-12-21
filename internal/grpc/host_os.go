@@ -17,6 +17,7 @@
 package grpc
 
 import (
+	"context"
 	"os"
 	"path/filepath"
 	"strconv"
@@ -84,7 +85,9 @@ func parseConfigValues(path string) map[string]string {
 	return result
 }
 
-func collectHostOSConfig() map[string]string {
+// collectHostOSConfig reads kernel, limit and disk settings. It is costly
+// (it scans /proc), so GetHostStat caches the result; see hostOSConfigTTL.
+func collectHostOSConfig(ctx context.Context) map[string]string {
 	values := make(map[string]string)
 	for key, path := range hostOSProcValues {
 		if value, ok := readOSValue(path); ok {
@@ -123,12 +126,12 @@ func collectHostOSConfig() map[string]string {
 		values["ntp.synchronized"] = "true"
 	}
 
-	collectPostgresLimitValues(values)
+	collectPostgresLimitValues(ctx, values)
 	collectDiskTuningValues(values)
 	return values
 }
 
-func collectPostgresLimitValues(values map[string]string) {
+func collectPostgresLimitValues(ctx context.Context, values map[string]string) {
 	entries, err := os.ReadDir("/proc")
 	if err != nil {
 		return
@@ -139,7 +142,10 @@ func collectPostgresLimitValues(values map[string]string) {
 		"nproc":  {"", ""},
 		"core":   {"", ""},
 	}
-	for _, entry := range entries {
+	for i, entry := range entries {
+		if i%256 == 0 && ctx.Err() != nil {
+			break
+		}
 		if !entry.IsDir() {
 			continue
 		}
