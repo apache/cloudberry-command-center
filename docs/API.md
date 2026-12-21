@@ -794,7 +794,7 @@ serialized using `protojson` with camelCase field names and zero-value fields in
 | `GET` | `/api/resource-manager` | Read `gp_resource_manager` from the active coordinator. Returns `{ "resourceManager": "queue" }`, `group`, or `group-v2`; returns HTTP 503 when detection fails. |
 | `GET` | `/api/sessions` | List sessions (same query params as CSV: `show_system`, `show_query_type`, `hide_empty_queries`, `page_size`, `page_token`, `sort`, `filter_*`) |
 | `GET` | `/api/session/{sess_id}` | Get a single session by session ID |
-| `GET` | `/api/queries` | List queries (query params: `page_size`, `page_token`, `sort`, `filter_*`) |
+| `GET` | `/api/queries` | List currently running queries (SUBMIT/START/CANCELLING only; query params: `page_size`, `page_token`, `sort`, `filter_*`) |
 | `GET` | `/api/query/{ssid}/{ccnt}` | Get a single query by SSID and CCNT |
 | `GET` | `/api/query/{ssid}/{ccnt}/running-metrics` | Get procfs runtime metrics matrix cells for a query. Returns `cellMetrics[]` with `sliceId`, `segindex`, and `runtimeMetrics` (`utime`, `stime`, `vmPeak`, `vmRss`, `state`, `procIo`, `procSpill`), plus `skew` and `dataQuality`. Idle cells can be rendered separately using `runtimeMetrics.state == "idle"`. |
 | `GET` | `/api/hosts/running-queries` | Get aggregated host-level statistics for all hosts with running queries. Returns `hosts[]` with `hostName`, `segindex[]`, `activeQueries`, `activeSlices`, `cpuUsage`, `memoryUsage`, `diskUsage`, `spillBytes`, `skew`, `dataQuality`, `avg5`, `diskReads`, `diskWrites`, `totalSessions`. |

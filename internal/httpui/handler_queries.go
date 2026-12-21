@@ -72,6 +72,9 @@ func (s *Server) handleGetQueries(w http.ResponseWriter, r *http.Request) {
 	// Convert to the format expected by the frontend.
 	queries := make([]map[string]interface{}, 0, len(resp.SessionsState))
 	for _, sessionState := range resp.SessionsState {
+		if !isRunningQueryStatus(sessionState.GetRunningQueryStatus()) {
+			continue
+		}
 		// For queries, we're interested in the running query info.
 		if sessionState.RunningQueryInfo == nil || sessionState.RunningQuery == nil {
 			continue
@@ -123,6 +126,21 @@ func (s *Server) handleGetQueries(w http.ResponseWriter, r *http.Request) {
 	}
 
 	writeJSON(w, http.StatusOK, response)
+}
+
+// isRunningQueryStatus limits the Queries page to queries that are still
+// executing. GetGPQueries walks the running-query storage, which can retain
+// the last completed query for a session; those rows must not be presented as
+// running or expose a terminate action.
+func isRunningQueryStatus(status pbc.QueryStatus) bool {
+	switch status {
+	case pbc.QueryStatus_QUERY_STATUS_SUBMIT,
+		pbc.QueryStatus_QUERY_STATUS_START,
+		pbc.QueryStatus_QUERY_STATUS_CANCELLING:
+		return true
+	default:
+		return false
+	}
 }
 
 // convertNetworkStat converts a proto NetworkStat to a map.
