@@ -29,6 +29,10 @@ const (
 	CookieSecureNever  = "never"
 )
 
+// DefaultSessionRevalidateInterval is how often a live session's database role
+// is re-checked when auth.session_revalidate_interval is not set.
+const DefaultSessionRevalidateInterval = 5 * time.Minute
+
 // AuthConfig controls the first authentication/authorization slice. Users log
 // in with a Cloudberry database role; role membership maps to UI permissions.
 type AuthConfig struct {
@@ -39,22 +43,27 @@ type AuthConfig struct {
 	// CookieSecure controls the session cookie Secure attribute: "auto" sets it
 	// only when the request arrived over TLS, "always" sets it unconditionally
 	// (use behind a TLS-terminating proxy), "never" never sets it.
-	CookieSecure  string   `config:"cookie_secure" yaml:"cookie_secure" json:"cookieSecure"`
-	AdminRoles    []string `config:"admin_roles" yaml:"admin_roles" json:"adminRoles"`
-	OperatorRoles []string `config:"operator_roles" yaml:"operator_roles" json:"operatorRoles"`
-	AuditLogFile  string   `config:"audit_log_file" yaml:"audit_log_file" json:"-"`
-	AuditLogLimit int      `config:"audit_log_limit" yaml:"audit_log_limit" json:"auditLogLimit"`
+	CookieSecure string `config:"cookie_secure" yaml:"cookie_secure" json:"cookieSecure"`
+	// SessionRevalidateInterval is how long a session's role and login ability
+	// are trusted before they are re-checked against the database. Mutating
+	// requests always re-check.
+	SessionRevalidateInterval time.Duration `config:"session_revalidate_interval" yaml:"session_revalidate_interval" json:"sessionRevalidateInterval"`
+	AdminRoles                []string      `config:"admin_roles" yaml:"admin_roles" json:"adminRoles"`
+	OperatorRoles             []string      `config:"operator_roles" yaml:"operator_roles" json:"operatorRoles"`
+	AuditLogFile              string        `config:"audit_log_file" yaml:"audit_log_file" json:"-"`
+	AuditLogLimit             int           `config:"audit_log_limit" yaml:"audit_log_limit" json:"auditLogLimit"`
 }
 
 func DefaultAuthConfig() AuthConfig {
 	return AuthConfig{
-		Enabled:       true,
-		SessionTTL:    12 * time.Hour,
-		CookieName:    "cc_session",
-		CookieSecure:  CookieSecureAuto,
-		AdminRoles:    []string{"gpadmin"},
-		OperatorRoles: nil,
-		AuditLogLimit: 1000,
+		Enabled:                   true,
+		SessionTTL:                12 * time.Hour,
+		CookieName:                "cc_session",
+		CookieSecure:              CookieSecureAuto,
+		SessionRevalidateInterval: DefaultSessionRevalidateInterval,
+		AdminRoles:                []string{"gpadmin"},
+		OperatorRoles:             nil,
+		AuditLogLimit:             1000,
 	}
 }
 

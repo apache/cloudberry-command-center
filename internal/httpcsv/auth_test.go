@@ -95,3 +95,22 @@ func TestWithSessionAuth(t *testing.T) {
 		})
 	}
 }
+
+func TestWithSessionAuthRejectsRevokedSession(t *testing.T) {
+	manager := authn.NewManager("csv-test-secret", time.Hour)
+	handler := WithSessionAuth(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		_, _ = w.Write([]byte("ok"))
+	}), manager, "cc_session")
+	token, err := manager.Issue("viewer", authn.RoleBasic)
+	if err != nil {
+		t.Fatal(err)
+	}
+	manager.RevokeToken(token)
+	req := httptest.NewRequest(http.MethodGet, "/csv/sessions", nil)
+	req.Header.Set("Authorization", "Bearer "+token)
+	rec := httptest.NewRecorder()
+	handler.ServeHTTP(rec, req)
+	if rec.Code != http.StatusUnauthorized {
+		t.Fatalf("status = %d, want 401 after logout", rec.Code)
+	}
+}
