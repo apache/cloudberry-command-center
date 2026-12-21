@@ -29,6 +29,8 @@ func TestEvaluateSnapshotBuiltInRules(t *testing.T) {
 		Segments: []SegmentSample{
 			{DBID: 1, Content: 0, Role: "p", PreferredRole: "p", Status: "u", Mode: "s", Hostname: "sdw1"},
 			{DBID: 2, Content: 0, Role: "m", PreferredRole: "m", Status: "d", Mode: "n", Hostname: "sdw2"},
+			{DBID: 3, Content: 1, Role: "p", PreferredRole: "p", Status: "u", Mode: "n", Hostname: "sdw1"},
+			{DBID: 4, Content: 1, Role: "m", PreferredRole: "m", Status: "u", Mode: "n", Hostname: "sdw2"},
 		},
 		Queries: []QuerySample{{
 			SessID: 10, SSID: 42, CCNT: 1, User: "gpadmin", Database: "postgres",
@@ -106,5 +108,59 @@ func TestEvaluateXIDAlertUsesMXIDRisk(t *testing.T) {
 	}
 	if !strings.Contains(findings[0].Detail, "mxid_age=1200000000") {
 		t.Fatalf("detail should include the MXID age: %q", findings[0].Detail)
+	}
+}
+
+func segmentFindings(findings []Finding) map[string][]string {
+	got := make(map[string][]string)
+	for _, finding := range findings {
+		got[finding.RuleID] = append(got[finding.RuleID], finding.Fingerprint)
+	}
+	return got
+}
+
+func TestSegmentPairRulesOneFindingPerContent(t *testing.T) {
+	cfg := config.DefaultAlertsConfig()
+	snapshot := Snapshot{Segments: []SegmentSample{
+		{DBID: 1, Content: -1, Role: "p", PreferredRole: "p", Status: "u", Mode: "n", Hostname: "cdw"},
+		// content 0: in sync, balanced.
+		{DBID: 2, Content: 0, Role: "p", PreferredRole: "p", Status: "u", Mode: "s", Hostname: "sdw1"},
+		{DBID: 3, Content: 0, Role: "m", PreferredRole: "m", Status: "u", Mode: "s", Hostname: "sdw2"},
+		// content 1: failed over and resyncing, both rows up.
+		{DBID: 4, Content: 1, Role: "m", PreferredRole: "p", Status: "u", Mode: "n", Hostname: "sdw1"},
+		{DBID: 5, Content: 1, Role: "p", PreferredRole: "m", Status: "u", Mode: "n", Hostname: "sdw2"},
+		// content 2: mirror down; covered by segment_down.
+		{DBID: 6, Content: 2, Role: "p", PreferredRole: "p", Status: "u", Mode: "n", Hostname: "sdw1"},
+		{DBID: 7, Content: 2, Role: "m", PreferredRole: "m", Status: "d", Mode: "n", Hostname: "sdw2"},
+	}}
+	got := segmentFindings(EvaluateSnapshot(snapshot, cfg))
+	if want := []string{"segment_down:dbid=7"}; len(got["segment_down"]) != 1 || got["segment_down"][0] != want[0] {
+		t.Fatalf("segment_down = %v, want %v", got["segment_down"], want)
+	}
+	if len(got["mirror_not_in_sync"]) != 1 || got["mirror_not_in_sync"][0] != "mirror_not_in_sync:content=1" {
+		t.Fatalf("mirror_not_in_sync = %v, want only content=1", got["mirror_not_in_sync"])
+	}
+	if len(got["cluster_unbalanced"]) != 1 || got["cluster_unbalanced"][0] != "cluster_unbalanced:content=1" {
+		t.Fatalf("cluster_unbalanced = %v, want only content=1", got["cluster_unbalanced"])
+	}
+
+	// With segment_down disabled, the down mirror is reported as out of sync.
+	cfg.SegmentDown.Enabled = false
+	got = segmentFindings(EvaluateSnapshot(snapshot, cfg))
+	if len(got["mirror_not_in_sync"]) != 2 {
+		t.Fatalf("mirror_not_in_sync = %v, want content=1 and content=2", got["mirror_not_in_sync"])
+	}
+}
+
+func TestSegmentPairRulesSkipMirrorlessCluster(t *testing.T) {
+	cfg := config.DefaultAlertsConfig()
+	// A mirrorless cluster reports mode n for every primary.
+	snapshot := Snapshot{Segments: []SegmentSample{
+		{DBID: 1, Content: -1, Role: "p", PreferredRole: "p", Status: "u", Mode: "n", Hostname: "cdw"},
+		{DBID: 2, Content: 0, Role: "p", PreferredRole: "p", Status: "u", Mode: "n", Hostname: "sdw1"},
+		{DBID: 3, Content: 1, Role: "p", PreferredRole: "p", Status: "u", Mode: "n", Hostname: "sdw2"},
+	}}
+	if findings := EvaluateSnapshot(snapshot, cfg); len(findings) != 0 {
+		t.Fatalf("mirrorless cluster must not raise pair alerts: %+v", findings)
 	}
 }
