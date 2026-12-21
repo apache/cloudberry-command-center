@@ -120,6 +120,8 @@ func alertRuleCounts(cfg config.AlertsConfig) (total int, enabled int) {
 	rules := []config.AlertRuleConfig{
 		cfg.SegmentDown,
 		cfg.MirrorNotInSync,
+		cfg.XIDAgeHigh,
+		cfg.ReplicationLag,
 		cfg.ClusterUnbalanced,
 		cfg.QueryLongRunning,
 		cfg.QuerySpillLarge,

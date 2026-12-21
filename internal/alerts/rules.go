@@ -38,6 +38,16 @@ var ruleCatalog = map[string]ruleMetadata{
 		Name:        "Mirror not in sync",
 		Description: "A primary/mirror segment is not in synchronized mode (mode != s).",
 	},
+	"xid_age_high": {
+		Name:        "XID age approaching wraparound",
+		Description: "The worst database XID age across the coordinator and segments is at or above the threshold percent of the XID wraparound limit.",
+		Unit:        "percent",
+	},
+	"replication_lag": {
+		Name:        "Mirror replication lag high",
+		Description: "A primary/mirror WAL stream has write/flush/replay lag at or above the threshold seconds.",
+		Unit:        "seconds",
+	},
 	"cluster_unbalanced": {
 		Name:        "Cluster unbalanced",
 		Description: "A segment is running in a role other than its preferred role.",
@@ -70,7 +80,7 @@ var ruleCatalog = map[string]ruleMetadata{
 }
 
 var ruleOrder = []string{
-	"segment_down", "mirror_not_in_sync", "cluster_unbalanced", "query_long_running",
+	"segment_down", "mirror_not_in_sync", "xid_age_high", "replication_lag", "cluster_unbalanced", "query_long_running",
 	"query_spill_large", "blocked_session", "host_cpu_high", "host_memory_high",
 }
 
@@ -80,6 +90,10 @@ func ruleConfig(cfg config.AlertsConfig, id string) config.AlertRuleConfig {
 		return cfg.SegmentDown
 	case "mirror_not_in_sync":
 		return cfg.MirrorNotInSync
+	case "xid_age_high":
+		return cfg.XIDAgeHigh
+	case "replication_lag":
+		return cfg.ReplicationLag
 	case "cluster_unbalanced":
 		return cfg.ClusterUnbalanced
 	case "query_long_running":
@@ -166,6 +180,50 @@ func EvaluateSnapshot(snapshot Snapshot, cfg config.AlertsConfig) []Finding {
 				Detail:      fmt.Sprintf("host=%s port=%d", segment.Hostname, segment.Port),
 				Target:      fmt.Sprintf("content=%d role=%s preferred=%s", segment.Content, segment.Role, segment.PreferredRole),
 				Value:       1,
+				For:         rule.For,
+			})
+		}
+	}
+
+	if rule := cfg.XIDAgeHigh; rule.Enabled && rule.Threshold > 0 {
+		for _, db := range snapshot.XIDAge {
+			if db.WraparoundPercent < rule.Threshold {
+				continue
+			}
+			findings = append(findings, Finding{
+				RuleID:      "xid_age_high",
+				Fingerprint: fmt.Sprintf("xid_age_high:database=%s", db.Database),
+				Severity:    rule.Severity,
+				Title:       fmt.Sprintf("Database %s XID age %.2f%% of wraparound", db.Database, db.WraparoundPercent),
+				Detail:      fmt.Sprintf("age=%d transactions", db.XIDAge),
+				Target:      fmt.Sprintf("database=%s", db.Database),
+				Value:       db.WraparoundPercent,
+				Threshold:   rule.Threshold,
+				Unit:        "percent",
+				For:         rule.For,
+			})
+		}
+	}
+
+	if rule := cfg.ReplicationLag; rule.Enabled && rule.Threshold > 0 {
+		for _, stream := range snapshot.Replication {
+			if !stream.HasLag || stream.LagSeconds < rule.Threshold {
+				continue
+			}
+			label := fmt.Sprintf("Content %d", stream.Content)
+			if stream.Content < 0 {
+				label = "Coordinator standby"
+			}
+			findings = append(findings, Finding{
+				RuleID:      "replication_lag",
+				Fingerprint: fmt.Sprintf("replication_lag:content=%d", stream.Content),
+				Severity:    rule.Severity,
+				Title:       fmt.Sprintf("%s replication lag %s", label, formatDuration(stream.LagSeconds)),
+				Detail:      fmt.Sprintf("primary=%s mirror=%s state=%s sync_state=%s", stream.PrimaryHost, stream.MirrorHost, stream.State, stream.SyncState),
+				Target:      fmt.Sprintf("content=%d primary=%s mirror=%s", stream.Content, stream.PrimaryHost, stream.MirrorHost),
+				Value:       stream.LagSeconds,
+				Threshold:   rule.Threshold,
+				Unit:        "seconds",
 				For:         rule.For,
 			})
 		}

@@ -27,6 +27,7 @@ import { useTheme } from "../contexts/ThemeContext";
 import {
   getAlerts,
   getClusterHealth,
+  getClusterXIDAge,
   getLocks,
   getMetricsTrend,
   getSessionStats,
@@ -35,6 +36,7 @@ import {
   type AlertsResponse,
   type WorkloadQueuesResponse,
   type WorkloadRulesResponse,
+  type XIDAgeResponse,
 } from "../api/client";
 import ErrorAlert from "../components/ErrorAlert";
 import DashboardFlow from "../components/DashboardFlow";
@@ -85,10 +87,12 @@ function DashboardGuardrails({
   alerts,
   rules,
   queues,
+  xidAge,
 }: {
   alerts?: AlertsResponse | null;
   rules?: WorkloadRulesResponse | null;
   queues?: WorkloadQueuesResponse | null;
+  xidAge?: XIDAgeResponse | null;
 }) {
   const { mode } = useTheme();
   const colors = getColors(mode);
@@ -132,17 +136,36 @@ function DashboardGuardrails({
   const queueDetail = queues?.supported
     ? `${queues.mode} mode · ${queueWaiters ?? 0} waiters`
     : queues?.message ?? "Resource queue information is unavailable";
+  const xidPercent = xidAge?.maxWraparoundPercent;
+  const xidTone = xidPercent === undefined
+    ? colors.textSecondary
+    : xidPercent >= 50
+      ? colors.red
+      : xidPercent >= 25
+        ? colors.yellow
+        : colors.green;
+  const xidValue = xidPercent === undefined
+    ? "—"
+    : xidPercent === 0
+      ? "0%"
+      : xidPercent < 0.001
+        ? `${xidPercent.toFixed(6)}%`
+        : `${xidPercent.toFixed(2)}%`;
+  const xidDetail = xidAge
+    ? `max age ${xidAge.maxXidAge.toLocaleString()} · ${plural(xidAge.databases.length, "database")}`
+    : "Loading XID age";
 
   return (
     <Card
       size="small"
       title={<Space size={8}><SafetyCertificateOutlined style={{ color: colors.textSecondary }} />Guardrails</Space>}
-      extra={<span style={{ fontSize: 11, color: colors.textSecondary }}>Alerts · workload rules · resource queues</span>}
+      extra={<span style={{ fontSize: 11, color: colors.textSecondary }}>Alerts · workload rules · resource queues · XID</span>}
     >
       <div className="dashboard-guardrails-grid">
         <GuardrailCard to="/alerts" title="Alerts" value={alertValue} detail={alertDetail} tone={alertTone} />
         <GuardrailCard to="/workload-rules" title="Workload rules" value={ruleValue} detail={ruleDetail} tone={ruleTone} />
         <GuardrailCard to="/resource-groups" title="Resource queues" value={queueValue} detail={queueDetail} tone={queueTone} />
+        <GuardrailCard to="/cluster?tab=xid" title="XID age" value={xidValue} detail={xidDetail} tone={xidTone} />
       </div>
     </Card>
   );
@@ -159,6 +182,7 @@ export default function DashboardPage() {
   const alertsApi = useApi(() => getAlerts(), []);
   const rulesApi = useApi(() => getWorkloadRules(), []);
   const queuesApi = useApi(() => getWorkloadQueues(), []);
+  const xidAgeApi = useApi(() => getClusterXIDAge(), []);
 
   const refreshAll = () => {
     healthApi.refresh();
@@ -168,6 +192,7 @@ export default function DashboardPage() {
     alertsApi.refresh();
     rulesApi.refresh();
     queuesApi.refresh();
+    xidAgeApi.refresh();
   };
 
   useLiveRefresh(refreshAll);
@@ -237,9 +262,9 @@ export default function DashboardPage() {
     { to: "/alerts", label: "Active alerts", value: activeAlerts },
   ];
 
-  const initialLoading = [healthApi, trendsApi, sessionsApi, locksApi, alertsApi, rulesApi, queuesApi]
+  const initialLoading = [healthApi, trendsApi, sessionsApi, locksApi, alertsApi, rulesApi, queuesApi, xidAgeApi]
     .some((api) => api.loading && !api.data);
-  const error = healthApi.error ?? trendsApi.error ?? sessionsApi.error ?? locksApi.error ?? alertsApi.error ?? rulesApi.error ?? queuesApi.error;
+  const error = healthApi.error ?? trendsApi.error ?? sessionsApi.error ?? locksApi.error ?? alertsApi.error ?? rulesApi.error ?? queuesApi.error ?? xidAgeApi.error;
 
   return (
     <div>
@@ -276,7 +301,7 @@ export default function DashboardPage() {
         onRefresh={refreshAll}
       />
 
-      <DashboardGuardrails alerts={alertsApi.data} rules={rulesApi.data} queues={queuesApi.data} />
+      <DashboardGuardrails alerts={alertsApi.data} rules={rulesApi.data} queues={queuesApi.data} xidAge={xidAgeApi.data} />
 
     </div>
   );

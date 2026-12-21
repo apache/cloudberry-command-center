@@ -43,10 +43,12 @@ func gatherAlertSnapshot(ctx context.Context, grpcServer interface {
 }) (alerts.Snapshot, error) {
 	now := time.Now()
 	snapshot := alerts.Snapshot{
-		Time:     now,
-		Segments: make([]alerts.SegmentSample, 0),
-		Queries:  make([]alerts.QuerySample, 0),
-		Hosts:    make([]alerts.HostSample, 0),
+		Time:        now,
+		Segments:    make([]alerts.SegmentSample, 0),
+		Queries:     make([]alerts.QuerySample, 0),
+		Hosts:       make([]alerts.HostSample, 0),
+		XIDAge:      make([]alerts.XIDAgeSample, 0),
+		Replication: make([]alerts.ReplicationSample, 0),
 	}
 
 	segmentConfig, err := gp.GetSegmentConfig(ctx, time.Minute)
@@ -136,6 +138,42 @@ func gatherAlertSnapshot(ctx context.Context, grpcServer interface {
 				MemoryPercent: memoryPercent,
 			})
 		}
+	}
+
+	xidReport, xidErr := gp.GetClusterXIDAge(ctx, 30*time.Second)
+	if xidErr != nil {
+		return alerts.Snapshot{}, fmt.Errorf("get cluster XID age: %w", xidErr)
+	}
+	for _, database := range xidReport.Databases {
+		snapshot.XIDAge = append(snapshot.XIDAge, alerts.XIDAgeSample{
+			Database:          database.Database,
+			XIDAge:            database.XIDAge,
+			WraparoundPercent: database.WraparoundPct,
+		})
+	}
+
+	replication, replErr := gp.GetClusterReplication(ctx, 10*time.Second)
+	if replErr != nil {
+		return alerts.Snapshot{}, fmt.Errorf("get cluster replication: %w", replErr)
+	}
+	for _, stream := range replication.Streams {
+		lag := 0.0
+		hasLag := false
+		for _, candidate := range []*float64{stream.WriteLagSeconds, stream.FlushLagSeconds, stream.ReplayLagSeconds} {
+			if candidate != nil && (!hasLag || *candidate > lag) {
+				lag = *candidate
+				hasLag = true
+			}
+		}
+		snapshot.Replication = append(snapshot.Replication, alerts.ReplicationSample{
+			Content:     stream.Content,
+			PrimaryHost: stream.PrimaryHost,
+			MirrorHost:  stream.MirrorHost,
+			State:       stream.State,
+			SyncState:   stream.SyncState,
+			LagSeconds:  lag,
+			HasLag:      hasLag,
+		})
 	}
 	return snapshot, nil
 }

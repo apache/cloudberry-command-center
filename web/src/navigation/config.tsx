@@ -26,6 +26,7 @@ import {
   AlertOutlined,
   DatabaseOutlined,
   SettingOutlined,
+  ToolOutlined,
 } from "@ant-design/icons";
 import { NavigationConfig } from "./types";
 
@@ -164,6 +165,12 @@ export const navigationConfig: NavigationConfig = {
           label: "Cluster",
           icon: <ClusterOutlined />,
           path: "/cluster",
+        },
+        {
+          key: "maintenance",
+          label: "Maintenance",
+          icon: <ToolOutlined />,
+          path: "/maintenance",
         },
         {
           key: "configuration",

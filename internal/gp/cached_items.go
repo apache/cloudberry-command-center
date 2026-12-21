@@ -98,6 +98,9 @@ const (
 	VersionConfig             = "VersionConfig"
 	ExtensionsConfig          = "ExtensionsConfig"
 	AvailableExtensionsConfig = "AvailableExtensionsConfig"
+	XIDAgeConfig              = "XIDAgeConfig"
+	ReplicationConfig         = "ReplicationConfig"
+	VacuumProgressConfig      = "VacuumProgressConfig"
 )
 
 const (

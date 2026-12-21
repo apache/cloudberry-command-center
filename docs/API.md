@@ -804,6 +804,9 @@ serialized using `protojson` with camelCase field names and zero-value fields in
 | `GET` | `/api/extensions` | List installed extensions (optional `database_name` param) plus the `available[]` installable extension catalog |
 | `GET` | `/api/databases` | List available databases |
 | `GET` | `/api/settings` | Read-only effective Command Center configuration snapshot. Requires the admin role when authentication is enabled. |
+| `GET` | `/api/cluster/xid-age` | Worst per-database XID/MXID age across the coordinator and all segments, plus wraparound percentage and remaining transactions. |
+| `GET` | `/api/cluster/replication` | Per-content primary/mirror WAL stream state, sync state/error, write/flush/replay lag, and LSN positions. |
+| `GET` | `/api/cluster/vacuum` | Current per-segment VACUUM progress, autovacuum worker count, and VACUUM backlog from the Recommendations snapshot. Add `?refresh=true` to force a recommendations rescan. |
 
 ### Settings Endpoint
 
@@ -856,8 +859,8 @@ key file paths.
     "alertsEnabled": true,
     "alertEvaluationSeconds": 15,
     "alertHistoryLimit": 500,
-    "alertRuleCount": 8,
-    "enabledAlertRuleCount": 8,
+    "alertRuleCount": 10,
+    "enabledAlertRuleCount": 10,
     "workloadRulesEnabled": true,
     "workloadRuleEvaluationSeconds": 15,
     "workloadRuleHistoryLimit": 200,
@@ -882,6 +885,19 @@ come from Go build metadata and may be empty for builds without VCS info.
 fields reflect the effective startup configuration. The `Settings` page in the
 UI renders this response as a read-only view; changing values requires editing
 `cloudberry-command-center.yaml` and restarting the service.
+
+### MPP Guardrail Endpoints
+
+| Method | Path | Description |
+|--------|------|-------------|
+| `GET` | `/api/cluster/xid-age` | `databases[]` entries have `database`, `xidAge`, `mxidAge`, `wraparoundPercent`, and `remaining`. The query unions the coordinator with `gp_dist_random('pg_database')`, so each database uses the worst age on any segment. All databases (including templates) are included; ages are cumulative, not time-window values. `wraparoundLimit` is `2147483647`. |
+| `GET` | `/api/cluster/replication` | `summary` contains `streams`, `streaming`, `synchronized`, `notSynchronized`, and `maxReplayLagSeconds`. Each `streams[]` entry has `content` (`-1` = coordinator standby), `primaryHost`, `mirrorHost`, `state`, `syncState`, `syncError`, `writeLagSeconds`, `flushLagSeconds`, `replayLagSeconds` (nullable), and `sentLsn`/`writeLsn`/`flushLsn`/`replayLsn`. |
+| `GET` | `/api/cluster/vacuum` | `progress[]` comes from `gp_dist_random('pg_stat_progress_vacuum')` and includes `segmentId`, `pid`, `database`, `relation`, `phase`, and heap-block/dead-tuple counters. `inProgress` and `autovacuumWorkers` are summary counts. `backlog[]` is the VACUUM subset of the Recommendations snapshot, with `backlogTotal`, `backlogFromCache`, and an optional non-fatal `backlogError`. |
+
+The XID and replication responses also feed built-in alert rules `xid_age_high`
+(threshold in percent of the wraparound limit, default 50) and
+`replication_lag` (threshold in seconds, default 60). Both are reported through
+the existing `/api/alerts` active/history/acknowledgement flow.
 
 ### Action Endpoints
 
