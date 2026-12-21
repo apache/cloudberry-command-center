@@ -169,7 +169,7 @@ function HostNode({ host, metric }: { host: HostGroup; metric?: MetricsTrendHost
         <span className="dashboard-host-metrics">
           {metric ? (
             <>
-              <span title="CPU usage">CPU <b>{formatPercent(metric.cpuUsage)}</b></span>
+              <span title="CPU usage">CPU <b>{formatPercent(metric.cpuUsage * 100)}</b></span>
               <span title="Memory usage">MEM <b>{memoryPct === null ? "—" : formatPercent(memoryPct)}</b></span>
               <span title="Active queries">Q <b>{Math.round(metric.activeQueries).toLocaleString()}</b></span>
             </>
@@ -220,7 +220,7 @@ function CoordinatorNode({ segment, standby, metric }: { segment: SegmentInfo; s
         <span className="dashboard-host-metrics">
           {metric ? (
             <>
-              <span title="CPU usage">CPU <b>{formatPercent(metric.cpuUsage)}</b></span>
+              <span title="CPU usage">CPU <b>{formatPercent(metric.cpuUsage * 100)}</b></span>
               <span title="Memory usage">MEM <b>{memoryPct === null ? "—" : formatPercent(memoryPct)}</b></span>
               <span title="Active queries">Q <b>{Math.round(metric.activeQueries).toLocaleString()}</b></span>
             </>

@@ -18,6 +18,7 @@ package httpui
 
 import (
 	"encoding/json"
+	"errors"
 	"net/http"
 
 	"google.golang.org/protobuf/encoding/protojson"
@@ -60,6 +61,10 @@ func writeJSONError(w http.ResponseWriter, status int, message string) {
 	writeJSON(w, status, map[string]string{"error": message})
 }
 
+// maxJSONBodyBytes caps every JSON request body so an unauthenticated client
+// cannot stream an arbitrarily large body into memory.
+const maxJSONBodyBytes = 1 << 20
+
 // decodeJSONBody decodes the request body into the given value.
 // Returns false and writes an error response if decoding fails.
 func decodeJSONBody(w http.ResponseWriter, r *http.Request, v any) bool {
@@ -67,7 +72,13 @@ func decodeJSONBody(w http.ResponseWriter, r *http.Request, v any) bool {
 		writeJSONError(w, http.StatusBadRequest, "request body is required")
 		return false
 	}
+	r.Body = http.MaxBytesReader(w, r.Body, maxJSONBodyBytes)
 	if err := json.NewDecoder(r.Body).Decode(v); err != nil {
+		var tooLarge *http.MaxBytesError
+		if errors.As(err, &tooLarge) {
+			writeJSONError(w, http.StatusRequestEntityTooLarge, "request body too large")
+			return false
+		}
 		writeJSONError(w, http.StatusBadRequest, "invalid JSON: "+err.Error())
 		return false
 	}

@@ -149,15 +149,7 @@ func gatherAlertSnapshot(ctx context.Context, grpcServer interface {
 		}
 		if latest != nil {
 			for _, host := range latest.Hosts {
-				memoryPercent := 0.0
-				if host.MemoryTotalBytes > 0 && host.MemoryUsage > 0 {
-					memoryPercent = float64(host.MemoryUsage) / float64(host.MemoryTotalBytes) * 100
-				}
-				snapshot.Hosts = append(snapshot.Hosts, alerts.HostSample{
-					Hostname:      host.HostName,
-					CPUPercent:    host.CPUUsage,
-					MemoryPercent: memoryPercent,
-				})
+				snapshot.Hosts = append(snapshot.Hosts, hostAlertSample(host))
 			}
 		}
 	}
@@ -248,4 +240,24 @@ func waitingDurationSeconds(info *pbc.SessionInfo, now time.Time) float64 {
 		return 0
 	}
 	return seconds
+}
+
+// hostAlertSample converts a trend host point into alert inputs in percent.
+//
+// CPUUsage is a 0..1 busy fraction from the agent, so it is scaled to percent
+// to match the host_cpu_high threshold. Memory uses MemTotal-MemAvailable from
+// the host rather than the summed RSS of query processes: RSS counts shared
+// buffers once per backend and routinely exceeds physical memory. Hosts whose
+// agent does not report MemAvailable get 0 so they never raise a false alert.
+func hostAlertSample(host storage.HostMetricPoint) alerts.HostSample {
+	memoryPercent := 0.0
+	if host.MemoryTotalBytes > 0 && host.MemoryAvailableBytes > 0 && host.MemoryAvailableBytes <= host.MemoryTotalBytes {
+		used := host.MemoryTotalBytes - host.MemoryAvailableBytes
+		memoryPercent = float64(used) / float64(host.MemoryTotalBytes) * 100
+	}
+	return alerts.HostSample{
+		Hostname:      host.HostName,
+		CPUPercent:    host.CPUUsage * 100,
+		MemoryPercent: memoryPercent,
+	}
 }

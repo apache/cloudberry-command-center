@@ -49,6 +49,10 @@ import {
 import ErrorAlert from "../components/ErrorAlert";
 import SessionStateBadge from "../components/SessionStateBadge";
 
+// Locks that are not tied to a database (transaction IDs, virtual XIDs and
+// shared catalogs) come back with an empty database name.
+const SHARED_LOCK_LABEL = "(cluster-wide)";
+
 const { Title, Text } = Typography;
 
 type LockRow = LockDetail & { rowKey: string };
@@ -90,7 +94,7 @@ export default function LocksPage() {
     () =>
       Array.from(new Set(locks.map((lock) => lock.database)))
         .sort()
-        .map((database) => ({ label: database, value: database })),
+        .map((database) => ({ label: database || SHARED_LOCK_LABEL, value: database })),
     [locks],
   );
   const modeOptions = useMemo(
@@ -261,6 +265,7 @@ export default function LocksPage() {
       title: "Database",
       dataIndex: "database",
       width: 130,
+      render: (database: string) => database || SHARED_LOCK_LABEL,
       sorter: (a: LockRow, b: LockRow) => a.database.localeCompare(b.database),
     },
     { title: "Segment", dataIndex: "segmentId", width: 90 },

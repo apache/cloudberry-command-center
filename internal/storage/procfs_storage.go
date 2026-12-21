@@ -101,9 +101,12 @@ type (
 		CPUUsage         float64
 		Filesystems      []HostFilesystem
 		MemoryTotalBytes uint64
-		SwapTotalBytes   uint64
-		PXF              *PXFServiceStatus
-		OSConfig         map[string]string
+		// MemoryAvailableBytes is MemAvailable from /proc/meminfo; 0 means the
+		// agent did not report it (older agent version).
+		MemoryAvailableBytes uint64
+		SwapTotalBytes       uint64
+		PXF                  *PXFServiceStatus
+		OSConfig             map[string]string
 	}
 
 	HostStatMap map[string]*HostStat

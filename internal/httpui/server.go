@@ -61,6 +61,7 @@ type Server struct {
 	sqlEditor             *sqleditor.Service
 	workloadRules         *workload.RuleService
 	settings              *settingsSnapshot
+	loginLimiter          *loginLimiter
 	startedAt             time.Time
 }
 
@@ -79,6 +80,7 @@ func NewServer(
 		clusterID:    clusterID,
 		startedAt:    time.Now(),
 		auditLog:     audit.NewLogger("", 1000),
+		loginLimiter: newLoginLimiter(),
 		resourceManager: func(ctx context.Context) (string, error) {
 			if grpcServer == nil {
 				return "", fmt.Errorf("coordinator service is not initialized")
@@ -191,5 +193,11 @@ func NewHTTPServer(addr string, server *Server) *http.Server {
 	if server.authEnabled() {
 		handler = server.authMiddleware(mux)
 	}
-	return &http.Server{Addr: addr, Handler: handler}
+	return &http.Server{
+		Addr:              addr,
+		Handler:           handler,
+		ReadHeaderTimeout: 10 * time.Second,
+		ReadTimeout:       60 * time.Second,
+		IdleTimeout:       120 * time.Second,
+	}
 }

@@ -134,6 +134,16 @@ func TestResolveLockedItemNames(t *testing.T) {
 	assert.Equal(t, "public.already_named", tree[0].Children[0].LockedItem)
 }
 
+func TestResolveLockedItemNamesFallsBackToSharedLocks(t *testing.T) {
+	tree := []*LockTreeNode{{Database: "ccdemo", LockedItem: "1262", Children: []*LockTreeNode{}}}
+	locks := []gp.LockDetail{
+		{Database: "", RelationOID: "1262", Schema: "pg_catalog", Relation: "pg_database"},
+	}
+
+	resolveLockedItemNames(tree, locks)
+	assert.Equal(t, "pg_catalog.pg_database", tree[0].LockedItem)
+}
+
 func TestGetLocksRequiresBackend(t *testing.T) {
 	s, mux := newTestMux()
 	rr := httptest.NewRecorder()

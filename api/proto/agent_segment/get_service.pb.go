@@ -461,9 +461,12 @@ type GetHostStatResponse struct {
 	// local PXF service actuator probe (http://127.0.0.1:5888 by default)
 	Pxf *PxfServiceStatus `protobuf:"bytes,6,opt,name=pxf,proto3" json:"pxf,omitempty"`
 	// read-only host OS configuration snapshot for Config Advisor
-	Os            *HostOSConfig `protobuf:"bytes,7,opt,name=os,proto3" json:"os,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	Os *HostOSConfig `protobuf:"bytes,7,opt,name=os,proto3" json:"os,omitempty"`
+	// MemAvailable from /proc/meminfo: memory the kernel can hand out without
+	// swapping (free + reclaimable page cache). 0 means not reported (older agent).
+	MemoryAvailableBytes uint64 `protobuf:"varint,8,opt,name=memory_available_bytes,json=memoryAvailableBytes,proto3" json:"memory_available_bytes,omitempty"`
+	unknownFields        protoimpl.UnknownFields
+	sizeCache            protoimpl.SizeCache
 }
 
 func (x *GetHostStatResponse) Reset() {
@@ -543,6 +546,13 @@ func (x *GetHostStatResponse) GetOs() *HostOSConfig {
 		return x.Os
 	}
 	return nil
+}
+
+func (x *GetHostStatResponse) GetMemoryAvailableBytes() uint64 {
+	if x != nil {
+		return x.MemoryAvailableBytes
+	}
+	return 0
 }
 
 type QueryData struct {
@@ -968,7 +978,7 @@ const file_api_proto_agent_segment_get_service_proto_rawDesc = "" +
 	"\x06values\x18\x01 \x03(\v2<.apache.cloudberry.commandcenter.v1.HostOSConfig.ValuesEntryR\x06values\x1a9\n" +
 	"\vValuesEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
-	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"\xe1\x03\n" +
+	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"\x97\x04\n" +
 	"\x13GetHostStatResponse\x12F\n" +
 	"\bload_avg\x18\x01 \x01(\v2+.apache.cloudberry.commandcenter.v1.LoadAvgR\aloadAvg\x12I\n" +
 	"\tcpu_usage\x18\x02 \x01(\v2,.apache.cloudberry.commandcenter.v1.CpuUsageR\bcpuUsage\x12U\n" +
@@ -976,7 +986,8 @@ const file_api_proto_agent_segment_get_service_proto_rawDesc = "" +
 	"\x12memory_total_bytes\x18\x04 \x01(\x04R\x10memoryTotalBytes\x12(\n" +
 	"\x10swap_total_bytes\x18\x05 \x01(\x04R\x0eswapTotalBytes\x12F\n" +
 	"\x03pxf\x18\x06 \x01(\v24.apache.cloudberry.commandcenter.v1.PxfServiceStatusR\x03pxf\x12@\n" +
-	"\x02os\x18\a \x01(\v20.apache.cloudberry.commandcenter.v1.HostOSConfigR\x02os\"\x90\x05\n" +
+	"\x02os\x18\a \x01(\v20.apache.cloudberry.commandcenter.v1.HostOSConfigR\x02os\x124\n" +
+	"\x16memory_available_bytes\x18\b \x01(\x04R\x14memoryAvailableBytes\"\x90\x05\n" +
 	"\tQueryData\x12R\n" +
 	"\fquery_status\x18\x01 \x01(\x0e2/.apache.cloudberry.commandcenter.v1.QueryStatusR\vqueryStatus\x12;\n" +
 	"\vquery_start\x18\x02 \x01(\v2\x1a.google.protobuf.TimestampR\n" +

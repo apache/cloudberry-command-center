@@ -41,11 +41,13 @@ type HostMetricPoint struct {
 	Avg5             float64 `json:"avg5"`
 	MemoryUsage      int64   `json:"memoryUsage"`
 	MemoryTotalBytes uint64  `json:"memoryTotalBytes"`
-	ActiveQueries    int64   `json:"activeQueries"`
-	ActiveSlices     int64   `json:"activeSlices"`
-	SpillBytes       int64   `json:"spillBytes"`
-	DiskReadBytes    int64   `json:"diskReadBytes"`
-	DiskWriteBytes   int64   `json:"diskWriteBytes"`
+	// MemoryAvailableBytes is the host's MemAvailable; 0 when not reported.
+	MemoryAvailableBytes uint64 `json:"memoryAvailableBytes"`
+	ActiveQueries        int64  `json:"activeQueries"`
+	ActiveSlices         int64  `json:"activeSlices"`
+	SpillBytes           int64  `json:"spillBytes"`
+	DiskReadBytes        int64  `json:"diskReadBytes"`
+	DiskWriteBytes       int64  `json:"diskWriteBytes"`
 }
 
 type MetricsTrendFrame struct {
@@ -101,8 +103,10 @@ func (p *ProcfsStorage) GetMetricsTrend(from, to time.Time) (*MetricsTrendReport
 		cpuMax := 0.0
 		for _, host := range hosts {
 			hostMemoryTotal := uint64(0)
+			hostMemoryAvailable := uint64(0)
 			if hostStat := current.hostStat[host.HostName]; hostStat != nil {
 				hostMemoryTotal = hostStat.MemoryTotalBytes
+				hostMemoryAvailable = hostStat.MemoryAvailableBytes
 			}
 			memoryTotal += hostMemoryTotal
 			cpuSum += host.CPUUsage
@@ -114,17 +118,18 @@ func (p *ProcfsStorage) GetMetricsTrend(from, to time.Time) (*MetricsTrendReport
 			frame.Cluster.DiskReadBytes += host.DiskReads
 			frame.Cluster.DiskWriteBytes += host.DiskWrites
 			frame.Hosts = append(frame.Hosts, HostMetricPoint{
-				HostName:         host.HostName,
-				Segindex:         host.Segindex,
-				CPUUsage:         host.CPUUsage,
-				Avg5:             host.Avg5,
-				MemoryUsage:      host.MemoryUsage,
-				MemoryTotalBytes: hostMemoryTotal,
-				ActiveQueries:    host.ActiveQueries,
-				ActiveSlices:     host.ActiveSlices,
-				SpillBytes:       host.SpillBytes,
-				DiskReadBytes:    host.DiskReads,
-				DiskWriteBytes:   host.DiskWrites,
+				HostName:             host.HostName,
+				Segindex:             host.Segindex,
+				CPUUsage:             host.CPUUsage,
+				Avg5:                 host.Avg5,
+				MemoryUsage:          host.MemoryUsage,
+				MemoryTotalBytes:     hostMemoryTotal,
+				MemoryAvailableBytes: hostMemoryAvailable,
+				ActiveQueries:        host.ActiveQueries,
+				ActiveSlices:         host.ActiveSlices,
+				SpillBytes:           host.SpillBytes,
+				DiskReadBytes:        host.DiskReads,
+				DiskWriteBytes:       host.DiskWrites,
 			})
 			hostSet[host.HostName] = struct{}{}
 		}

@@ -105,7 +105,8 @@ function aggregateFrames(frames: MetricsTrendFrame[]): SegmentTrendPoint[] {
     }
     const memoryUsed = sum(hosts.map((host) => host.memoryUsage));
     const memoryTotal = sum(hosts.map((host) => host.memoryTotalBytes));
-    const cpuValues = hosts.map((host) => host.cpuUsage);
+    // cpuUsage is a 0..1 busy fraction from the agent; charts plot percent.
+    const cpuValues = hosts.map((host) => host.cpuUsage * 100);
     return {
       time: frame.time,
       hostCount: new Set(hosts.map((host) => host.hostName)).size,

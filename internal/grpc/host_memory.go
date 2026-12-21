@@ -22,7 +22,15 @@ import (
 	"strings"
 )
 
-func parseMemInfo(data string) (memoryTotalBytes, swapTotalBytes uint64) {
+// hostMemoryInfo holds the /proc/meminfo values reported to the coordinator.
+type hostMemoryInfo struct {
+	TotalBytes     uint64
+	AvailableBytes uint64
+	SwapTotalBytes uint64
+}
+
+func parseMemInfo(data string) hostMemoryInfo {
+	var info hostMemoryInfo
 	for _, line := range strings.Split(data, "\n") {
 		fields := strings.Fields(line)
 		if len(fields) < 2 {
@@ -34,18 +42,20 @@ func parseMemInfo(data string) (memoryTotalBytes, swapTotalBytes uint64) {
 		}
 		switch fields[0] {
 		case "MemTotal:":
-			memoryTotalBytes = value * 1024
+			info.TotalBytes = value * 1024
+		case "MemAvailable:":
+			info.AvailableBytes = value * 1024
 		case "SwapTotal:":
-			swapTotalBytes = value * 1024
+			info.SwapTotalBytes = value * 1024
 		}
 	}
-	return memoryTotalBytes, swapTotalBytes
+	return info
 }
 
-func readHostMemoryInfo() (memoryTotalBytes, swapTotalBytes uint64) {
+func readHostMemoryInfo() hostMemoryInfo {
 	data, err := os.ReadFile("/proc/meminfo")
 	if err != nil {
-		return 0, 0
+		return hostMemoryInfo{}
 	}
 	return parseMemInfo(string(data))
 }

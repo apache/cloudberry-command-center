@@ -28,3 +28,22 @@ func TestCPUUsage(t *testing.T) {
 	assert.Equal(t, 0.75, cpuUsage(procfs.CPUStat{User: 30, System: 45, Idle: 25}))
 	assert.Equal(t, 0.5, cpuUsage(procfs.CPUStat{User: 25, System: 25, Idle: 40, Iowait: 10}))
 }
+
+func TestCPUUsageBetweenUsesDelta(t *testing.T) {
+	// Since boot the host was mostly idle (10% busy), but during the last
+	// interval it was 90% busy: the delta must report the recent value.
+	prev := procfs.CPUStat{User: 1000, Idle: 9000}
+	cur := procfs.CPUStat{User: 1090, Idle: 9010}
+	assert.InDelta(t, 0.9, cpuUsageBetween(prev, cur), 1e-9)
+	assert.InDelta(t, 0.1, cpuUsage(prev), 1e-9)
+	// No elapsed ticks falls back to the cumulative value instead of NaN.
+	assert.InDelta(t, cpuUsage(cur), cpuUsageBetween(cur, cur), 1e-9)
+}
+
+func TestCurrentCPUUsageKeepsPreviousSample(t *testing.T) {
+	server := &GetQueryInfoServer{}
+	first := procfs.CPUStat{User: 100, Idle: 900}
+	assert.InDelta(t, 0.1, server.currentCPUUsage(first), 1e-9)
+	second := procfs.CPUStat{User: 150, Idle: 950}
+	assert.InDelta(t, 0.5, server.currentCPUUsage(second), 1e-9)
+}

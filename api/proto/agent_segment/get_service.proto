@@ -92,6 +92,10 @@ message GetHostStatResponse {
 
     // read-only host OS configuration snapshot for Config Advisor
     HostOSConfig os = 7;
+
+    // MemAvailable from /proc/meminfo: memory the kernel can hand out without
+    // swapping (free + reclaimable page cache). 0 means not reported (older agent).
+    uint64 memory_available_bytes = 8;
 }    
 
 message QueryData {
