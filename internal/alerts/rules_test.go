@@ -17,6 +17,7 @@
 package alerts
 
 import (
+	"strings"
 	"testing"
 
 	"github.com/apache/cloudberry-command-center/internal/config"
@@ -82,5 +83,28 @@ func TestEvaluateXIDAndReplicationLagThresholds(t *testing.T) {
 	}
 	if got["xid_age_high"] != 1 || got["replication_lag"] != 1 {
 		t.Fatalf("unexpected findings: %+v", findings)
+	}
+}
+
+func TestEvaluateXIDAlertUsesMXIDRisk(t *testing.T) {
+	cfg := config.DefaultAlertsConfig()
+	cfg.XIDAgeHigh.Threshold = 50
+	snapshot := Snapshot{XIDAge: []XIDAgeSample{{
+		Database:              "postgres",
+		XIDAge:                1,
+		MXIDAge:               1200000000,
+		XIDWraparoundPercent:  0,
+		MXIDWraparoundPercent: 55.88,
+		WraparoundPercent:     55.88,
+	}}}
+	findings := EvaluateSnapshot(snapshot, cfg)
+	if len(findings) != 1 || findings[0].RuleID != "xid_age_high" {
+		t.Fatalf("expected an xid_age_high finding from MXID risk, got %+v", findings)
+	}
+	if !strings.Contains(findings[0].Title, "transaction ID age") {
+		t.Fatalf("title should not claim XID-only risk: %q", findings[0].Title)
+	}
+	if !strings.Contains(findings[0].Detail, "mxid_age=1200000000") {
+		t.Fatalf("detail should include the MXID age: %q", findings[0].Detail)
 	}
 }

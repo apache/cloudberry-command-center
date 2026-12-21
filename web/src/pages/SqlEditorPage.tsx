@@ -215,6 +215,15 @@ export default function SqlEditorPage() {
         <Alert type="warning" showIcon style={{ marginBottom: 16 }}
           message="SQL editor is disabled" description="Set sql_editor.enabled: true in the config and restart." />
       )}
+      {meta && (
+        <Alert
+          type="info"
+          showIcon
+          style={{ marginBottom: 16 }}
+          message="Statements run with the configured coordinator database account"
+          description={`UI roles gate editor access (allowed: ${meta.allowedRoles.join(", ") || "—"}) and write mode, but database object privileges come from coordinator_connection.user. Read and write statements are recorded in the Audit Log.`}
+        />
+      )}
 
       <Card style={{ marginBottom: 16 }}>
         <Space wrap style={{ marginBottom: 12 }}>

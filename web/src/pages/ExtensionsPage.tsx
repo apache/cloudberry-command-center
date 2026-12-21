@@ -22,6 +22,7 @@ import {
   ReloadOutlined,
   CheckCircleOutlined,
   ExclamationCircleOutlined,
+  QuestionCircleOutlined,
   SearchOutlined,
 } from "@ant-design/icons";
 import { Link } from "react-router-dom";
@@ -55,6 +56,7 @@ export default function ExtensionsPage() {
   const consistency = useApi(() => getExtensionConsistency(), []);
 
   const allDatabaseExtensions: DatabaseExtensionsInfo[] = extensions.data?.databases ?? [];
+  const failedDatabaseExtensions = allDatabaseExtensions.filter((db) => db.error);
   const visibleDatabaseExtensions = selectedDb
     ? allDatabaseExtensions.filter((db) => db.databaseName === selectedDb)
     : allDatabaseExtensions;
@@ -126,14 +128,18 @@ export default function ExtensionsPage() {
       dataIndex: "isConsistent",
       key: "isConsistent",
       width: 120,
-      render: (consistent: boolean) =>
-        consistent ? (
+      render: (_consistent: boolean, record: ExtensionConsistencyCheckResult) =>
+        record.checkStatus === "consistent" ? (
           <Tag icon={<CheckCircleOutlined />} color="green">
             Consistent
           </Tag>
-        ) : (
+        ) : record.checkStatus === "inconsistent" ? (
           <Tag icon={<ExclamationCircleOutlined />} color="red">
             Inconsistent
+          </Tag>
+        ) : (
+          <Tag icon={<QuestionCircleOutlined />} color="default">
+            Not checked
           </Tag>
         ),
     },
@@ -290,11 +296,11 @@ export default function ExtensionsPage() {
 
           <Card style={{ marginBottom: 16 }}>
             <Space direction="vertical" style={{ width: "100%" }}>
-              <div>
-                <div style={{ fontSize: 12, color: "#666", marginBottom: 8 }}>
-                  Overall Health
-                </div>
-                {consistency.data?.summary && (
+              {consistency.data?.checked ? (
+                <div>
+                  <div style={{ fontSize: 12, color: "#666", marginBottom: 8 }}>
+                    Overall Health
+                  </div>
                   <div style={{ display: "flex", gap: 32 }}>
                     <div>
                       <div style={{ fontSize: 24, fontWeight: "bold", color: "#52c41a" }}>
@@ -315,10 +321,17 @@ export default function ExtensionsPage() {
                       <div style={{ fontSize: 12, color: "#666" }}>Total</div>
                     </div>
                   </div>
-                )}
-              </div>
+                </div>
+              ) : (
+                <Alert
+                  type="info"
+                  showIcon
+                  message="Host-level consistency has not been checked"
+                  description="This view only lists extension metadata returned by the coordinator. Extension versions, files and installation state on segment hosts are not compared, so no consistent or inconsistent result is assigned."
+                />
+              )}
               <Button icon={<ReloadOutlined />} onClick={consistency.refresh} loading={consistency.loading}>
-                Check Consistency
+                {consistency.data?.checked ? "Check Consistency" : "Reload coordinator list"}
               </Button>
             </Space>
           </Card>
@@ -343,6 +356,34 @@ export default function ExtensionsPage() {
       <Title level={3}>Extensions</Title>
       <ErrorAlert error={databases.error} />
       <ErrorAlert error={extensions.error} />
+      {failedDatabaseExtensions.length > 0 && (
+        <Alert
+          type="error"
+          showIcon
+          style={{ marginBottom: 16 }}
+          message={`Extension inventory failed for ${failedDatabaseExtensions.length} database${
+            failedDatabaseExtensions.length === 1 ? "" : "s"
+          }`}
+          description={
+            <Space direction="vertical" size={2}>
+              {failedDatabaseExtensions.map((db) => (
+                <span key={db.databaseName}>
+                  <code>{db.databaseName}</code>: {db.error}
+                </span>
+              ))}
+            </Space>
+          }
+        />
+      )}
+      {extensions.data?.availableError && (
+        <Alert
+          type="warning"
+          showIcon
+          style={{ marginBottom: 16 }}
+          message="Available extensions could not be loaded"
+          description={`${extensions.data.availableError} Installed extensions are still shown.`}
+        />
+      )}
 
       <Tabs items={tabItems} />
     </div>

@@ -48,6 +48,7 @@ type Meta struct {
 	StatementTimeoutSeconds float64  `json:"statementTimeoutSeconds"`
 	CanWrite                bool     `json:"canWrite"`
 	WriteRoles              []string `json:"writeRoles"`
+	AllowedRoles            []string `json:"allowedRoles"`
 }
 
 type HistoryEntry struct {

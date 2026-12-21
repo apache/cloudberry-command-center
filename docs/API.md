@@ -801,7 +801,8 @@ serialized using `protojson` with camelCase field names and zero-value fields in
 | `GET` | `/api/hosts/{host_name}/running-queries` | Get paginated per-host process/query details. Query params: `page_size` (default 50), `page_token`. Idle session processes are grouped by session ID and returned with `isIdle=true`, parsed `queryKey.ccnt` when available, `dbName`/`queryText` from coordinator query metadata when available, and runtime metrics. |
 | `GET` | `/api/procfs/pid-proc-info` | Get paginated procfs process rows for a query/session. Query params: `ssid` (required), `hostname` or `segindex` (at least one required), optional `ccnt`, optional `slice_id`, `page_size` (default 50), `page_token`. Returns `pidProcData[]` and `nextPageToken`. Default sort is CPU descending. Rows are compact by default; full detailed procfs fields require `extended_procfs_stat: true`. |
 | `GET` | `/api/stats/sessions` | Get session state statistics (counts by state) |
-| `GET` | `/api/extensions` | List installed extensions (optional `database_name` param) plus the `available[]` installable extension catalog |
+| `GET` | `/api/extensions` | List installed extensions (optional `database_name` param) plus the `available[]` installable extension catalog. Each `databases[]` entry may include `error`; if the available catalog fails the response still returns installed data with top-level `availableError`. |
+| `GET` | `/api/extensions/consistency-check` | Coordinator-only extension inventory. `checked` is false and every result has `checkStatus: "not_checked"` until cross-host comparison is implemented; `isConsistent` is not a positive result. |
 | `GET` | `/api/databases` | List available databases |
 | `GET` | `/api/settings` | Read-only effective Command Center configuration snapshot. Requires the admin role when authentication is enabled. |
 | `GET` | `/api/cluster/info` | Database identity parsed from the coordinator `SELECT version()` string: `system`, `version`, `postgresVersion`, `build`, `platform`, and the raw `raw` value. |
@@ -882,7 +883,7 @@ key file paths.
 
 Durations are returned as seconds. `instance.build.revision` and `buildTime`
 come from Go build metadata and may be empty for builds without VCS info.
-`security.adminRoles` / `operatorRoles`, `sqlEditor.writeRoles` and all count
+`security.adminRoles` / `operatorRoles`, `sqlEditor.allowedRoles` / `writeRoles` and all count
 fields reflect the effective startup configuration. The `Settings` page in the
 UI renders this response as a read-only view; changing values requires editing
 `cloudberry-command-center.yaml` and restarting the service.
@@ -891,14 +892,19 @@ UI renders this response as a read-only view; changing values requires editing
 
 | Method | Path | Description |
 |--------|------|-------------|
-| `GET` | `/api/cluster/xid-age` | `databases[]` entries have `database`, `xidAge`, `mxidAge`, `wraparoundPercent`, and `remaining`. The query unions the coordinator with `gp_dist_random('pg_database')`, so each database uses the worst age on any segment. All databases (including templates) are included; ages are cumulative, not time-window values. `wraparoundLimit` is `2147483647`. |
+| `GET` | `/api/cluster/xid-age` | `databases[]` entries have `database`, `xidAge`, `mxidAge`, `xidWraparoundPercent`, `mxidWraparoundPercent`, `wraparoundPercent` (worst of XID/MXID), and `remaining`. `age()` and `mxid_age()` are evaluated locally on the coordinator and each segment before taking the worst value. `maxXidAge`, `maxMxidAge`, `maxXidWraparoundPercent`, `maxMxidWraparoundPercent`, and `maxWraparoundPercent` are the report maxima. All databases (including templates) are included; ages are cumulative, not time-window values. `wraparoundLimit` is `2147483647`. |
 | `GET` | `/api/cluster/replication` | `summary` contains `streams`, `streaming`, `synchronized`, `notSynchronized`, and `maxReplayLagSeconds`. Each `streams[]` entry has `content` (`-1` = coordinator standby), `primaryHost`, `mirrorHost`, `state`, `syncState`, `syncError`, `writeLagSeconds`, `flushLagSeconds`, `replayLagSeconds` (nullable), and `sentLsn`/`writeLsn`/`flushLsn`/`replayLsn`. |
-| `GET` | `/api/cluster/vacuum` | `progress[]` comes from `gp_dist_random('pg_stat_progress_vacuum')` and includes `segmentId`, `pid`, `database`, `relation`, `phase`, and heap-block/dead-tuple counters. `inProgress` and `autovacuumWorkers` are summary counts. `backlog[]` is the VACUUM subset of the Recommendations snapshot, with `backlogTotal`, `backlogFromCache`, and an optional non-fatal `backlogError`. |
+| `GET` | `/api/cluster/vacuum` | `progress[]` unions coordinator-local `pg_stat_progress_vacuum` (segmentId `-1`) with `gp_dist_random('pg_stat_progress_vacuum')` and includes `segmentId`, `pid`, `database`, `relation`, `phase`, and heap-block/dead-tuple counters. `inProgress` and `autovacuumWorkers` are summary counts. `backlog[]` is the VACUUM subset of the Recommendations snapshot, with `backlogTotal`, `backlogFromCache`, and an optional non-fatal `backlogError`. |
 
 The XID and replication responses also feed built-in alert rules `xid_age_high`
-(threshold in percent of the wraparound limit, default 50) and
-`replication_lag` (threshold in seconds, default 60). Both are reported through
-the existing `/api/alerts` active/history/acknowledgement flow.
+(threshold in percent of the XID or MXID wraparound limit, default 50; detail
+includes both ages) and `replication_lag` (threshold in seconds, default 60).
+Both are reported through the existing `/api/alerts` active/history/acknowledgement
+flow.
+
+If an alert data source fails, other sources continue to be evaluated and the
+existing alerts for the unavailable source are preserved. A `data_collection_error`
+warning is raised while its source is failing.
 
 ### Action Endpoints
 

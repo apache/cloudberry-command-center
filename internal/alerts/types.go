@@ -25,6 +25,24 @@ type Snapshot struct {
 	Hosts       []HostSample
 	XIDAge      []XIDAgeSample
 	Replication []ReplicationSample
+	DataErrors  []DataError
+	// UnavailableRules are skipped for both firing and resolution so that a
+	// failed data source cannot clear alerts based on its empty slice.
+	UnavailableRules []string
+}
+
+type DataError struct {
+	Source  string
+	Message string
+}
+
+func (s Snapshot) RuleSuppressed(ruleID string) bool {
+	for _, id := range s.UnavailableRules {
+		if id == ruleID {
+			return true
+		}
+	}
+	return false
 }
 
 type SegmentSample struct {
@@ -59,11 +77,14 @@ type HostSample struct {
 	MemoryPercent float64
 }
 
-// XIDAgeSample is the worst XID age for one database across the cluster.
+// XIDAgeSample is the worst XID/MXID age for one database across the cluster.
 type XIDAgeSample struct {
-	Database          string
-	XIDAge            int64
-	WraparoundPercent float64
+	Database              string
+	XIDAge                int64
+	MXIDAge               int64
+	XIDWraparoundPercent  float64
+	MXIDWraparoundPercent float64
+	WraparoundPercent     float64 // worst of XID and MXID
 }
 
 // ReplicationSample is one primary/mirror WAL stream. LagSeconds is the

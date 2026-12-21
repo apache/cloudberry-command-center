@@ -84,6 +84,7 @@ type settingsSQLEditorResponse struct {
 	MaxRows                 int      `json:"maxRows"`
 	StatementTimeoutSeconds float64  `json:"statementTimeoutSeconds"`
 	HistoryLimit            int      `json:"historyLimit"`
+	AllowedRoles            []string `json:"allowedRoles"`
 	WriteRoles              []string `json:"writeRoles"`
 }
 
@@ -199,6 +200,7 @@ func buildSettingsSnapshot(cfg *config.Config) *settingsSnapshot {
 			MaxRows:                 cfg.SQLEditor.MaxRows,
 			StatementTimeoutSeconds: cfg.SQLEditor.StatementTimeout.Seconds(),
 			HistoryLimit:            cfg.SQLEditor.HistoryLimit,
+			AllowedRoles:            copyStrings(cfg.SQLEditor.AllowedRoles),
 			WriteRoles:              copyStrings(cfg.SQLEditor.WriteRoles),
 		},
 	}

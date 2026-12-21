@@ -48,7 +48,34 @@ func (s *Server) handleGetExtensions(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// Convert to the format expected by the frontend.
+	databases := extensionDatabaseResponses(resp)
+
+	availableError := ""
+	availableExtensions, err := gp.GetAvailableExtensions(r.Context(), 5*time.Minute)
+	if err != nil {
+		s.logger.Errorf("UI GetAvailableExtensions error: %v", err)
+		availableError = err.Error()
+	}
+	available := make([]map[string]interface{}, 0, len(availableExtensions))
+	for _, ext := range availableExtensions {
+		available = append(available, map[string]interface{}{
+			"name":           ext.Name,
+			"defaultVersion": ext.DefaultVersion,
+			"comment":        ext.Comment,
+		})
+	}
+
+	response := map[string]interface{}{
+		"databases": databases,
+		"available": available,
+	}
+	if availableError != "" {
+		response["availableError"] = availableError
+	}
+	writeJSON(w, http.StatusOK, response)
+}
+
+func extensionDatabaseResponses(resp *pbm.GetGPExtensionsResponse) []map[string]interface{} {
 	// Proto Extension includes installed and default versions and a comment.
 	// Frontend PgExtensionInfo expects: name, defaultVersion, installedVersion, comment
 	databases := make([]map[string]interface{}, 0, len(resp.GetDatabases()))
@@ -62,31 +89,16 @@ func (s *Server) handleGetExtensions(w http.ResponseWriter, r *http.Request) {
 				"comment":          ext.GetComment(),
 			})
 		}
-		databases = append(databases, map[string]interface{}{
+		dbEntry := map[string]interface{}{
 			"databaseName": db.GetDatabaseName(),
 			"extensions":   extensions,
-		})
+		}
+		if db.GetError() != "" {
+			dbEntry["error"] = db.GetError()
+		}
+		databases = append(databases, dbEntry)
 	}
-
-	availableExtensions, err := gp.GetAvailableExtensions(r.Context(), 5*time.Minute)
-	if err != nil {
-		s.logger.Errorf("UI GetAvailableExtensions error: %v", err)
-		writeJSONError(w, http.StatusInternalServerError, fmt.Sprintf("error: %v", err))
-		return
-	}
-	available := make([]map[string]interface{}, 0, len(availableExtensions))
-	for _, ext := range availableExtensions {
-		available = append(available, map[string]interface{}{
-			"name":           ext.Name,
-			"defaultVersion": ext.DefaultVersion,
-			"comment":        ext.Comment,
-		})
-	}
-
-	writeJSON(w, http.StatusOK, map[string]interface{}{
-		"databases": databases,
-		"available": available,
-	})
+	return databases
 }
 
 // handleListDatabases handles GET /api/databases
