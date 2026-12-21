@@ -57,6 +57,7 @@ import { diagnosisSourceFromQuery } from "../diagnosis";
 import { useTheme } from "../contexts/ThemeContext";
 import { FONT_MONO, getCodeBlockStyle, getColors, type ThemeColors } from "../theme";
 import { formatBytes } from "../format";
+import { useCan } from "../hooks/useCan";
 
 const { Title, Paragraph, Text } = Typography;
 
@@ -253,6 +254,7 @@ export default function QueryDetailPage() {
   const cbStyle = getCodeBlockStyle(mode);
   const c = getColors(mode);
   const navigate = useNavigate();
+  const canOperate = useCan("operate");
   const [moveRsgVisible, setMoveRsgVisible] = useState(false);
   const [rsgName, setRsgName] = useState("");
 
@@ -267,14 +269,15 @@ export default function QueryDetailPage() {
 
   const handleTerminate = () => {
     Modal.confirm({
-      title: "Terminate Query",
-      content: `Terminate query ${ssid}/${ccnt}?`,
-      okText: "Terminate",
+      title: "Cancel query",
+      content: `Cancel query ${ssid}/${ccnt}? The query stops; the session stays connected.`,
+      okText: "Cancel query",
+      cancelText: "Keep running",
       okType: "danger",
       onOk: async () => {
         try {
           await terminateQuery(Number(ssid), Number(ccnt));
-          message.success("Query terminated");
+          message.success("Cancel request sent");
           refresh();
         } catch (err) {
           message.error(`Failed: ${err instanceof Error ? err.message : String(err)}`);
@@ -329,18 +332,20 @@ export default function QueryDetailPage() {
             <Card
               title="Query Info"
               extra={
-                <Space>
-                  <Button
-                    disabled={!usesResourceGroups}
-                    icon={<SwapOutlined />}
-                    onClick={() => setMoveRsgVisible(true)}
-                  >
-                    Move to RSG
-                  </Button>
-                  <Button danger icon={<StopOutlined />} onClick={handleTerminate}>
-                    Terminate
-                  </Button>
-                </Space>
+                canOperate ? (
+                  <Space>
+                    <Button
+                      disabled={!usesResourceGroups}
+                      icon={<SwapOutlined />}
+                      onClick={() => setMoveRsgVisible(true)}
+                    >
+                      Move to RSG
+                    </Button>
+                    <Button danger icon={<StopOutlined />} onClick={handleTerminate}>
+                      Cancel query
+                    </Button>
+                  </Space>
+                ) : null
               }
               style={{ marginBottom: 16 }}
             >

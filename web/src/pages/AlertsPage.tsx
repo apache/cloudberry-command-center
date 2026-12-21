@@ -22,9 +22,9 @@ import { ReloadOutlined } from "@ant-design/icons";
 import { ackAlert, getAlerts, type AlertItem, type AlertRuleView } from "../api/client";
 import { useApi } from "../hooks/useApi";
 import { useLiveRefresh } from "../hooks/useLiveRefresh";
-import { useAuth } from "../contexts/AuthContext";
 import ErrorAlert from "../components/ErrorAlert";
 import { formatBytes, formatDuration as formatDurationShared } from "../format";
+import { useCan } from "../hooks/useCan";
 
 const { Title, Text } = Typography;
 
@@ -61,8 +61,7 @@ function Stat({ label, value, color }: { label: string; value: number; color?: s
 }
 
 export default function AlertsPage() {
-  const { user } = useAuth();
-  const canOperate = user?.role === "operator" || user?.role === "admin";
+  const canOperate = useCan("operate");
   const { data, loading, refreshing, error, refresh } = useApi((signal) => getAlerts({ signal }), []);
   useLiveRefresh(refresh);
   const [acking, setAcking] = useState<string | null>(null);

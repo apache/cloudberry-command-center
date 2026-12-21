@@ -19,6 +19,7 @@
 import { Navigate, Routes, Route } from "react-router-dom";
 import { Spin } from "antd";
 import Layout from "./components/Layout";
+import RequireRole from "./components/RequireRole";
 import { useAuth } from "./contexts/AuthContext";
 import { LiveUpdatesProvider } from "./contexts/LiveUpdatesContext";
 import LoginPage from "./pages/LoginPage";
@@ -78,9 +79,9 @@ export default function App() {
         <Route path="/recommendations" element={<RecommendationsPage />} />
         <Route path="/config-advisor" element={<ConfigAdvisorPage />} />
         <Route path="/backups" element={<BackupsPage />} />
-        <Route path="/audit-log" element={<AuditLogPage />} />
-        <Route path="/users" element={<UsersRolesPage />} />
-        <Route path="/settings" element={<SettingsPage />} />
+        <Route path="/audit-log" element={<RequireRole role="admin"><AuditLogPage /></RequireRole>} />
+        <Route path="/users" element={<RequireRole role="admin"><UsersRolesPage /></RequireRole>} />
+        <Route path="/settings" element={<RequireRole role="admin"><SettingsPage /></RequireRole>} />
         <Route path="/alerts" element={<AlertsPage />} />
         <Route path="/sql-editor" element={<SqlEditorPage />} />
         <Route path="/resource-groups" element={<WorkloadPage />} />

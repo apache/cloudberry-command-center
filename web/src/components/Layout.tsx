@@ -32,6 +32,10 @@ import TimeRangeSelector from "./TimeRangeSelector";
 import LiveUpdatesControl from "./LiveUpdatesControl";
 import UserMenu from "./UserMenu";
 import { useAuth } from "../contexts/AuthContext";
+import { useApi } from "../hooks/useApi";
+import { useCan } from "../hooks/useCan";
+import { getSqlMeta } from "../api/sql";
+import { ApiError } from "../api/http";
 
 const { Sider, Content, Footer } = AntLayout;
 
@@ -41,7 +45,21 @@ export default function Layout() {
   const [collapsed, setCollapsed] = useState(false);
   const { mode, toggle } = useTheme();
   const { enabled: authEnabled, user } = useAuth();
+  const isAdmin = useCan("admin");
   const c = getColors(mode);
+  // The SQL editor can be turned off or limited to some roles; the meta
+  // endpoint answers 403 when the current role may not use it.
+  const sqlMeta = useApi((signal) => getSqlMeta({ signal }), [user?.username, user?.role]);
+  const sqlEditorVisible = (() => {
+    if (sqlMeta.data) {
+      const roles = sqlMeta.data.allowedRoles ?? [];
+      const roleAllowed = !authEnabled || roles.length === 0 || (user ? roles.includes(user.role) : false);
+      return sqlMeta.data.enabled && roleAllowed;
+    }
+    if (sqlMeta.error instanceof ApiError && sqlMeta.error.status === 403) return false;
+    // Unknown yet, or a transient error: keep the entry; the page explains errors.
+    return !sqlMeta.loading;
+  })();
 
   // Get active navigation item based on current path
   const activeNavItem = getActiveNavItem(location.pathname);
@@ -66,11 +84,13 @@ export default function Layout() {
 
   // Build menu items from navigation config
   const menuItems = navigationConfig.groups
-    .filter((group) => group.key !== "admin" || !authEnabled || user?.role === "admin")
+    .filter((group) => group.key !== "admin" || isAdmin)
     .map((group) => ({
     type: "group" as const,
     label: group.label,
-    children: group.items.map((item) => {
+    children: group.items
+      .filter((item) => item.key !== "sql-editor" || sqlEditorVisible)
+      .map((item) => {
       const label = item.planned ? (
         <span
           style={{
