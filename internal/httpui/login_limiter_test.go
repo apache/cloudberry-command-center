@@ -145,3 +145,29 @@ func TestLoginRejectsOversizedBody(t *testing.T) {
 	rec := postLogin(newLoginTestServer(), body)
 	assert.Equal(t, http.StatusRequestEntityTooLarge, rec.Code)
 }
+
+func TestLoginIssuesRevocableSession(t *testing.T) {
+	server := newLoginTestServer()
+	server.authenticateLogin = func(_ context.Context, _ config.PGConfig, _ config.AuthConfig, username, _ string) (*authn.Identity, error) {
+		return &authn.Identity{Username: username, Role: authn.RoleOperator}, nil
+	}
+	// The role re-check runs against an unreachable database here; that must
+	// not fail a login whose password was just accepted.
+	rec := postLogin(server, `{"username":"alice","password":"right"}`)
+	require.Equal(t, http.StatusOK, rec.Code, rec.Body.String())
+	cookies := rec.Result().Cookies()
+	require.Len(t, cookies, 1)
+	identity, err := server.authManager.Verify(cookies[0].Value)
+	require.NoError(t, err)
+	assert.Equal(t, authn.RoleOperator, identity.Role)
+	assert.Equal(t, 1, server.authManager.SessionCount())
+
+	// A role that lost LOGIN between the password check and the session
+	// check does not get a session.
+	server.authManager.SetRoleValidator(func(context.Context, string) (authn.RoleState, error) {
+		return authn.RoleState{}, authn.ErrRoleRevoked
+	}, time.Minute)
+	rec = postLogin(server, `{"username":"bob","password":"right"}`)
+	assert.Equal(t, http.StatusUnauthorized, rec.Code)
+	assert.Equal(t, 1, server.authManager.SessionCount())
+}

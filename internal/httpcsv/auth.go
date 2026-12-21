@@ -24,7 +24,7 @@ import (
 )
 
 // WithSessionAuth protects CSV routes with the same signed session token that
-// the Web UI issues. Clients can present it as the configured session cookie
+// the Web UI issues, backed by the same server-side session store. Clients can present it as the configured session cookie
 // or as "Authorization: Bearer <token>".
 func WithSessionAuth(next http.Handler, manager *authn.Manager, cookieName string) http.Handler {
 	if cookieName == "" {
@@ -47,7 +47,9 @@ func WithSessionAuth(next http.Handler, manager *authn.Manager, cookieName strin
 			http.Error(w, "authentication required", http.StatusUnauthorized)
 			return
 		}
-		if _, err := manager.Verify(token); err != nil {
+		// CSV routes are read-only GETs, so the cached role is enough; a
+		// logged-out or revoked session is still rejected at once.
+		if _, err := manager.Authenticate(r.Context(), token, false); err != nil {
 			w.Header().Set("WWW-Authenticate", `Bearer realm="cloudberry-command-center", error="invalid_token"`)
 			http.Error(w, "authentication required", http.StatusUnauthorized)
 			return

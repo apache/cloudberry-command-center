@@ -17,7 +17,9 @@
 package httpui
 
 import (
+	"context"
 	"crypto/tls"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"testing"
@@ -68,6 +70,68 @@ func authTestServer(t *testing.T, cookieSecure string) *Server {
 		CookieSecure: cookieSecure,
 	}, config.PGConfig{})
 	return server
+}
+
+func TestLogoutRevokesSessionServerSide(t *testing.T) {
+	server := authTestServer(t, "")
+	handler := server.authMiddleware(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(http.StatusOK)
+	}))
+	token, err := server.authManager.Issue("alice", authn.RoleAdmin)
+	require.NoError(t, err)
+
+	req := httptest.NewRequest(http.MethodPost, "/api/auth/logout", nil)
+	req.AddCookie(&http.Cookie{Name: "cc_session", Value: token})
+	rec := httptest.NewRecorder()
+	server.handleAuthLogout(rec, req)
+	require.Equal(t, http.StatusOK, rec.Code)
+
+	// A copy of the token taken before logout no longer works.
+	req = httptest.NewRequest(http.MethodGet, "/api/sessions", nil)
+	req.AddCookie(&http.Cookie{Name: "cc_session", Value: token})
+	rec = httptest.NewRecorder()
+	handler.ServeHTTP(rec, req)
+	assert.Equal(t, http.StatusUnauthorized, rec.Code)
+}
+
+func TestMutatingRequestUsesFreshRole(t *testing.T) {
+	server := authTestServer(t, "")
+	role := authn.RoleOperator
+	var lookupErr error
+	server.authManager.SetRoleValidator(func(ctx context.Context, username string) (authn.RoleState, error) {
+		return authn.RoleState{Role: role}, lookupErr
+	}, time.Hour)
+	handler := server.authMiddleware(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if !server.requireOperator(w, r) {
+			return
+		}
+		w.WriteHeader(http.StatusOK)
+	}))
+	token, err := server.authManager.Issue("alice", authn.RoleOperator)
+	require.NoError(t, err)
+	call := func(method string) int {
+		req := httptest.NewRequest(method, "/api/action/terminate-query", nil)
+		req.AddCookie(&http.Cookie{Name: "cc_session", Value: token})
+		rec := httptest.NewRecorder()
+		handler.ServeHTTP(rec, req)
+		return rec.Code
+	}
+	assert.Equal(t, http.StatusOK, call(http.MethodPost))
+
+	// The role was downgraded in the database: the next action is refused
+	// even though the cached role is still within the re-check interval.
+	role = authn.RoleBasic
+	assert.Equal(t, http.StatusForbidden, call(http.MethodPost))
+
+	// Database unreachable: mutating requests fail closed, reads still work.
+	lookupErr = errors.New("connection refused")
+	assert.Equal(t, http.StatusServiceUnavailable, call(http.MethodPost))
+
+	// Role dropped / NOLOGIN: the session is revoked for every request.
+	lookupErr = authn.ErrRoleRevoked
+	assert.Equal(t, http.StatusUnauthorized, call(http.MethodPost))
+	lookupErr = nil
+	assert.Equal(t, http.StatusUnauthorized, call(http.MethodGet))
 }
 
 func TestSessionCookieSecureModes(t *testing.T) {

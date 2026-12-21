@@ -62,6 +62,9 @@ func (s *Server) ConfigureAuth(authConfig config.AuthConfig, pgConfig config.PGC
 	if authConfig.AuditLogLimit <= 0 {
 		authConfig.AuditLogLimit = 1000
 	}
+	if authConfig.SessionRevalidateInterval <= 0 {
+		authConfig.SessionRevalidateInterval = config.DefaultSessionRevalidateInterval
+	}
 	cookieSecure, err := config.NormalizeCookieSecure(authConfig.CookieSecure)
 	if err != nil {
 		s.logger.Errorf("%v; using %q", err, cookieSecure)
@@ -70,10 +73,11 @@ func (s *Server) ConfigureAuth(authConfig config.AuthConfig, pgConfig config.PGC
 	s.authConfig = authConfig
 	s.pgConfig = pgConfig
 	s.authManager = authn.NewManager(authConfig.SessionSecret, authConfig.SessionTTL)
+	s.attachRoleValidator()
 	s.auditLog = audit.NewLogger(authConfig.AuditLogFile, authConfig.AuditLogLimit)
 	if authConfig.Enabled {
 		if authConfig.SessionSecret == "" {
-			s.logger.Warnf("auth.session_secret is empty; using a per-process random session secret (sessions will not survive restart)")
+			s.logger.Warnf("auth.session_secret is empty; using a per-process random session secret")
 		}
 		if cookieSecure == config.CookieSecureNever {
 			s.logger.Warnf("auth.cookie_secure is never; session cookies are sent without the Secure attribute")
@@ -89,7 +93,32 @@ func (s *Server) ConfigureAuth(authConfig config.AuthConfig, pgConfig config.PGC
 func (s *Server) SetAuthManager(manager *authn.Manager) {
 	if manager != nil {
 		s.authManager = manager
+		s.attachRoleValidator()
 	}
+}
+
+// sessionValidationTimeout bounds one database re-check of a session.
+const sessionValidationTimeout = 10 * time.Second
+
+// attachRoleValidator lets the session manager re-check a signed-in user's
+// role, LOGIN right and password against the database, so that a dropped or
+// downgraded role loses access without waiting for the session to expire.
+func (s *Server) attachRoleValidator() {
+	if s.authManager == nil || !s.authConfig.Enabled || len(s.pgConfig.Addrs) == 0 {
+		return
+	}
+	pg, authConfig := s.pgConfig, s.authConfig
+	s.authManager.SetRoleValidator(func(ctx context.Context, username string) (authn.RoleState, error) {
+		// The check may be shared by several requests, so it must not be
+		// cut short when the request that started it goes away.
+		ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), sessionValidationTimeout)
+		defer cancel()
+		state, err := authn.LookupDatabaseRole(ctx, pg, authConfig, username)
+		if err != nil && !errors.Is(err, authn.ErrRoleRevoked) {
+			s.logger.Warnf("session re-check for %q failed: %v", username, err)
+		}
+		return state, err
+	}, authConfig.SessionRevalidateInterval)
 }
 
 // cookieSecure reports whether the session cookie gets the Secure attribute.
@@ -113,16 +142,37 @@ func authIdentityFromContext(ctx context.Context) (*authn.Identity, bool) {
 	return identity, ok && identity != nil
 }
 
-func (s *Server) identityFromRequest(r *http.Request) (*authn.Identity, bool) {
-	if !s.authEnabled() || s.authManager == nil {
-		return nil, false
-	}
+func (s *Server) sessionToken(r *http.Request) string {
 	cookie, err := r.Cookie(s.authConfig.CookieName)
-	if err != nil || cookie.Value == "" {
-		return nil, false
+	if err != nil {
+		return ""
 	}
-	identity, err := s.authManager.Verify(cookie.Value)
-	return identity, err == nil
+	return cookie.Value
+}
+
+// identityFromRequest returns the signed-in user. A fresh check re-reads the
+// user's role from the database first; it is used for requests that change
+// something.
+func (s *Server) identityFromRequest(r *http.Request, fresh bool) (*authn.Identity, error) {
+	if !s.authEnabled() || s.authManager == nil {
+		return nil, authn.ErrSessionInvalid
+	}
+	token := s.sessionToken(r)
+	if token == "" {
+		return nil, authn.ErrSessionInvalid
+	}
+	return s.authManager.Authenticate(r.Context(), token, fresh)
+}
+
+// isMutatingMethod reports whether a request may change state and therefore
+// needs an up-to-date role.
+func isMutatingMethod(method string) bool {
+	switch method {
+	case http.MethodGet, http.MethodHead, http.MethodOptions:
+		return false
+	default:
+		return true
+	}
 }
 
 func isAuthPublicPath(path string) bool {
@@ -143,8 +193,12 @@ func (s *Server) authMiddleware(next http.Handler) http.Handler {
 			next.ServeHTTP(w, r)
 			return
 		}
-		identity, ok := s.identityFromRequest(r)
-		if !ok {
+		identity, err := s.identityFromRequest(r, isMutatingMethod(r.Method))
+		if errors.Is(err, authn.ErrSessionCheckUnavailable) {
+			writeJSONError(w, http.StatusServiceUnavailable, "could not verify the session with the database; try again later")
+			return
+		}
+		if err != nil {
 			writeJSONError(w, http.StatusUnauthorized, "authentication required")
 			return
 		}
@@ -204,8 +258,8 @@ func (s *Server) handleAuthMe(w http.ResponseWriter, r *http.Request) {
 		})
 		return
 	}
-	identity, ok := s.identityFromRequest(r)
-	if !ok {
+	identity, err := s.identityFromRequest(r, false)
+	if err != nil {
 		writeJSON(w, http.StatusOK, authStatusResponse{Enabled: true, Authenticated: false})
 		return
 	}
@@ -287,6 +341,14 @@ func (s *Server) handleAuthLogin(w http.ResponseWriter, r *http.Request) {
 		writeJSONError(w, http.StatusInternalServerError, "failed to create session")
 		return
 	}
+	// Record the role's current state (including its password fingerprint)
+	// right away so a later password change is noticed. A database hiccup
+	// here does not fail the login that just succeeded.
+	if _, err := s.authManager.Authenticate(ctx, token, true); err != nil && !errors.Is(err, authn.ErrSessionCheckUnavailable) {
+		s.logger.Warnf("UI login session check for %q failed: %v", username, err)
+		writeJSONError(w, http.StatusUnauthorized, "invalid username or password")
+		return
+	}
 	verified, err := s.authManager.Verify(token)
 	if err != nil {
 		s.logger.Errorf("UI login session verify error: %v", err)
@@ -304,7 +366,14 @@ func (s *Server) handleAuthLogout(w http.ResponseWriter, r *http.Request) {
 		writeJSONError(w, http.StatusMethodNotAllowed, "method not allowed")
 		return
 	}
-	identity, _ := s.identityFromRequest(r)
+	var identity *authn.Identity
+	if s.authEnabled() {
+		if token := s.sessionToken(r); token != "" {
+			identity, _ = s.authManager.Verify(token)
+			// Drop the server-side session so a copied token stops working.
+			s.authManager.RevokeToken(token)
+		}
+	}
 	http.SetCookie(w, &http.Cookie{
 		Name:     s.authConfig.CookieName,
 		Value:    "",

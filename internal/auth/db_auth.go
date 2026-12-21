@@ -78,3 +78,67 @@ SELECT EXISTS (
 )`, roleNames).Scan(&member)
 	return err == nil && member
 }
+
+// ErrRoleRevoked means a database role may no longer use Command Center: it
+// was dropped, lost LOGIN, passed its VALID UNTIL time or had its password
+// changed since the session was issued.
+var ErrRoleRevoked = errors.New("database role can no longer log in")
+
+// RoleState is the current database view of a signed-in user.
+type RoleState struct {
+	Role Role
+	// CredentialFingerprint changes when the role's password changes. It is
+	// empty when the service account cannot read pg_authid (not a superuser);
+	// password changes are then not detected until the session expires.
+	CredentialFingerprint string
+}
+
+// LookupDatabaseRole re-reads a signed-in user's role through the Command
+// Center service account. It returns ErrRoleRevoked when the role no longer
+// exists, cannot log in or has expired.
+func LookupDatabaseRole(ctx context.Context, pg config.PGConfig, authConfig config.AuthConfig, username string) (RoleState, error) {
+	conn, err := ConnectCoordinator(ctx, pg, nil)
+	if err != nil {
+		return RoleState{}, fmt.Errorf("connect to coordinator: %w", err)
+	}
+	defer func() { _ = conn.Close(context.Background()) }()
+
+	var canLogin, expired, superuser, adminMember, operatorMember bool
+	err = conn.QueryRow(ctx, `
+SELECT r.rolcanlogin,
+       COALESCE(r.rolvaliduntil < now(), false),
+       r.rolsuper,
+       EXISTS (
+          SELECT 1 FROM pg_roles a
+          WHERE a.rolname = ANY($2::text[])
+            AND (a.rolname = r.rolname OR pg_has_role(r.oid, a.oid, 'member'))
+       ),
+       EXISTS (
+          SELECT 1 FROM pg_roles o
+          WHERE o.rolname = ANY($3::text[])
+            AND (o.rolname = r.rolname OR pg_has_role(r.oid, o.oid, 'member'))
+       )
+FROM pg_roles r
+WHERE r.rolname = $1`, username, authConfig.AdminRoles, authConfig.OperatorRoles).
+		Scan(&canLogin, &expired, &superuser, &adminMember, &operatorMember)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return RoleState{}, ErrRoleRevoked
+	}
+	if err != nil {
+		return RoleState{}, fmt.Errorf("read database role: %w", err)
+	}
+	if !canLogin || expired {
+		return RoleState{}, ErrRoleRevoked
+	}
+	state := RoleState{}
+	state.Role, _ = effectiveRole(superuser, adminMember, operatorMember)
+
+	// pg_authid is readable only by superusers. A permission error here is
+	// expected for an unprivileged service account and only disables
+	// password-change detection.
+	var fingerprint string
+	if err := conn.QueryRow(ctx, `SELECT md5(COALESCE(rolpassword, '')) FROM pg_authid WHERE rolname = $1`, username).Scan(&fingerprint); err == nil {
+		state.CredentialFingerprint = fingerprint
+	}
+	return state, nil
+}
