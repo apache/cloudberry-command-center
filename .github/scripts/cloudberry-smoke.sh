@@ -54,8 +54,13 @@ trap 'kill "$agent_pid" 2>/dev/null || true; wait "$agent_pid" 2>/dev/null || tr
 # Authentication is enabled by default. Log in as the database role running
 # this script (gpadmin in CI, a member of the default admin_roles) and use the
 # session cookie for the API checks below.
+# Empty passwords are rejected, so give the role a throwaway password for this
+# run. The demo cluster uses trust auth; the database itself does not check it.
 cookie_jar="$PWD/cookies.txt"
-login_payload=$(printf '{"username":"%s","password":""}' "$(id -un)")
+smoke_password="ci-smoke-$RANDOM$RANDOM"
+psql -X -v ON_ERROR_STOP=1 -d postgres -q \
+  -c "ALTER ROLE \"$(id -un)\" PASSWORD '$smoke_password'"
+login_payload=$(printf '{"username":"%s","password":"%s"}' "$(id -un)" "$smoke_password")
 # A successful process start alone does not establish database connectivity.
 # This endpoint goes through the coordinator gRPC service to the real catalog.
 for attempt in {1..60}; do
