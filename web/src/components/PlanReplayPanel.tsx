@@ -86,6 +86,42 @@ export default function PlanReplayPanel({
   }, [frames, selectedTime]);
   const selectedFrame = frames[selectedIndex];
 
+  // The replay response carries cells for the newest frame only. Cells of
+  // another frame are fetched when it is selected. Older frames outside the
+  // server's detail window keep totals only (detailed === false).
+  const selectedFrameTime = selectedFrame?.time;
+  const needsCells = !!selectedFrame && selectedFrame.hasCells === false && selectedFrame.detailed !== false;
+  const [fetchedCells, setFetchedCells] = useState<{ time: string; cells: RuntimeMetricsCell[] } | null>(null);
+  const [cellsLoading, setCellsLoading] = useState(false);
+  useEffect(() => {
+    if (!needsCells || !selectedFrameTime) return;
+    let cancelled = false;
+    setCellsLoading(true);
+    getQueryRuntimeReplay(ssid, ccnt, selectedFrameTime)
+      .then((response) => {
+        if (cancelled) return;
+        const match = response.frames.find((frame) => frame.time === selectedFrameTime);
+        setFetchedCells({ time: selectedFrameTime, cells: match?.cells ?? [] });
+      })
+      .catch(() => {
+        if (!cancelled) setFetchedCells({ time: selectedFrameTime, cells: [] });
+      })
+      .finally(() => {
+        if (!cancelled) setCellsLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [needsCells, selectedFrameTime, ssid, ccnt]);
+  const selectedCells: RuntimeMetricsCell[] = !selectedFrame
+    ? []
+    : selectedFrame.hasCells === false
+      ? fetchedCells?.time === selectedFrame.time
+        ? fetchedCells.cells
+        : []
+      : selectedFrame.cells;
+  const totalsOnly = selectedFrame?.detailed === false;
+
   useEffect(() => {
     if (!playing || frames.length < 2) return;
     if (selectedIndex >= frames.length - 1) {
@@ -230,10 +266,20 @@ export default function PlanReplayPanel({
               </Col>
             </Row>
 
+            {totalsOnly && (
+              <Alert
+                type="warning"
+                showIcon
+                style={{ marginBottom: 12 }}
+                message="Only totals are kept for this frame"
+                description="Per-slice cells are kept for the most recent snapshots only. Older frames keep the query totals shown above."
+              />
+            )}
             <Table
               size="small"
               pagination={false}
-              dataSource={selectedFrame.cells}
+              loading={needsCells && cellsLoading}
+              dataSource={selectedCells}
               rowKey={cellKey}
               scroll={{ x: 1000 }}
               columns={[

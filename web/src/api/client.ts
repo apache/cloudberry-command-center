@@ -416,8 +416,14 @@ export function getQueryRunningMetrics(ssid: number, ccnt: number) {
   return get<QueryRunningMetricsResponse>(`/api/query/${ssid}/${ccnt}/running-metrics`);
 }
 
-export function getQueryRuntimeReplay(ssid: number, ccnt: number) {
-  return get<QueryRuntimeReplayResponse>(`/api/query/${ssid}/${ccnt}/replay`);
+/**
+ * Fetch the plan replay. By default every frame carries its totals and only
+ * the newest frame carries cells; pass `at` (a frame time) to get the cells of
+ * that frame instead.
+ */
+export function getQueryRuntimeReplay(ssid: number, ccnt: number, at?: string) {
+  const qs = at ? `?at=${encodeURIComponent(at)}` : "";
+  return get<QueryRuntimeReplayResponse>(`/api/query/${ssid}/${ccnt}/replay${qs}`);
 }
 
 export interface GetPidProcInfoParams {
@@ -924,8 +930,14 @@ export interface QueryReplayTotal {
 }
 
 export interface QueryReplayFrame {
+  index?: number;
   time: string;
+  /** Empty unless hasCells is true. */
   cells: RuntimeMetricsCell[];
+  /** True when this response includes the frame's cells. */
+  hasCells?: boolean;
+  /** False for older frames that only keep totals (outside the detail window). */
+  detailed?: boolean;
   dataQuality: DataQuality | null;
   total: QueryReplayTotal;
 }
@@ -935,6 +947,8 @@ export interface QueryRuntimeReplayResponse {
   message?: string;
   queryKey: { ssid: number; ccnt: number };
   frames: QueryReplayFrame[];
+  totalFrames?: number;
+  cellsMode?: string;
   sliceIds: number[];
   segindexes: number[];
   firstSample?: string;
