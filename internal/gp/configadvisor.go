@@ -183,7 +183,9 @@ func GetConfigAdvisorReport(ctx context.Context, hostMemory []*storage.HostMemor
 
 	coordinatorHost := ""
 	primaryByHost := make(map[string][]int)
-	mirrorCountByHost := make(map[string]int)
+	mirrorContentsByHost := make(map[string][]int)
+	primaryHostByContent := make(map[int]string)
+	seen := make(map[string]bool)
 	for _, segment := range segments {
 		if segment.Content == -1 && segment.Role == "p" {
 			coordinatorHost = segment.Hostname
@@ -192,11 +194,19 @@ func GetConfigAdvisorReport(ctx context.Context, hostMemory []*storage.HostMemor
 		if segment.Content < 0 {
 			continue
 		}
+		// Count each content once per host and role, even if the input
+		// lists a segment twice.
+		key := fmt.Sprintf("%s|%s|%d", segment.Hostname, segment.Role, segment.Content)
+		if seen[key] {
+			continue
+		}
+		seen[key] = true
 		switch segment.Role {
 		case "p":
 			primaryByHost[segment.Hostname] = append(primaryByHost[segment.Hostname], segment.Content)
+			primaryHostByContent[segment.Content] = segment.Hostname
 		case "m":
-			mirrorCountByHost[segment.Hostname]++
+			mirrorContentsByHost[segment.Hostname] = append(mirrorContentsByHost[segment.Hostname], segment.Content)
 		}
 	}
 	if coordinatorHost == "" {
@@ -266,15 +276,12 @@ func GetConfigAdvisorReport(ctx context.Context, hostMemory []*storage.HostMemor
 	for _, hostname := range segmentHostnames {
 		memory := memoryByHost[hostname]
 		primaryCount := len(primaryByHost[hostname])
-		mirrorCount := mirrorCountByHost[hostname]
+		mirrorCount := len(mirrorContentsByHost[hostname])
 		if memory == nil || memory.MemoryTotalBytes == 0 || primaryCount == 0 {
 			report.MissingMemoryHosts = append(report.MissingMemoryHosts, hostname)
 			continue
 		}
-		maxActing := primaryCount + mirrorCount
-		if maxActing < primaryCount {
-			maxActing = primaryCount
-		}
+		maxActing := primaryCount + maxPromotedOnHostFailure(mirrorContentsByHost[hostname], primaryHostByContent)
 		basis := calculateMemoryBasis(hostname, memory.MemoryTotalBytes, memory.SwapTotalBytes, primaryCount, mirrorCount, maxActing)
 		report.MemoryBasis = append(report.MemoryBasis, basis)
 	}
@@ -674,4 +681,25 @@ func severityOrder(severity string) int {
 	default:
 		return 5
 	}
+}
+
+// maxPromotedOnHostFailure returns how many mirrors on a host become primaries
+// when the worst single other host fails. With group mirroring that is every
+// mirror on the host; with spread mirroring it is only the mirrors whose
+// primaries share one host. A mirror whose primary host is unknown counts as
+// its own group.
+func maxPromotedOnHostFailure(mirrorContents []int, primaryHostByContent map[int]string) int {
+	byPrimaryHost := make(map[string]int)
+	worst := 0
+	for _, content := range mirrorContents {
+		host, ok := primaryHostByContent[content]
+		if !ok {
+			host = fmt.Sprintf("unknown:%d", content)
+		}
+		byPrimaryHost[host]++
+		if byPrimaryHost[host] > worst {
+			worst = byPrimaryHost[host]
+		}
+	}
+	return worst
 }
