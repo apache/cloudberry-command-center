@@ -232,15 +232,15 @@ func (m *Manager) Authenticate(ctx context.Context, token string, fresh bool) (*
 	if err != nil {
 		if errors.Is(err, ErrRoleRevoked) {
 			m.Revoke(identity.SessionID)
-			return nil, fmt.Errorf("%w: %v", ErrSessionInvalid, err)
+			return nil, fmt.Errorf("%w: %w", ErrSessionInvalid, err)
 		}
 		m.mu.Lock()
-		if entry, ok := m.sessions[identity.SessionID]; ok {
-			entry.retryAt = m.now().Add(validationRetryDelay)
+		if current, ok := m.sessions[identity.SessionID]; ok {
+			current.retryAt = m.now().Add(validationRetryDelay)
 		}
 		m.mu.Unlock()
 		if fresh {
-			return nil, fmt.Errorf("%w: %v", ErrSessionCheckUnavailable, err)
+			return nil, fmt.Errorf("%w: %w", ErrSessionCheckUnavailable, err)
 		}
 		return identity, nil
 	}

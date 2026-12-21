@@ -87,7 +87,7 @@ func TestStatfsWithTimeoutDoesNotBlockOnHungMount(t *testing.T) {
 		return nil
 	})
 	assert.True(t, ok)
-	assert.Equal(t, uint64(42), uint64(stat.Blocks))
+	assert.Equal(t, uint64(42), stat.Blocks)
 }
 
 func TestStatfsWithTimeoutStopsAtContextEnd(t *testing.T) {
