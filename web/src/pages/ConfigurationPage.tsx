@@ -17,10 +17,10 @@
  */
 
 import { useState, useMemo } from "react";
-import { Table, Card, Typography, Button, Space, Input, Select } from "antd";
+import { Table, Card, Typography, Button, Space, Input, Select, message } from "antd";
 import { ReloadOutlined, CopyOutlined } from "@ant-design/icons";
 import { useApi } from "../hooks/useApi";
-import { getConfiguration, type GpSetting } from "../api/client";
+import { getConfiguration } from "../api/client";
 import ErrorAlert from "../components/ErrorAlert";
 
 const { Title } = Typography;
@@ -34,6 +34,12 @@ export default function ConfigurationPage() {
   const [sourceFilter, setSourceFilter] = useState<string | undefined>(
     undefined
   );
+
+  const copyParameterName = (name: string) => {
+    navigator.clipboard.writeText(name)
+      .then(() => message.success(`Copied ${name}`))
+      .catch(() => message.error("Failed to copy parameter name"));
+  };
 
   // Extract unique categories and sources for filter dropdowns
   const categories = useMemo(() => {
@@ -72,10 +78,21 @@ export default function ConfigurationPage() {
       title: "Parameter Name",
       dataIndex: "name",
       key: "name",
-      width: 200,
+      width: 230,
       fixed: "left" as const,
       render: (name: string) => (
-        <code style={{ fontSize: 11, wordBreak: "break-word" }}>{name}</code>
+        <div style={{ display: "flex", alignItems: "center", gap: 4, minWidth: 0 }}>
+          <code style={{ fontSize: 11, wordBreak: "break-word" }}>{name}</code>
+          <Button
+            type="text"
+            size="small"
+            icon={<CopyOutlined />}
+            onClick={() => copyParameterName(name)}
+            title="Copy parameter name"
+            aria-label={`Copy parameter name ${name}`}
+            style={{ flexShrink: 0, width: 22, height: 20, minWidth: 22, padding: 0 }}
+          />
+        </div>
       ),
     },
     {
@@ -119,23 +136,6 @@ export default function ConfigurationPage() {
       dataIndex: "source",
       key: "source",
       width: 150,
-    },
-    {
-      title: "Action",
-      key: "action",
-      width: 80,
-      fixed: "right" as const,
-      render: (_: unknown, record: GpSetting) => (
-        <Button
-          type="text"
-          size="small"
-          icon={<CopyOutlined />}
-          onClick={() => {
-            navigator.clipboard.writeText(record.name);
-          }}
-          title="Copy parameter name"
-        />
-      ),
     },
   ];
 
@@ -196,7 +196,7 @@ export default function ConfigurationPage() {
           loading={config.loading}
           pagination={{ pageSize: 50, showSizeChanger: true }}
           rowKey={(record) => record.name}
-          scroll={{ x: 1500 }}
+          scroll={{ x: 1200 }}
           size="small"
         />
       </Card>
