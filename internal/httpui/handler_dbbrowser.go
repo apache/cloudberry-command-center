@@ -41,7 +41,8 @@ func (s *Server) handleDatabaseTree(w http.ResponseWriter, r *http.Request) {
 	tree, err := gp.GetDatabaseTree(ctx, refresh)
 	if err != nil {
 		s.logger.Errorf("UI GetDatabaseTree error: %v", err)
-		writeJSONError(w, http.StatusInternalServerError, err.Error())
+		// The detail (host, port, user) stays in the server log.
+		writeJSONError(w, http.StatusInternalServerError, "failed to read the database tree")
 		return
 	}
 	writeJSON(w, http.StatusOK, tree)
@@ -73,7 +74,7 @@ func (s *Server) handleTableDetail(w http.ResponseWriter, r *http.Request) {
 	}
 	if err != nil {
 		s.logger.Errorf("UI GetTableDetail error: %v", err)
-		writeJSONError(w, http.StatusInternalServerError, err.Error())
+		writeJSONError(w, http.StatusInternalServerError, "failed to read the table detail")
 		return
 	}
 	writeJSON(w, http.StatusOK, map[string]interface{}{"table": detail})
