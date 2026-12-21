@@ -62,7 +62,9 @@ type Server struct {
 	workloadRules         *workload.RuleService
 	settings              *settingsSnapshot
 	loginLimiter          *loginLimiter
-	startedAt             time.Time
+	// authenticateLogin checks a login password; tests replace it.
+	authenticateLogin func(ctx context.Context, pg config.PGConfig, authConfig config.AuthConfig, username, password string) (*authn.Identity, error)
+	startedAt         time.Time
 }
 
 // NewServer creates a new UI server that delegates data retrieval to the given
@@ -74,13 +76,14 @@ func NewServer(
 	clusterID string,
 ) *Server {
 	return &Server{
-		logger:       logger,
-		grpcServer:   grpcServer,
-		actionServer: actionServer,
-		clusterID:    clusterID,
-		startedAt:    time.Now(),
-		auditLog:     audit.NewLogger("", 1000),
-		loginLimiter: newLoginLimiter(),
+		logger:            logger,
+		grpcServer:        grpcServer,
+		actionServer:      actionServer,
+		clusterID:         clusterID,
+		startedAt:         time.Now(),
+		auditLog:          audit.NewLogger("", 1000),
+		loginLimiter:      newLoginLimiter(),
+		authenticateLogin: authn.AuthenticateDatabase,
 		resourceManager: func(ctx context.Context) (string, error) {
 			if grpcServer == nil {
 				return "", fmt.Errorf("coordinator service is not initialized")

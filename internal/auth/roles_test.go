@@ -16,7 +16,17 @@
 
 package auth
 
-import "testing"
+import (
+	"context"
+	"errors"
+	"fmt"
+	"testing"
+
+	"github.com/jackc/pgx/v4"
+	"github.com/stretchr/testify/assert"
+
+	"github.com/apache/cloudberry-command-center/internal/config"
+)
 
 func TestEffectiveRole(t *testing.T) {
 	tests := []struct {
@@ -40,4 +50,43 @@ func TestEffectiveRole(t *testing.T) {
 			}
 		})
 	}
+}
+
+func TestCoordinatorAddressOrdering(t *testing.T) {
+	addrs := []string{"cdw:5432", "scdw:5432", "third:5432"}
+	key := "test-ordering"
+	assert.Equal(t, addrs, orderedAddrs(addrs, key))
+	preferredAddrs.Store(key, "scdw:5432")
+	defer preferredAddrs.Delete(key)
+	assert.Equal(t, []string{"scdw:5432", "cdw:5432", "third:5432"}, orderedAddrs(addrs, key))
+	assert.Equal(t, []string{"cdw:5432", "scdw:5432", "third:5432"}, addrs, "input must not be modified")
+}
+
+type sqlStateError string
+
+func (e sqlStateError) Error() string    { return "server error " + string(e) }
+func (e sqlStateError) SQLState() string { return string(e) }
+
+func TestShouldTryNextAddr(t *testing.T) {
+	assert.True(t, shouldTryNextAddr(errors.New("dial tcp: connection refused")))
+	assert.True(t, shouldTryNextAddr(fmt.Errorf("wrapped: %w", sqlStateError("57P03"))), "standby in recovery")
+	assert.False(t, shouldTryNextAddr(fmt.Errorf("wrapped: %w", sqlStateError("28P01"))), "wrong password")
+	assert.False(t, shouldTryNextAddr(sqlStateError("28000")), "pg_hba reject")
+	assert.False(t, shouldTryNextAddr(sqlStateError("3D000")), "missing database")
+	assert.True(t, IsAuthError(fmt.Errorf("x: %w", sqlStateError("28P01"))))
+	assert.False(t, IsAuthError(errors.New("timeout")))
+}
+
+func TestConnectCoordinatorTriesEveryAddress(t *testing.T) {
+	// Two closed local ports: both are tried and the last error is returned.
+	pg := config.PGConfig{Addrs: []string{"127.0.0.1:1", "127.0.0.1:2"}, User: "u", DB: "d", SSLMode: "disable"}
+	var tried []string
+	_, err := ConnectCoordinator(context.Background(), pg, func(cfg *pgx.ConnConfig) {
+		tried = append(tried, fmt.Sprintf("%s:%d", cfg.Host, cfg.Port))
+	})
+	assert.Error(t, err)
+	assert.Equal(t, []string{"127.0.0.1:1", "127.0.0.1:2"}, tried)
+
+	_, err = ConnectCoordinator(context.Background(), config.PGConfig{}, nil)
+	assert.Error(t, err)
 }

@@ -38,17 +38,15 @@ func AuthenticateDatabase(ctx context.Context, pg config.PGConfig, authConfig co
 	if username == "" || password == "" || len(pg.Addrs) == 0 {
 		return nil, ErrInvalidCredentials
 	}
-	dsn := config.ConnString(pg.Addrs[0], pg.DB, pg.User, pg.Password, pg.SSLMode, pg.SSLRootCert, pg.StatementTimeout)
-	connConfig, err := pgx.ParseConfig(dsn)
+	conn, err := ConnectCoordinator(ctx, pg, func(connConfig *pgx.ConnConfig) {
+		connConfig.User = username
+		connConfig.Password = password
+	})
 	if err != nil {
-		return nil, fmt.Errorf("parse database auth config: %w", err)
-	}
-	connConfig.User = username
-	connConfig.Password = password
-
-	conn, err := pgx.ConnectConfig(ctx, connConfig)
-	if err != nil {
-		return nil, ErrInvalidCredentials
+		if IsAuthError(err) {
+			return nil, ErrInvalidCredentials
+		}
+		return nil, fmt.Errorf("connect to coordinator for login: %w", err)
 	}
 	defer func() { _ = conn.Close(context.Background()) }()
 
