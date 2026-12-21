@@ -811,6 +811,7 @@ serialized using `protojson` with camelCase field names and zero-value fields in
 | `GET` | `/api/cluster/vacuum` | Current per-segment VACUUM progress, autovacuum worker count, and VACUUM backlog from the Recommendations snapshot. Add `?refresh=true` to force a recommendations rescan. |
 | `GET` | `/api/storage` | Storage overview, cached for 2 minutes and shared by concurrent requests (`fromCache`, `stale`). Skew comes from a background job over the `recommendations.skew_max_tables` largest tables per database (`skewPending`, `skewCollectedAt`, `skewErrors`). Unreadable databases are listed in `databaseErrors`. `?refresh=true` reloads now. |
 | `GET` | `/api/recommendations` | Cached maintenance recommendations; an expired snapshot is returned while a background refresh runs. Skipped databases are listed in `databaseErrors`. `?refresh=true` waits for a new scan. |
+| `GET` | `/api/databases/tree` | Databases, schemas and top-level tables, cached for 1 minute (`?refresh=true` reloads). Leaf partitions are collapsed under their root (`partitionCount`); use `/api/databases/table` to list them. An unreadable database keeps its entry with `error` and is listed in `databaseErrors`. |
 
 ### Settings Endpoint
 

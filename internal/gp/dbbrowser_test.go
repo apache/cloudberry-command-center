@@ -72,3 +72,24 @@ func TestStorageTypeHelpers(t *testing.T) {
 	assert.Equal(t, "zlib (level 5)", formatCompression("zlib", 5))
 	assert.Equal(t, "none", formatCompression("none", 0))
 }
+
+func TestBuildDatabaseObjectKeepsPartitionCount(t *testing.T) {
+	object := buildDatabaseObject("db1", []dbTreeTableRow{
+		{SchemaName: "sales", TableName: "orders", OID: 10, RelKind: "p", PartitionCount: 365},
+		{SchemaName: "public", TableName: "users", OID: 11, RelKind: "r"},
+		{SchemaName: "sales", TableName: "items", OID: 12, RelKind: "r"},
+	})
+	assert.Equal(t, "db1", object.Name)
+	assert.Empty(t, object.Error)
+	assert.Len(t, object.Schemas, 2)
+	assert.Equal(t, "public", object.Schemas[0].Name)
+	assert.Equal(t, "sales", object.Schemas[1].Name)
+	assert.Len(t, object.Schemas[1].Tables, 2)
+	assert.Equal(t, int64(365), object.Schemas[1].Tables[0].PartitionCount)
+	assert.Equal(t, int64(0), object.Schemas[0].Tables[0].PartitionCount)
+}
+
+func TestDatabaseTreeQueryCollapsesPartitions(t *testing.T) {
+	assert.Contains(t, dbTreeTablesQ, "NOT c.relispartition")
+	assert.Contains(t, dbTreeTablesQ, "pg_partition_tree")
+}
