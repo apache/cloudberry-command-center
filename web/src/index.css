@@ -1063,3 +1063,21 @@ a:hover {
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+/* Automatic diagnosis evidence lists: Ant Design resets ul padding to 0,
+   which pushes outside list markers past the card's content edge. Give the
+   list a real inline indent and let long evidence lines wrap inside the card. */
+.query-diagnosis-evidence {
+  margin: 8px 0;
+  padding-inline-start: 20px;
+  list-style-position: outside;
+}
+
+.query-diagnosis-evidence li {
+  line-height: 1.65;
+  overflow-wrap: anywhere;
+}
+
+.query-diagnosis-evidence li + li {
+  margin-top: 4px;
+}
