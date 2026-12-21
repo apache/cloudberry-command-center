@@ -35,6 +35,7 @@ import SegmentHostTrends from "./SegmentHostTrends";
 import { useTheme } from "../contexts/ThemeContext";
 import { getColors } from "../theme";
 import { formatPercent } from "../format";
+import { hostMemoryUsage, memorySourceHint } from "../hostMemory";
 
 const { Text } = Typography;
 const SMALL_CLUSTER_HOST_LIMIT = 8;
@@ -143,9 +144,7 @@ function HostNode({ host, metric }: { host: HostGroup; metric?: MetricsTrendHost
   const healthy = !hasDown && !hasNotSync;
   const tone = hasDown ? colors.red : hasNotSync ? colors.yellow : colors.green;
   const statusText = hasDown ? `${host.down} down` : hasNotSync ? `${host.notSync} not in sync` : "Up";
-  const memoryPct = metric && metric.memoryTotalBytes > 0
-    ? (metric.memoryUsage / metric.memoryTotalBytes) * 100
-    : null;
+  const memory = hostMemoryUsage(metric);
 
   return (
     <div
@@ -167,7 +166,9 @@ function HostNode({ host, metric }: { host: HostGroup; metric?: MetricsTrendHost
           {metric ? (
             <>
               <span title="CPU usage">CPU <b>{formatPercent(metric.cpuUsage * 100)}</b></span>
-              <span title="Memory usage">MEM <b>{memoryPct === null ? "—" : formatPercent(memoryPct)}</b></span>
+              <span title={memory ? memorySourceHint(memory.source) : "Memory usage not reported"}>
+                {memory?.source === "query-rss" ? "RSS" : "MEM"} <b>{memory ? formatPercent(memory.percent) : "—"}</b>
+              </span>
               <span title="Active queries">Q <b>{Math.round(metric.activeQueries).toLocaleString()}</b></span>
             </>
           ) : (
@@ -192,9 +193,7 @@ function CoordinatorNode({ segment, standby, metric }: { segment: SegmentInfo; s
   const up = segment.status === "u";
   const roleAccent = standby ? colors.textSecondary : colors.textPrimary;
   const tone = up ? roleAccent : colors.red;
-  const memoryPct = metric && metric.memoryTotalBytes > 0
-    ? (metric.memoryUsage / metric.memoryTotalBytes) * 100
-    : null;
+  const memory = hostMemoryUsage(metric);
 
   return (
     <div
@@ -218,7 +217,9 @@ function CoordinatorNode({ segment, standby, metric }: { segment: SegmentInfo; s
           {metric ? (
             <>
               <span title="CPU usage">CPU <b>{formatPercent(metric.cpuUsage * 100)}</b></span>
-              <span title="Memory usage">MEM <b>{memoryPct === null ? "—" : formatPercent(memoryPct)}</b></span>
+              <span title={memory ? memorySourceHint(memory.source) : "Memory usage not reported"}>
+                {memory?.source === "query-rss" ? "RSS" : "MEM"} <b>{memory ? formatPercent(memory.percent) : "—"}</b>
+              </span>
               <span title="Active queries">Q <b>{Math.round(metric.activeQueries).toLocaleString()}</b></span>
             </>
           ) : (
