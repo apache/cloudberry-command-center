@@ -85,7 +85,10 @@ FROM pg_available_extensions
 ORDER BY name`
 )
 
-// connectToDatabase creates a temporary connection to a specific database
+// connectToDatabase creates a temporary connection to a specific database.
+// It tries every configured coordinator address in order so that a promoted
+// standby is still reachable; the default connection does the same through
+// GetAliveConnection.
 func connectToDatabase(ctx context.Context, log *zap.SugaredLogger, pgconfig *config.PGConfig, dbName string) (*Connection, error) {
 	// Create a copy of the config with the target database name
 	dbConfig := *pgconfig
@@ -95,9 +98,24 @@ func connectToDatabase(ctx context.Context, log *zap.SugaredLogger, pgconfig *co
 		return nil, fmt.Errorf("failed to connect to database %s: no addresses configured", dbName)
 	}
 
-	// Build connection string with the target database
+	var lastErr error
+	for _, addr := range dbConfig.Addrs {
+		conn, err := connectToDatabaseAt(ctx, log, dbConfig, addr)
+		if err == nil {
+			return conn, nil
+		}
+		lastErr = err
+		if ctx.Err() != nil {
+			break
+		}
+	}
+	return nil, lastErr
+}
+
+func connectToDatabaseAt(ctx context.Context, log *zap.SugaredLogger, dbConfig config.PGConfig, addr string) (*Connection, error) {
+	dbName := dbConfig.DB
 	connString := config.ConnString(
-		dbConfig.Addrs[0], // Use the first address
+		addr,
 		dbConfig.DB,
 		dbConfig.User,
 		dbConfig.Password,
