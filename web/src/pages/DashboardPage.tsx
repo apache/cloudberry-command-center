@@ -226,7 +226,10 @@ export default function DashboardPage() {
   const colors = getColors(mode);
   const { range } = useTimeRange();
   const healthApi = useApi((signal) => getClusterHealth({ signal }), []);
-  const trendsApi = useApi(() => getMetricsTrend({ from: range.from, to: range.to }), [range.from, range.to]);
+  const trendsApi = useApi(
+    (signal) => getMetricsTrend({ from: range.from, to: range.to }, { signal }),
+    [range.from, range.to],
+  );
   const sessionsApi = useApi((signal) => getSessionStats({ signal }), []);
   const locksApi = useApi((signal) => getLocks({ signal }), []);
   const alertsApi = useApi((signal) => getAlerts({ signal }), []);
@@ -235,9 +238,10 @@ export default function DashboardPage() {
   const xidAgeApi = useApi((signal) => getClusterXIDAge({ signal }), []);
   const infoApi = useApi((signal) => getClusterInfo({ signal }), []);
 
-  const refreshAll = () => {
+  // Trends follow the time window, which live updates already advance, so
+  // they are left out here to avoid fetching them twice per event.
+  const refreshLive = () => {
     healthApi.refresh();
-    trendsApi.refresh();
     sessionsApi.refresh();
     locksApi.refresh();
     alertsApi.refresh();
@@ -247,7 +251,12 @@ export default function DashboardPage() {
     infoApi.refresh();
   };
 
-  useLiveRefresh(refreshAll);
+  const refreshAll = () => {
+    refreshLive();
+    trendsApi.refresh();
+  };
+
+  useLiveRefresh(refreshLive);
 
   const segments = healthApi.data?.segments ?? [];
   const frames = trendsApi.data?.frames ?? [];
@@ -367,7 +376,7 @@ export default function DashboardPage() {
 
   const dashboardApis = [healthApi, trendsApi, sessionsApi, locksApi, alertsApi, rulesApi, queuesApi, xidAgeApi, infoApi];
   const initialLoading = dashboardApis.some((api) => api.loading && !api.data);
-  const refreshing = dashboardApis.some((api) => api.loading);
+  const refreshing = dashboardApis.some((api) => api.loading || api.refreshing);
   const error = healthApi.error ?? trendsApi.error ?? sessionsApi.error ?? locksApi.error ?? alertsApi.error ?? rulesApi.error ?? queuesApi.error ?? xidAgeApi.error ?? infoApi.error;
   const databaseInfo = infoApi.data;
   const databaseMeta = databaseInfo
