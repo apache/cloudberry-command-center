@@ -72,7 +72,7 @@ function BackupDetail({ record }: { record: BackupRecord }) {
 }
 
 export default function BackupsPage() {
-  const { data, loading, error, refresh } = useApi(() => getBackupHistory(), []);
+  const { data, loading, refreshing, error, refresh } = useApi((signal) => getBackupHistory({ signal }), []);
   const [statusFilter, setStatusFilter] = useState<string | undefined>();
   const [databaseFilter, setDatabaseFilter] = useState<string | undefined>();
 
@@ -97,7 +97,7 @@ export default function BackupsPage() {
         <Title level={3} style={{ margin: 0 }}>
           Backups
         </Title>
-        <Button icon={<ReloadOutlined />} onClick={refresh} loading={loading}>
+        <Button icon={<ReloadOutlined />} onClick={refresh} loading={loading || refreshing}>
           Refresh
         </Button>
         {data && <Text type="secondary">Read at {new Date(data.generatedAt).toLocaleString()}</Text>}

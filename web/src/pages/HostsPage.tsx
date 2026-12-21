@@ -288,7 +288,7 @@ export default function HostsPage() {
     loading: healthLoading,
     error: healthError,
     refresh: refreshHealth,
-  } = useApi(getClusterHealth, []);
+  } = useApi((signal) => getClusterHealth({ signal }), []);
   useLiveRefresh(() => {
     refresh();
     refreshHealth();

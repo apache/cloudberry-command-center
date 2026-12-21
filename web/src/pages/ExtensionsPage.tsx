@@ -51,9 +51,9 @@ export default function ExtensionsPage() {
   const [availableSearch, setAvailableSearch] = useState("");
   const [installableOnly, setInstallableOnly] = useState(false);
 
-  const databases = useApi(() => getDatabases(), []);
-  const extensions = useApi(() => getExtensions(), []);
-  const consistency = useApi(() => getExtensionConsistency(), []);
+  const databases = useApi((signal) => getDatabases({ signal }), []);
+  const extensions = useApi((signal) => getExtensions(undefined, { signal }), []);
+  const consistency = useApi((signal) => getExtensionConsistency({ signal }), []);
 
   const allDatabaseExtensions: DatabaseExtensionsInfo[] = extensions.data?.databases ?? [];
   const failedDatabaseExtensions = allDatabaseExtensions.filter((db) => db.error);
@@ -109,7 +109,7 @@ export default function ExtensionsPage() {
           label: db,
         }))}
       />
-      <Button icon={<ReloadOutlined />} onClick={extensions.refresh} loading={extensions.loading}>
+      <Button icon={<ReloadOutlined />} onClick={extensions.refresh} loading={extensions.loading || extensions.refreshing}>
         Refresh
       </Button>
     </Space>
@@ -330,7 +330,7 @@ export default function ExtensionsPage() {
                   description="This view only lists extension metadata returned by the coordinator. Extension versions, files and installation state on segment hosts are not compared, so no consistent or inconsistent result is assigned."
                 />
               )}
-              <Button icon={<ReloadOutlined />} onClick={consistency.refresh} loading={consistency.loading}>
+              <Button icon={<ReloadOutlined />} onClick={consistency.refresh} loading={consistency.loading || consistency.refreshing}>
                 {consistency.data?.checked ? "Check Consistency" : "Reload coordinator list"}
               </Button>
             </Space>

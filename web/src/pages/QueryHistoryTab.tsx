@@ -267,7 +267,7 @@ export default function QueryHistoryTab() {
     setQueryParams((previous) => ({ ...previous, from, to, page: 1 }));
   }, [selectionKey]);
 
-  const { data, loading, error, refresh } = useApi(
+  const { data, loading, refreshing, error, refresh } = useApi(
     () => getQueryHistory(queryParams),
     [queryParams],
   );
@@ -435,7 +435,7 @@ export default function QueryHistoryTab() {
               <Button type="primary" icon={<SearchOutlined />} onClick={handleSearch} loading={loading}>
                 Search
               </Button>
-              <Button icon={<ReloadOutlined />} onClick={refresh} loading={loading}>
+              <Button icon={<ReloadOutlined />} onClick={refresh} loading={loading || refreshing}>
                 Refresh
               </Button>
             </Space>

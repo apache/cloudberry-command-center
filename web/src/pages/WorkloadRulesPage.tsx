@@ -83,7 +83,7 @@ function Stat({ label, value, color }: { label: string; value: number; color?: s
 }
 
 export default function WorkloadRulesPage() {
-  const { data, loading, error, refresh } = useApi(() => getWorkloadRules(), []);
+  const { data, loading, refreshing, error, refresh } = useApi((signal) => getWorkloadRules({ signal }), []);
   useLiveRefresh(refresh);
   const rules = data?.rules ?? [];
   const history = data?.history ?? [];
@@ -93,7 +93,7 @@ export default function WorkloadRulesPage() {
     <div>
       <Space align="center" wrap style={{ marginBottom: 16 }}>
         <Title level={3} style={{ margin: 0 }}>Workload Rules</Title>
-        <Button icon={<ReloadOutlined />} loading={loading} onClick={refresh}>Refresh</Button>
+        <Button icon={<ReloadOutlined />} loading={loading || refreshing} onClick={refresh}>Refresh</Button>
         {data && <Text type="secondary">evaluated every {data.evaluationIntervalSeconds}s</Text>}
       </Space>
       <ErrorAlert error={error} />

@@ -79,7 +79,7 @@ function HostCheckCard({ check }: { check: ConfigAdvisorCheck }) {
 }
 
 export default function HostConfigAdvisorPanel() {
-  const { data, loading, error, refresh } = useApi(() => getHostConfigAdvisor(), []);
+  const { data, loading, refreshing, error, refresh } = useApi((signal) => getHostConfigAdvisor({ signal }), []);
   const [severityFilter, setSeverityFilter] = useState("all");
   const checks = data?.checks ?? [];
   const filtered = severityFilter === "all" ? checks : checks.filter((check) => check.severity === severityFilter);
@@ -126,7 +126,7 @@ export default function HostConfigAdvisorPanel() {
         <Title level={4} style={{ margin: 0 }}>
           Host OS checks
         </Title>
-        <Button icon={<ReloadOutlined />} onClick={refresh} loading={loading}>
+        <Button icon={<ReloadOutlined />} onClick={refresh} loading={loading || refreshing}>
           Refresh
         </Button>
         {data && (

@@ -45,7 +45,7 @@ function Stat({ label, value, color }: { label: string; value: number; color?: s
 }
 
 export default function WorkloadPage() {
-  const { data, loading, error, refresh } = useApi(() => getWorkloadQueues(), []);
+  const { data, loading, refreshing, error, refresh } = useApi((signal) => getWorkloadQueues({ signal }), []);
   useLiveRefresh(refresh);
   const queues = data?.queues ?? [];
   const isQueue = data?.mode === "queue";
@@ -117,7 +117,7 @@ export default function WorkloadPage() {
     <div>
       <Space align="center" wrap style={{ marginBottom: 16 }}>
         <Title level={3} style={{ margin: 0 }}>{isQueue ? "Resource Queues" : "Resource Groups"}</Title>
-        <Button icon={<ReloadOutlined />} loading={loading} onClick={refresh}>Refresh</Button>
+        <Button icon={<ReloadOutlined />} loading={loading || refreshing} onClick={refresh}>Refresh</Button>
         {data && <Tag color="blue">resource manager: {data.mode}</Tag>}
       </Space>
       <ErrorAlert error={error} />

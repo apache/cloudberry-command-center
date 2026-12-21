@@ -79,7 +79,7 @@ function relationLabel(lock: LockDetail): string {
 
 export default function LocksPage() {
   const navigate = useNavigate();
-  const { data, loading, error, refresh } = useApi(() => getLocks(), []);
+  const { data, loading, refreshing, error, refresh } = useApi((signal) => getLocks({ signal }), []);
   const [expandedKeys, setExpandedKeys] = useState<string[]>([]);
   const [databaseFilter, setDatabaseFilter] = useState<string | undefined>();
   const [modeFilter, setModeFilter] = useState<string | undefined>();
@@ -323,7 +323,7 @@ export default function LocksPage() {
         title="Blocking Tree"
         style={{ marginBottom: 16 }}
         extra={
-          <Button icon={<ReloadOutlined />} onClick={refresh} loading={loading}>
+          <Button icon={<ReloadOutlined />} onClick={refresh} loading={loading || refreshing}>
             Refresh
           </Button>
         }

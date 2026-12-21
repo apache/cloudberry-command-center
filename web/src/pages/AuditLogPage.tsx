@@ -37,7 +37,7 @@ function outcomeColor(outcome: string): string {
 }
 
 export default function AuditLogPage() {
-  const { data, loading, error, refresh } = useApi(() => getAuditLog(200), []);
+  const { data, loading, refreshing, error, refresh } = useApi(() => getAuditLog(200), []);
 
   return (
     <div>
@@ -45,7 +45,7 @@ export default function AuditLogPage() {
         <Title level={3} style={{ margin: 0 }}>
           Audit Log
         </Title>
-        <Button icon={<ReloadOutlined />} loading={loading} onClick={refresh}>
+        <Button icon={<ReloadOutlined />} loading={loading || refreshing} onClick={refresh}>
           Refresh
         </Button>
       </Space>

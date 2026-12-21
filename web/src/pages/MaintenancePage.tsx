@@ -61,7 +61,7 @@ function SummaryItem({ label, value, color }: { label: string; value: string | n
 }
 
 export default function MaintenancePage() {
-  const vacuum = useApi(() => getClusterVacuum(), []);
+  const vacuum = useApi((signal) => getClusterVacuum(false, { signal }), []);
   useLiveRefresh(() => vacuum.refresh());
 
   const data = vacuum.data;

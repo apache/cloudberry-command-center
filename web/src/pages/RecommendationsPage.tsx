@@ -158,7 +158,7 @@ function ThresholdCard({ thresholds }: { thresholds: RecommendationThresholds })
 export default function RecommendationsPage() {
   const [forceTick, setForceTick] = useState(0);
   const [tab, setTab] = useState("ALL");
-  const { data, loading, error } = useApi(
+  const { data, loading, refreshing, error } = useApi(
     () => getRecommendations(forceTick > 0),
     [forceTick],
   );
@@ -173,7 +173,7 @@ export default function RecommendationsPage() {
         <Title level={3} style={{ margin: 0 }}>
           Recommendations
         </Title>
-        <Button icon={<ReloadOutlined />} onClick={() => setForceTick((value) => value + 1)} loading={loading}>
+        <Button icon={<ReloadOutlined />} onClick={() => setForceTick((value) => value + 1)} loading={loading || refreshing}>
           Recompute
         </Button>
         {data && (

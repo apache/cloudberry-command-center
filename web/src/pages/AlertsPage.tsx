@@ -63,7 +63,7 @@ function Stat({ label, value, color }: { label: string; value: number; color?: s
 export default function AlertsPage() {
   const { user } = useAuth();
   const canOperate = user?.role === "operator" || user?.role === "admin";
-  const { data, loading, error, refresh } = useApi(() => getAlerts(), []);
+  const { data, loading, refreshing, error, refresh } = useApi((signal) => getAlerts({ signal }), []);
   useLiveRefresh(refresh);
   const [acking, setAcking] = useState<string | null>(null);
 
@@ -220,7 +220,7 @@ export default function AlertsPage() {
     <div>
       <Space align="center" wrap style={{ marginBottom: 16 }}>
         <Title level={3} style={{ margin: 0 }}>Alerts</Title>
-        <Button icon={<ReloadOutlined />} loading={loading} onClick={refresh}>Refresh</Button>
+        <Button icon={<ReloadOutlined />} loading={loading || refreshing} onClick={refresh}>Refresh</Button>
         {data && <Text type="secondary">evaluated every {formatDuration(data.evaluationIntervalSeconds)}</Text>}
       </Space>
       <ErrorAlert error={error} />

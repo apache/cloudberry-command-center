@@ -254,14 +254,14 @@ function SettingsContent({ data }: { data: SettingsResponse }) {
 }
 
 export default function SettingsPage() {
-  const { data, loading, error, refresh } = useApi(() => getSettings(), []);
+  const { data, loading, refreshing, error, refresh } = useApi((signal) => getSettings({ signal }), []);
   useLiveRefresh(refresh);
 
   return (
     <div>
       <Space align="center" wrap style={{ marginBottom: 12 }}>
         <Title level={3} style={{ margin: 0 }}>Command Center Settings</Title>
-        <Button icon={<ReloadOutlined />} loading={loading} onClick={refresh}>Refresh</Button>
+        <Button icon={<ReloadOutlined />} loading={loading || refreshing} onClick={refresh}>Refresh</Button>
         <Text type="secondary">Admin-only · read-only</Text>
       </Space>
       <ErrorAlert error={error} />

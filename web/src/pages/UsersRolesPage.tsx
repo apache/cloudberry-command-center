@@ -65,7 +65,7 @@ function Stat({ label, value, color }: { label: string; value: number; color?: s
 }
 
 function UsersRolesContent() {
-  const { data, loading, error, refresh } = useApi(() => getRoles(), []);
+  const { data, loading, refreshing, error, refresh } = useApi((signal) => getRoles({ signal }), []);
   const [search, setSearch] = useState("");
   const roles = data?.roles ?? [];
   const query = search.trim().toLowerCase();
@@ -82,7 +82,7 @@ function UsersRolesContent() {
     <div>
       <Space align="center" wrap style={{ marginBottom: 16 }}>
         <Title level={3} style={{ margin: 0 }}>Users &amp; Roles</Title>
-        <Button icon={<ReloadOutlined />} loading={loading} onClick={refresh}>Refresh</Button>
+        <Button icon={<ReloadOutlined />} loading={loading || refreshing} onClick={refresh}>Refresh</Button>
         <Text type="secondary">Admin-only view</Text>
       </Space>
       <ErrorAlert error={error} />
