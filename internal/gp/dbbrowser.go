@@ -426,8 +426,8 @@ func collectDatabaseTree(ctx context.Context) (*DatabaseTree, error) {
 	byName := make(map[string]DatabaseObject, len(names))
 	failures, err := forEachNamedDatabase(ctx, currentDB, names, func(ctx context.Context, name string, conn *Connection) error {
 		rows := make([]dbTreeTableRow, 0)
-		if err := queryOnDB(ctx, conn, dbTreeTablesQ, &rows); err != nil {
-			return fmt.Errorf("query objects in database %s: %w", name, err)
+		if queryErr := queryOnDB(ctx, conn, dbTreeTablesQ, &rows); queryErr != nil {
+			return fmt.Errorf("query objects in database %s: %w", name, queryErr)
 		}
 		byName[name] = buildDatabaseObject(name, rows)
 		return nil

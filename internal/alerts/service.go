@@ -265,7 +265,7 @@ func (s *Service) Evaluate(snapshot Snapshot) error {
 // when only live fields changed and the last write is older than
 // stateFlushInterval.
 func (s *Service) maybeSaveLocked(now time.Time) error {
-	if !s.dirty && !(s.touched && now.Sub(s.lastSaved) >= stateFlushInterval) {
+	if !s.dirty && (!s.touched || now.Sub(s.lastSaved) < stateFlushInterval) {
 		return nil
 	}
 	if err := s.saveLocked(); err != nil {

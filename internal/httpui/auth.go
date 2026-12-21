@@ -344,8 +344,8 @@ func (s *Server) handleAuthLogin(w http.ResponseWriter, r *http.Request) {
 	// Record the role's current state (including its password fingerprint)
 	// right away so a later password change is noticed. A database hiccup
 	// here does not fail the login that just succeeded.
-	if _, err := s.authManager.Authenticate(ctx, token, true); err != nil && !errors.Is(err, authn.ErrSessionCheckUnavailable) {
-		s.logger.Warnf("UI login session check for %q failed: %v", username, err)
+	if _, checkErr := s.authManager.Authenticate(ctx, token, true); checkErr != nil && !errors.Is(checkErr, authn.ErrSessionCheckUnavailable) {
+		s.logger.Warnf("UI login session check for %q failed: %v", username, checkErr)
 		writeJSONError(w, http.StatusUnauthorized, "invalid username or password")
 		return
 	}

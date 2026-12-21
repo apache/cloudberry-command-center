@@ -241,7 +241,7 @@ func collectStorageOverview(ctx context.Context) (*StorageOverview, error) {
 		WorkfileQueries:  make([]StorageWorkfileQuery, 0),
 		CollectedAt:      time.Now(),
 	}
-	if err := currentDB.ExecQuery(ctx, storageDatabaseSizesQ, &result.Databases); err != nil {
+	if err = currentDB.ExecQuery(ctx, storageDatabaseSizesQ, &result.Databases); err != nil {
 		return nil, fmt.Errorf("query database sizes: %w", err)
 	}
 	for i := range result.Databases {
@@ -255,9 +255,9 @@ func collectStorageOverview(ctx context.Context) (*StorageOverview, error) {
 		databases = append(databases, database.Name)
 	}
 	failures, err := forEachNamedDatabase(ctx, currentDB, databases, func(ctx context.Context, database string, conn *Connection) error {
-		schemas, tables, err := collectDatabaseStorage(ctx, conn, database)
-		if err != nil {
-			return err
+		schemas, tables, collectErr := collectDatabaseStorage(ctx, conn, database)
+		if collectErr != nil {
+			return collectErr
 		}
 		result.Schemas = append(result.Schemas, schemas...)
 		result.Tables = append(result.Tables, tables...)

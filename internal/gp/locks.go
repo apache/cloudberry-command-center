@@ -109,21 +109,21 @@ func GetLockDetails(ctx context.Context) ([]LockDetail, error) {
 	}
 
 	var databaseNames []string
-	if err := currentDB.ExecQuery(ctx, DatabaseListQ, &databaseNames); err != nil {
+	if err = currentDB.ExecQuery(ctx, DatabaseListQ, &databaseNames); err != nil {
 		return nil, fmt.Errorf("failed to query database list: %w", err)
 	}
 
 	all := make([]LockDetail, 0)
 	shared := make([]LockDetail, 0)
-	if err := currentDB.ExecQuery(ctx, SharedLockDetailsQ, &shared); err != nil {
+	if err = currentDB.ExecQuery(ctx, SharedLockDetailsQ, &shared); err != nil {
 		return nil, fmt.Errorf("failed to query shared locks: %w", err)
 	}
 	all = append(all, shared...)
 
 	_, err = forEachNamedDatabase(ctx, currentDB, databaseNames, func(ctx context.Context, dbName string, conn *Connection) error {
 		rows := make([]LockDetail, 0)
-		if err := queryOnDB(ctx, conn, LockDetailsQ, &rows); err != nil {
-			return fmt.Errorf("failed to query locks in database %s: %w", dbName, err)
+		if queryErr := queryOnDB(ctx, conn, LockDetailsQ, &rows); queryErr != nil {
+			return fmt.Errorf("failed to query locks in database %s: %w", dbName, queryErr)
 		}
 		for i := range rows {
 			rows[i].Database = dbName
