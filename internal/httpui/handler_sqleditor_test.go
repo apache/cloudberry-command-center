@@ -74,3 +74,29 @@ func TestSQLAuditTargetHashesFullStatement(t *testing.T) {
 		t.Fatalf("unexpected audit target %q", target)
 	}
 }
+
+func TestSQLExecuteHidesConnectionDetails(t *testing.T) {
+	cfg := config.DefaultSQLEditorConfig()
+	cfg.Enabled = true
+	s := newTestServer()
+	// Nothing listens on port 1: the connection fails at once.
+	s.SetSQLEditorService(sqleditor.NewService(cfg, config.PGConfig{
+		Addrs: []string{"127.0.0.1:1"}, DB: "postgres", User: "secret_user",
+	}, zap.NewNop().Sugar()))
+
+	body := strings.NewReader(`{"database":"postgres","sql":"select 1"}`)
+	req := httptest.NewRequest(http.MethodPost, "/api/sql/execute", body)
+	req.Header.Set("Content-Type", "application/json")
+	req = withTestSQLIdentity(req, authn.RoleAdmin)
+	rec := httptest.NewRecorder()
+	s.handleSQLExecute(rec, req)
+
+	if rec.Code != http.StatusServiceUnavailable {
+		t.Fatalf("status = %d, want 503; body=%s", rec.Code, rec.Body.String())
+	}
+	for _, leaked := range []string{"127.0.0.1", "secret_user"} {
+		if strings.Contains(rec.Body.String(), leaked) {
+			t.Fatalf("response leaks %q: %s", leaked, rec.Body.String())
+		}
+	}
+}

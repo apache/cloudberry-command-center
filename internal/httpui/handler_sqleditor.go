@@ -135,6 +135,8 @@ func (s *Server) handleSQLExecute(w http.ResponseWriter, r *http.Request) {
 		case errors.Is(err, sqleditor.ErrEditorForbidden):
 			status = http.StatusForbidden
 			outcome = "denied"
+		case errors.Is(err, sqleditor.ErrUnavailable):
+			status = http.StatusServiceUnavailable
 		case errors.Is(err, context.Canceled), errors.Is(err, context.DeadlineExceeded):
 			status = http.StatusGatewayTimeout
 		}
@@ -143,7 +145,12 @@ func (s *Server) handleSQLExecute(w http.ResponseWriter, r *http.Request) {
 			Target: sqlAuditTarget(request), Outcome: outcome, Status: status, ClientIP: clientIP(r),
 		})
 		s.logger.Warnf("SQL editor execute failed for user=%s db=%s: %v", username, request.Database, err)
-		writeJSONError(w, status, err.Error())
+		message := err.Error()
+		if errors.Is(err, sqleditor.ErrUnavailable) {
+			// Connection errors carry host, port and user names.
+			message = sqleditor.ErrUnavailable.Error()
+		}
+		writeJSONError(w, status, message)
 		return
 	}
 	s.recordAudit(audit.Entry{
