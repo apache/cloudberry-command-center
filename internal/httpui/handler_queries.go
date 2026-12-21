@@ -437,59 +437,20 @@ func (s *Server) handleGetQueryRunningMetrics(w http.ResponseWriter, r *http.Req
 }
 
 func (s *Server) handleGetQueryReplay(w http.ResponseWriter, r *http.Request, ssid int32, ccnt int32) {
+	opts, err := parseQueryReplayOptions(r)
+	if err != nil {
+		writeJSONError(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	// The storage copies what it needs under its read lock and returns; the
+	// response is built and encoded without holding any storage lock.
 	replay, err := s.grpcServer.GetQueryRuntimeReplay(&pbc.QueryKey{Ssid: ssid, Ccnt: ccnt})
 	if err != nil {
 		s.logger.Errorf("UI GetQueryRuntimeReplay error: %v", err)
 		writeJSONError(w, http.StatusInternalServerError, err.Error())
 		return
 	}
-
-	frames := make([]map[string]interface{}, 0, len(replay.Frames))
-	for _, frame := range replay.Frames {
-		cells := make([]map[string]interface{}, 0, len(frame.Cells))
-		var cpuTicks, rssBytes, spillBytes, readBytes, writeBytes int64
-		for _, cell := range frame.Cells {
-			metrics := cell.RuntimeMetrics
-			cpuTicks += metrics.GetUtime() + metrics.GetStime()
-			rssBytes += metrics.GetVmRss()
-			spillBytes += metrics.GetProcSpill().GetSize()
-			readBytes += metrics.GetProcIo().GetReadBytes()
-			writeBytes += metrics.GetProcIo().GetWriteBytes()
-			cells = append(cells, map[string]interface{}{
-				"sliceId":        cell.SliceID,
-				"segindex":       cell.Segindex,
-				"runtimeMetrics": convertRuntimeMetrics(metrics),
-			})
-		}
-		frames = append(frames, map[string]interface{}{
-			"time":        frame.Time,
-			"cells":       cells,
-			"dataQuality": convertDataQuality(frame.DataQuality),
-			"total": map[string]interface{}{
-				"cpuTicks":   cpuTicks,
-				"rssBytes":   rssBytes,
-				"spillBytes": spillBytes,
-				"readBytes":  readBytes,
-				"writeBytes": writeBytes,
-				"cellCount":  len(cells),
-			},
-		})
-	}
-
-	response := map[string]interface{}{
-		"available":  len(frames) > 0,
-		"queryKey":   map[string]interface{}{"ssid": ssid, "ccnt": ccnt},
-		"frames":     frames,
-		"sliceIds":   replay.SliceIDs,
-		"segindexes": replay.Segindexes,
-	}
-	if len(frames) > 0 {
-		response["firstSample"] = replay.FirstSample
-		response["lastSample"] = replay.LastSample
-	} else {
-		response["message"] = "No retained procfs snapshots were found for this query. Replay covers the in-memory procfs window only."
-	}
-	writeJSON(w, http.StatusOK, response)
+	writeJSON(w, http.StatusOK, buildQueryReplayResponse(replay, ssid, ccnt, opts))
 }
 
 // handleGetQuery handles GET /api/query/{ssid}/{ccnt}
