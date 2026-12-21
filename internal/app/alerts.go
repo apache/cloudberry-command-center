@@ -39,7 +39,7 @@ func (app *AgentApp) RunAlerts(ctx context.Context) {
 
 func gatherAlertSnapshot(ctx context.Context, grpcServer interface {
 	GetGPQueries(context.Context, *pbm.GetGPQueriesReq) (*pbm.GetGPSessionsResponse, error)
-	GetMetricsTrend(time.Time, time.Time) (*storage.MetricsTrendReport, error)
+	GetLatestMetricsFrame() (*storage.MetricsTrendFrame, error)
 }) (alerts.Snapshot, error) {
 	now := time.Now()
 	snapshot := alerts.Snapshot{
@@ -133,24 +133,13 @@ func gatherAlertSnapshot(ctx context.Context, grpcServer interface {
 		snapshot.Queries = querySamples
 	}
 
-	report, err := grpcServer.GetMetricsTrend(time.Time{}, time.Time{})
+	latest, err := grpcServer.GetLatestMetricsFrame()
 	if err != nil {
-		addDataError("metrics_trend", fmt.Errorf("get metrics trend: %w", err),
+		addDataError("metrics_trend", fmt.Errorf("get latest metrics frame: %w", err),
 			"host_cpu_high", "host_memory_high")
-	} else {
-		var latest *storage.MetricsTrendFrame
-		for _, frame := range report.Frames {
-			if frame == nil {
-				continue
-			}
-			if latest == nil || frame.Time.After(latest.Time) {
-				latest = frame
-			}
-		}
-		if latest != nil {
-			for _, host := range latest.Hosts {
-				snapshot.Hosts = append(snapshot.Hosts, hostAlertSample(host))
-			}
+	} else if latest != nil {
+		for _, host := range latest.Hosts {
+			snapshot.Hosts = append(snapshot.Hosts, hostAlertSample(host))
 		}
 	}
 

@@ -602,6 +602,13 @@ func (bs *BackgroundStorage) GetMetricsTrend(from, to time.Time) (*storage.Metri
 	return bs.procfsStorage.GetMetricsTrend(from, to)
 }
 
+func (bs *BackgroundStorage) GetLatestMetricsFrame() (*storage.MetricsTrendFrame, error) {
+	if bs.procfsStorage == nil {
+		return nil, fmt.Errorf("procfs storage is nil")
+	}
+	return bs.procfsStorage.GetLatestMetricsFrame()
+}
+
 func (bs *BackgroundStorage) SubscribeProcfsUpdates() (<-chan time.Time, func(), error) {
 	if bs.procfsStorage == nil {
 		return nil, nil, fmt.Errorf("procfs storage is nil")

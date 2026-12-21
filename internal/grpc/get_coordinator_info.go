@@ -398,6 +398,15 @@ func (s *GetCoordinatorInfoServer) GetMetricsTrend(from, to time.Time) (*storage
 	return s.backgroundStorage.GetMetricsTrend(from, to)
 }
 
+// GetLatestMetricsFrame returns only the newest metrics frame, or nil when no
+// procfs data has been collected yet.
+func (s *GetCoordinatorInfoServer) GetLatestMetricsFrame() (*storage.MetricsTrendFrame, error) {
+	if s.backgroundStorage == nil {
+		return nil, fmt.Errorf("background storage is not initialized")
+	}
+	return s.backgroundStorage.GetLatestMetricsFrame()
+}
+
 // SubscribeProcfsUpdates exposes the procfs snapshot notification channel to
 // the SSE HTTP endpoint.
 func (s *GetCoordinatorInfoServer) SubscribeProcfsUpdates() (<-chan time.Time, func(), error) {
