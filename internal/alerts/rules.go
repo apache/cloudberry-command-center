@@ -20,6 +20,7 @@ import (
 	"fmt"
 	"sort"
 	"time"
+	"unicode/utf8"
 
 	"github.com/apache/cloudberry-command-center/internal/config"
 )
@@ -449,7 +450,12 @@ func preferredPrimaryHost(pair segmentPair) string {
 func queryDetail(query QuerySample) string {
 	text := query.QueryText
 	if len(text) > 120 {
-		text = text[:120] + "…"
+		// Cut on a character boundary so the detail stays valid UTF-8.
+		end := 120
+		for end > 0 && !utf8.RuneStart(text[end]) {
+			end--
+		}
+		text = text[:end] + "…"
 	}
 	return fmt.Sprintf("user=%s database=%s text=%q", query.User, query.Database, text)
 }

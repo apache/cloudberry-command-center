@@ -19,17 +19,27 @@ package httpui
 import (
 	"testing"
 
-	pbc "github.com/apache/cloudberry-command-center/api/proto/common"
 	"github.com/stretchr/testify/assert"
+
+	pbc "github.com/apache/cloudberry-command-center/api/proto/common"
+	ygrpc "github.com/apache/cloudberry-command-center/internal/grpc"
 )
 
-func TestIsRunningQueryStatus(t *testing.T) {
+func runningState(status pbc.QueryStatus) *pbc.SessionState {
+	return &pbc.SessionState{
+		RunningQuery:       &pbc.QueryKey{},
+		RunningQueryInfo:   &pbc.QueryInfo{},
+		RunningQueryStatus: status,
+	}
+}
+
+func TestIsRunningQuery(t *testing.T) {
 	for _, status := range []pbc.QueryStatus{
 		pbc.QueryStatus_QUERY_STATUS_SUBMIT,
 		pbc.QueryStatus_QUERY_STATUS_START,
 		pbc.QueryStatus_QUERY_STATUS_CANCELLING,
 	} {
-		assert.True(t, isRunningQueryStatus(status), status.String())
+		assert.True(t, ygrpc.IsRunningQuery(runningState(status)), status.String())
 	}
 	for _, status := range []pbc.QueryStatus{
 		pbc.QueryStatus_QUERY_STATUS_UNSPECIFIED,
@@ -39,6 +49,9 @@ func TestIsRunningQueryStatus(t *testing.T) {
 		pbc.QueryStatus_QUERY_STATUS_CANCELED,
 		pbc.QueryStatus_QUERY_STATUS_END,
 	} {
-		assert.False(t, isRunningQueryStatus(status), status.String())
+		assert.False(t, ygrpc.IsRunningQuery(runningState(status)), status.String())
 	}
+	noInfo := runningState(pbc.QueryStatus_QUERY_STATUS_START)
+	noInfo.RunningQueryInfo = nil
+	assert.False(t, ygrpc.IsRunningQuery(noInfo))
 }
