@@ -155,11 +155,16 @@ function cellCPU(cell: { runtimeMetrics: { utime: number; stime: number } | null
   return numberOrZero(cell.runtimeMetrics?.utime) + numberOrZero(cell.runtimeMetrics?.stime);
 }
 
-function parseExpectedSegments(planText: string): number | null {
-  const match = planText.match(/segments:\s*(\d+)/i);
-  if (!match?.[1]) return null;
-  const value = Number(match[1]);
-  return Number.isFinite(value) && value > 0 ? value : null;
+// A plan lists "segments: N" on every motion and slice. The top Gather Motion
+// is usually "1:1 (slice1; segments: 1)", so take the largest value, not the
+// first one.
+export function parseExpectedSegments(planText: string): number | null {
+  let best: number | null = null;
+  for (const match of planText.matchAll(/segments:\s*(\d+)/gi)) {
+    const value = Number(match[1]);
+    if (Number.isFinite(value) && value > 0 && (best === null || value > best)) best = value;
+  }
+  return best;
 }
 
 function planSliceLabels(planText: string): Map<number, string> {
@@ -266,7 +271,9 @@ function segmentRowSkewFinding(source: QueryDiagnosisSource): DiagnosisFinding |
       segindex: segment.segmentKey?.segindex,
       rows: numberOrZero(segment.metrics?.instrumentation?.tuplecount),
     }))
-    .filter((item) => item.segindex !== undefined && item.rows > 0);
+    // Keep segments that reported zero rows: all rows on one segment and none
+    // on the others is the worst skew there is.
+    .filter((item): item is { segindex: number; rows: number } => item.segindex !== undefined && item.segindex >= 0);
   if (rows.length < 2) return null;
   const total = rows.reduce((sum, item) => sum + item.rows, 0);
   let max = rows[0];
@@ -284,7 +291,7 @@ function segmentRowSkewFinding(source: QueryDiagnosisSource): DiagnosisFinding |
     title: "Processing skew across segments",
     summary: `Segment ${max.segindex} processed ${max.rows.toLocaleString()} reported tuples (${ratio.toFixed(1)}× the ${rows.length}-segment average).`,
     evidence: [
-      `Segments ${rows.map((item) => item.segindex).join(", ")} reported rows.`,
+      `Segments ${rows.map((item) => item.segindex).join(", ")} reported metrics; ${rows.filter((item) => item.rows === 0).length} of them processed no rows.`,
       `Largest segment: ${max.segindex} with ${max.rows.toLocaleString()} tuples; average ${Math.round(total / rows.length).toLocaleString()}.`,
     ],
     suggestion: "Check the distribution key and data distribution for the tables in this query.",
