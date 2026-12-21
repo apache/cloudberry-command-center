@@ -54,6 +54,7 @@ Operations
   ├ Maintenance
   ├ Database Config
   ├ Backups
+  ├ PXF
   └ Extensions
 
 Admin

@@ -18,6 +18,7 @@
 
 import {
   ApartmentOutlined,
+  ApiOutlined,
   AppstoreAddOutlined,
   BulbOutlined,
   CloudDownloadOutlined,
@@ -194,6 +195,12 @@ export const navigationConfig: NavigationConfig = {
           label: "Backups",
           icon: <CloudDownloadOutlined />,
           path: "/backups",
+        },
+        {
+          key: "pxf",
+          label: "PXF",
+          icon: <ApiOutlined />,
+          path: "/pxf",
         },
         {
           key: "components",
