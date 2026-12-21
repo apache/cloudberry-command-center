@@ -274,6 +274,60 @@ a:hover {
 
 
 /* ── Dashboard system flow ────────────────────────────────────── */
+.dashboard-title-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  margin-bottom: 12px;
+}
+
+.dashboard-database-info {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  min-width: 0;
+  padding-left: 12px;
+  border-left: 1px solid var(--cc-border);
+  color: var(--cc-text-secondary);
+  font-size: 11px;
+  line-height: 16px;
+}
+
+.dashboard-database-kicker {
+  color: var(--cc-text-secondary);
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.dashboard-database-name {
+  color: var(--cc-text-heading);
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 18px;
+  white-space: nowrap;
+}
+
+.dashboard-database-version {
+  padding: 0 5px;
+  border: 1px solid var(--cc-border);
+  border-radius: 4px;
+  background: var(--cc-bg-card);
+  color: var(--cc-text-primary);
+  font-family: "IBM Plex Mono", "Fira Code", "Cascadia Code", Consolas, monospace;
+  font-size: 10.5px;
+  line-height: 16px;
+  white-space: nowrap;
+}
+
+.dashboard-database-meta {
+  font-size: 11px;
+  line-height: 16px;
+}
+
 .dashboard-statusbar {
   display: flex;
   flex-wrap: wrap;
@@ -320,40 +374,10 @@ a:hover {
 
 .dashboard-flow-step {
   position: relative;
-  display: grid;
-  grid-template-columns: 24px minmax(0, 1fr);
-  column-gap: 14px;
 }
 
 .dashboard-flow-step + .dashboard-flow-step {
   margin-top: 18px;
-}
-
-.dashboard-flow-step:not(:last-child)::before {
-  content: "";
-  position: absolute;
-  left: 11.5px;
-  top: 24px;
-  bottom: -30px;
-  width: 1px;
-  background: var(--cc-border);
-}
-
-.dashboard-flow-index {
-  position: relative;
-  z-index: 1;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 24px;
-  height: 24px;
-  border: 1px solid var(--cc-border-active);
-  border-radius: 50%;
-  background: var(--cc-bg-card);
-  color: var(--cc-primary);
-  font-size: 11px;
-  font-weight: 600;
-  line-height: 1;
 }
 
 .dashboard-flow-content {

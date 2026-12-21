@@ -1679,6 +1679,19 @@ export function getClusterHealth() {
   return get<ClusterHealthResponse>("/api/cluster/health");
 }
 
+export interface DatabaseInfo {
+  system: string;
+  version: string;
+  postgresVersion: string;
+  build?: string;
+  platform?: string;
+  raw: string;
+}
+
+export function getClusterInfo() {
+  return get<DatabaseInfo>("/api/cluster/info");
+}
+
 export interface XIDAgeDatabase {
   database: string;
   xidAge: number;

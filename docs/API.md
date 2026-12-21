@@ -804,6 +804,7 @@ serialized using `protojson` with camelCase field names and zero-value fields in
 | `GET` | `/api/extensions` | List installed extensions (optional `database_name` param) plus the `available[]` installable extension catalog |
 | `GET` | `/api/databases` | List available databases |
 | `GET` | `/api/settings` | Read-only effective Command Center configuration snapshot. Requires the admin role when authentication is enabled. |
+| `GET` | `/api/cluster/info` | Database identity parsed from the coordinator `SELECT version()` string: `system`, `version`, `postgresVersion`, `build`, `platform`, and the raw `raw` value. |
 | `GET` | `/api/cluster/xid-age` | Worst per-database XID/MXID age across the coordinator and all segments, plus wraparound percentage and remaining transactions. |
 | `GET` | `/api/cluster/replication` | Per-content primary/mirror WAL stream state, sync state/error, write/flush/replay lag, and LSN positions. |
 | `GET` | `/api/cluster/vacuum` | Current per-segment VACUUM progress, autovacuum worker count, and VACUUM backlog from the Recommendations snapshot. Add `?refresh=true` to force a recommendations rescan. |

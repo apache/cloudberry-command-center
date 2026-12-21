@@ -42,6 +42,24 @@ type ClusterHealthResponse struct {
 	Segments []SegmentInfoResponse `json:"segments"`
 }
 
+// handleGetClusterInfo handles GET /api/cluster/info.
+func (s *Server) handleGetClusterInfo(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodGet {
+		writeJSONError(w, http.StatusMethodNotAllowed, "method not allowed")
+		return
+	}
+
+	ctx, cancel := context.WithTimeout(r.Context(), 5*time.Second)
+	defer cancel()
+	version, err := gp.GetVersion(ctx)
+	if err != nil {
+		s.logger.Errorf("UI GetVersion error: %v", err)
+		writeJSONError(w, http.StatusInternalServerError, fmt.Sprintf("error: %v", err))
+		return
+	}
+	writeJSON(w, http.StatusOK, gp.ParseDatabaseInfo(version.Version))
+}
+
 // handleGetClusterHealth handles GET /api/cluster/health
 func (s *Server) handleGetClusterHealth(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodGet {
