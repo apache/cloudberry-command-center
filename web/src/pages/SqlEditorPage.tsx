@@ -69,7 +69,9 @@ function formatCell(value: unknown) {
 
 function csvCell(value: unknown): string {
   if (value === null || value === undefined) return "";
-  const text = typeof value === "object" ? JSON.stringify(value) : String(value);
+  let text = typeof value === "object" ? JSON.stringify(value) : String(value);
+  // Spreadsheet apps run cells that start with these characters as formulas.
+  if (typeof value === "string" && /^[=+\-@\t\r]/.test(text)) text = `'${text}`;
   if (/[",\r\n]/.test(text)) return `"${text.replace(/"/g, '""')}"`;
   return text;
 }
@@ -186,7 +188,7 @@ export default function SqlEditorPage() {
     });
   };
 
-  const useHistoryEntry = (entry: SqlHistoryEntry) => {
+  const loadHistoryEntry = (entry: SqlHistoryEntry) => {
     setSql(entry.sql);
     setDatabase(entry.database);
     setAllowWrite(false);
@@ -408,7 +410,7 @@ export default function SqlEditorPage() {
               key: "load",
               width: 70,
               render: (_: unknown, record: SqlHistoryEntry) => (
-                <Button size="small" type="link" onClick={() => useHistoryEntry(record)}>Load</Button>
+                <Button size="small" type="link" onClick={() => loadHistoryEntry(record)}>Load</Button>
               ),
             },
           ]}

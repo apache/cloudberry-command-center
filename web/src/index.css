@@ -125,11 +125,6 @@ body {
   max-width: 300px;
 }
 
-/* ── Session state badge colors ────────────────────────────────── */
-.state-active { color: var(--cc-green); }
-.state-idle { color: var(--cc-text-secondary); }
-.state-idle-in-transaction { color: var(--cc-orange); }
-.state-idle-in-transaction-aborted { color: var(--cc-red); }
 
 /* ── Scrollbar ─────────────────────────────────────────────────── */
 ::-webkit-scrollbar {

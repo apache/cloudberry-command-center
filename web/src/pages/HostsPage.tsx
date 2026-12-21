@@ -16,7 +16,7 @@
  * permissions and limitations under the License.
  */
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { Alert, Table, Card, Typography, Button, Space, Tag, Tooltip } from "antd";
 import { ReloadOutlined } from "@ant-design/icons";
@@ -93,8 +93,12 @@ function HostQueriesExpandedRow({ hostName }: { hostName: string }) {
   const [page, setPage] = useState(1);
   const [pageTokens, setPageTokens] = useState<string[]>([""]);
 
+  // Only the newest request may update state: when the user pages quickly,
+  // an older response must not show its rows under the current page.
+  const requestSeq = useRef(0);
   const load = useCallback(() => {
     const pageToken = pageTokens[page - 1] ?? "";
+    const seq = ++requestSeq.current;
     setLoading(true);
     setError(null);
     getHostRunningQueries(hostName, {
@@ -102,6 +106,7 @@ function HostQueriesExpandedRow({ hostName }: { hostName: string }) {
       pageToken,
     })
       .then((response) => {
+        if (seq !== requestSeq.current) return;
         setData(response);
         if (response.nextPageToken) {
           setPageTokens((prev) => {
@@ -113,10 +118,11 @@ function HostQueriesExpandedRow({ hostName }: { hostName: string }) {
         }
       })
       .catch((err: unknown) => {
+        if (seq !== requestSeq.current) return;
         setError(err instanceof Error ? err : new Error(String(err)));
       })
       .finally(() => {
-        setLoading(false);
+        if (seq === requestSeq.current) setLoading(false);
       });
   }, [hostName, page, pageTokens]);
 
