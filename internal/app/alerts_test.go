@@ -17,11 +17,13 @@
 package app
 
 import (
+	"context"
 	"testing"
 	"time"
 
 	"google.golang.org/protobuf/types/known/timestamppb"
 
+	pbm "github.com/apache/cloudberry-command-center/api/proto/agent_coordinator"
 	pbc "github.com/apache/cloudberry-command-center/api/proto/common"
 	"github.com/apache/cloudberry-command-center/internal/alerts"
 	"github.com/apache/cloudberry-command-center/internal/config"
@@ -75,5 +77,45 @@ func TestHostAlertSampleIgnoresRSSWithoutMemAvailable(t *testing.T) {
 	})
 	if sample.MemoryPercent != 0 {
 		t.Fatalf("MemoryPercent = %v, want 0 when MemAvailable is not reported", sample.MemoryPercent)
+	}
+}
+
+type fakeAlertGRPC struct {
+	frame       *storage.MetricsTrendFrame
+	frameCalled int
+}
+
+func (f *fakeAlertGRPC) GetGPQueries(context.Context, *pbm.GetGPQueriesReq) (*pbm.GetGPSessionsResponse, error) {
+	return &pbm.GetGPSessionsResponse{}, nil
+}
+
+func (f *fakeAlertGRPC) GetLatestMetricsFrame() (*storage.MetricsTrendFrame, error) {
+	f.frameCalled++
+	return f.frame, nil
+}
+
+func TestGatherAlertSnapshotUsesLatestFrame(t *testing.T) {
+	gib := uint64(1 << 30)
+	server := &fakeAlertGRPC{frame: &storage.MetricsTrendFrame{Hosts: []storage.HostMetricPoint{{
+		HostName: "sdw1", CPUUsage: 0.5, MemoryTotalBytes: 8 * gib, MemoryAvailableBytes: 2 * gib,
+	}}}}
+	snapshot, err := gatherAlertSnapshot(context.Background(), server)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if server.frameCalled != 1 {
+		t.Fatalf("GetLatestMetricsFrame calls = %d, want 1", server.frameCalled)
+	}
+	if len(snapshot.Hosts) != 1 || snapshot.Hosts[0].CPUPercent != 50 || snapshot.Hosts[0].MemoryPercent != 75 {
+		t.Fatalf("unexpected host samples: %+v", snapshot.Hosts)
+	}
+
+	server.frame = nil
+	snapshot, err = gatherAlertSnapshot(context.Background(), server)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(snapshot.Hosts) != 0 || snapshot.RuleSuppressed("host_cpu_high") {
+		t.Fatalf("empty ring should give no hosts and no data error: %+v", snapshot)
 	}
 }

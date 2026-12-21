@@ -89,57 +89,13 @@ func (p *ProcfsStorage) GetMetricsTrend(from, to time.Time) (*MetricsTrendReport
 		if !to.IsZero() && current.statTime.After(to) {
 			continue
 		}
-		previous := current
-		if i > 0 {
-			previous = &p.procfsStat[i-1]
-		}
-		hosts, err := p.getHostsRunningQueriesBetween(previous, current)
+		frame, err := p.buildMetricsTrendFrameLocked(i)
 		if err != nil {
-			return nil, fmt.Errorf("build metrics trend frame: %w", err)
+			return nil, err
 		}
-		frame := &MetricsTrendFrame{Time: current.statTime, Hosts: make([]HostMetricPoint, 0, len(hosts))}
-		memoryTotal := uint64(0)
-		cpuSum := 0.0
-		cpuMax := 0.0
-		for _, host := range hosts {
-			hostMemoryTotal := uint64(0)
-			hostMemoryAvailable := uint64(0)
-			if hostStat := current.hostStat[host.HostName]; hostStat != nil {
-				hostMemoryTotal = hostStat.MemoryTotalBytes
-				hostMemoryAvailable = hostStat.MemoryAvailableBytes
-			}
-			memoryTotal += hostMemoryTotal
-			cpuSum += host.CPUUsage
-			if host.CPUUsage > cpuMax {
-				cpuMax = host.CPUUsage
-			}
-			frame.Cluster.MemoryUsedBytes += uint64(maxInt64(0, host.MemoryUsage))
-			frame.Cluster.SpillBytes += host.SpillBytes
-			frame.Cluster.DiskReadBytes += host.DiskReads
-			frame.Cluster.DiskWriteBytes += host.DiskWrites
-			frame.Hosts = append(frame.Hosts, HostMetricPoint{
-				HostName:             host.HostName,
-				Segindex:             host.Segindex,
-				CPUUsage:             host.CPUUsage,
-				Avg5:                 host.Avg5,
-				MemoryUsage:          host.MemoryUsage,
-				MemoryTotalBytes:     hostMemoryTotal,
-				MemoryAvailableBytes: hostMemoryAvailable,
-				ActiveQueries:        host.ActiveQueries,
-				ActiveSlices:         host.ActiveSlices,
-				SpillBytes:           host.SpillBytes,
-				DiskReadBytes:        host.DiskReads,
-				DiskWriteBytes:       host.DiskWrites,
-			})
+		for _, host := range frame.Hosts {
 			hostSet[host.HostName] = struct{}{}
 		}
-		frame.Cluster.MemoryTotalBytes = memoryTotal
-		frame.Cluster.HostCount = len(hosts)
-		frame.Cluster.CPUUsageMax = cpuMax
-		if len(hosts) > 0 {
-			frame.Cluster.CPUUsageAvg = cpuSum / float64(len(hosts))
-		}
-		frame.Cluster.ActiveQueries = countActiveQueries(current)
 		report.Frames = append(report.Frames, frame)
 	}
 	for hostname := range hostSet {
@@ -147,6 +103,81 @@ func (p *ProcfsStorage) GetMetricsTrend(from, to time.Time) (*MetricsTrendReport
 	}
 	sort.Strings(report.HostNames)
 	return report, nil
+}
+
+// GetLatestMetricsFrame builds only the newest frame of the procfs ring. It
+// returns nil when the ring is empty. Use it instead of GetMetricsTrend when
+// only the current host state is needed: it avoids building every frame.
+func (p *ProcfsStorage) GetLatestMetricsFrame() (*MetricsTrendFrame, error) {
+	p.mx.RLock()
+	defer p.mx.RUnlock()
+	latest := -1
+	for i := range p.procfsStat {
+		if latest < 0 || p.procfsStat[i].statTime.After(p.procfsStat[latest].statTime) {
+			latest = i
+		}
+	}
+	if latest < 0 {
+		return nil, nil
+	}
+	return p.buildMetricsTrendFrameLocked(latest)
+}
+
+// buildMetricsTrendFrameLocked builds the frame for ring index i. Disk
+// counters are deltas from index i-1. The caller holds p.mx.
+func (p *ProcfsStorage) buildMetricsTrendFrameLocked(i int) (*MetricsTrendFrame, error) {
+	current := &p.procfsStat[i]
+	previous := current
+	if i > 0 {
+		previous = &p.procfsStat[i-1]
+	}
+	hosts, err := p.getHostsRunningQueriesBetween(previous, current)
+	if err != nil {
+		return nil, fmt.Errorf("build metrics trend frame: %w", err)
+	}
+	frame := &MetricsTrendFrame{Time: current.statTime, Hosts: make([]HostMetricPoint, 0, len(hosts))}
+	memoryTotal := uint64(0)
+	cpuSum := 0.0
+	cpuMax := 0.0
+	for _, host := range hosts {
+		hostMemoryTotal := uint64(0)
+		hostMemoryAvailable := uint64(0)
+		if hostStat := current.hostStat[host.HostName]; hostStat != nil {
+			hostMemoryTotal = hostStat.MemoryTotalBytes
+			hostMemoryAvailable = hostStat.MemoryAvailableBytes
+		}
+		memoryTotal += hostMemoryTotal
+		cpuSum += host.CPUUsage
+		if host.CPUUsage > cpuMax {
+			cpuMax = host.CPUUsage
+		}
+		frame.Cluster.MemoryUsedBytes += uint64(maxInt64(0, host.MemoryUsage))
+		frame.Cluster.SpillBytes += host.SpillBytes
+		frame.Cluster.DiskReadBytes += host.DiskReads
+		frame.Cluster.DiskWriteBytes += host.DiskWrites
+		frame.Hosts = append(frame.Hosts, HostMetricPoint{
+			HostName:             host.HostName,
+			Segindex:             host.Segindex,
+			CPUUsage:             host.CPUUsage,
+			Avg5:                 host.Avg5,
+			MemoryUsage:          host.MemoryUsage,
+			MemoryTotalBytes:     hostMemoryTotal,
+			MemoryAvailableBytes: hostMemoryAvailable,
+			ActiveQueries:        host.ActiveQueries,
+			ActiveSlices:         host.ActiveSlices,
+			SpillBytes:           host.SpillBytes,
+			DiskReadBytes:        host.DiskReads,
+			DiskWriteBytes:       host.DiskWrites,
+		})
+	}
+	frame.Cluster.MemoryTotalBytes = memoryTotal
+	frame.Cluster.HostCount = len(hosts)
+	frame.Cluster.CPUUsageMax = cpuMax
+	if len(hosts) > 0 {
+		frame.Cluster.CPUUsageAvg = cpuSum / float64(len(hosts))
+	}
+	frame.Cluster.ActiveQueries = countActiveQueries(current)
+	return frame, nil
 }
 
 func maxInt64(left, right int64) int64 {

@@ -89,6 +89,17 @@ func TestGetMetricsTrend(t *testing.T) {
 	require.NoError(t, err)
 	require.Len(t, filtered.Frames, 1)
 	assert.Equal(t, base.Add(time.Minute), filtered.Frames[0].Time)
+
+	latest, err := ps.GetLatestMetricsFrame()
+	require.NoError(t, err)
+	require.NotNil(t, latest)
+	assert.Equal(t, frame, latest)
+}
+
+func TestGetLatestMetricsFrameEmpty(t *testing.T) {
+	latest, err := NewProcfsStorage().GetLatestMetricsFrame()
+	require.NoError(t, err)
+	assert.Nil(t, latest)
 }
 
 func TestProcfsSubscription(t *testing.T) {
