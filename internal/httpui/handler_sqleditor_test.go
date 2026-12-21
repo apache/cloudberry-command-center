@@ -19,6 +19,7 @@ package httpui
 import (
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 	"time"
 
@@ -64,5 +65,12 @@ func TestSQLEditorEndpointsRejectDisallowedRole(t *testing.T) {
 				t.Fatalf("%s: status = %d, want %d; body=%s", name, rec.Code, http.StatusForbidden, rec.Body.String())
 			}
 		})
+	}
+}
+
+func TestSQLAuditTargetHashesFullStatement(t *testing.T) {
+	target := sqlAuditTarget(sqleditor.ExecuteRequest{Database: " db1 ", SQL: "-- hidden\nDELETE FROM t"})
+	if !strings.HasPrefix(target, "database=db1 sql_sha256=") || !strings.HasSuffix(target, "sql=DELETE FROM t") {
+		t.Fatalf("unexpected audit target %q", target)
 	}
 }

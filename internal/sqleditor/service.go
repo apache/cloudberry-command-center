@@ -178,6 +178,9 @@ func (s *Service) Execute(ctx context.Context, username, role string, request Ex
 	if len(request.SQL) > 512*1024 {
 		return Result{}, fmt.Errorf("%w: sql exceeds 512 KiB", ErrInvalidRequest)
 	}
+	if HasMultipleStatements(request.SQL) {
+		return Result{}, fmt.Errorf("%w: only one statement can run at a time", ErrInvalidRequest)
+	}
 	explain, err := normalizeExplain(request.Explain)
 	if err != nil {
 		return Result{}, err
