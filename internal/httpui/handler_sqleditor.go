@@ -153,10 +153,8 @@ func (s *Server) handleSQLExecute(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, result)
 }
 
+// sqlAuditTarget identifies the statement in the audit log by a hash of the
+// full text plus a short preview; see sqleditor.AuditSummary.
 func sqlAuditTarget(request sqleditor.ExecuteRequest) string {
-	sql := strings.Join(strings.Fields(request.SQL), " ")
-	if len(sql) > 160 {
-		sql = sql[:160] + "…"
-	}
-	return "database=" + request.Database + " sql=" + sql
+	return "database=" + strings.TrimSpace(request.Database) + " " + sqleditor.AuditSummary(strings.TrimSpace(request.SQL))
 }
