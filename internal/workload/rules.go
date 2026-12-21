@@ -29,8 +29,13 @@ import (
 
 	"go.uber.org/zap"
 
+	"github.com/apache/cloudberry-command-center/internal/audit"
 	"github.com/apache/cloudberry-command-center/internal/config"
 )
+
+// OwnApplicationNamePrefix marks connections opened by Command Center itself
+// (collector, SQL editor, ...). Workload rules never act on them.
+const OwnApplicationNamePrefix = "cloudberry-command-center"
 
 type RuleSession struct {
 	SessID          int64
@@ -40,6 +45,9 @@ type RuleSession struct {
 	User            string
 	Database        string
 	ResourceGroup   string
+	ApplicationName string
+	// Superuser is true when User is a superuser role.
+	Superuser       bool
 	State           string
 	QueryText       string
 	DurationSeconds float64
@@ -82,6 +90,7 @@ type RuleView struct {
 	Action              string  `json:"action"`
 	TargetResourceGroup string  `json:"targetResourceGroup,omitempty"`
 	Enforce             bool    `json:"enforce"`
+	IncludeSuperusers   bool    `json:"includeSuperusers"`
 	Mode                string  `json:"mode"`
 }
 
@@ -137,6 +146,7 @@ type RuleService struct {
 	mu      sync.Mutex
 	cfg     config.WorkloadRulesConfig
 	logger  *zap.SugaredLogger
+	audit   *audit.Logger
 	pending map[string]time.Time
 	fired   map[string]bool
 	history []RuleEvent
@@ -166,6 +176,34 @@ func NewRuleService(cfg config.WorkloadRulesConfig, logger *zap.SugaredLogger) *
 		logger.Warnf("workload rules: could not load state file %s: %v", cfg.StateFile, err)
 	}
 	return service
+}
+
+// SetAuditLogger makes the service record every enforced action, including
+// failures, in the admin audit log.
+func (s *RuleService) SetAuditLogger(logger *audit.Logger) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.audit = logger
+}
+
+// NeedsSuperuserInfo reports whether any enabled rule must skip superuser
+// sessions, so the caller has to resolve RuleSession.Superuser.
+func (s *RuleService) NeedsSuperuserInfo() bool {
+	return NeedsSuperuserInfo(s.cfg)
+}
+
+// NeedsSuperuserInfo reports whether any enabled rule in cfg must skip
+// superuser sessions.
+func NeedsSuperuserInfo(cfg config.WorkloadRulesConfig) bool {
+	if !cfg.Enabled {
+		return false
+	}
+	for _, rule := range cfg.Rules {
+		if rule.Enabled && !rule.IncludeSuperusers {
+			return true
+		}
+	}
+	return false
 }
 
 func (s *RuleService) load() error {
@@ -257,7 +295,7 @@ func (s *RuleService) RuleViews() []RuleView {
 			ThresholdUnit: ruleConditionUnit(rule.Condition), ForSeconds: rule.For.Seconds(),
 			Role: rule.Role, Database: rule.Database, ResourceGroup: rule.ResourceGroup,
 			Action: rule.Action, TargetResourceGroup: rule.TargetResourceGroup,
-			Enforce: rule.Enforce, Mode: mode,
+			Enforce: rule.Enforce, IncludeSuperusers: rule.IncludeSuperusers, Mode: mode,
 		})
 	}
 	return views
@@ -303,6 +341,12 @@ func evaluateRuleSnapshot(snapshot RuleSnapshot, cfg config.WorkloadRulesConfig)
 		}
 		unit := ruleConditionUnit(rule.Condition)
 		for _, session := range snapshot.Sessions {
+			if strings.HasPrefix(session.ApplicationName, OwnApplicationNamePrefix) {
+				continue
+			}
+			if session.Superuser && !rule.IncludeSuperusers {
+				continue
+			}
 			if rule.Role != "" && session.User != rule.Role {
 				continue
 			}
@@ -427,6 +471,9 @@ func (s *RuleService) Evaluate(ctx context.Context, snapshot RuleSnapshot, execu
 				event.Result = "success"
 			}
 		}
+		if match.Rule.Enforce {
+			s.recordAudit(match, event)
+		}
 		s.mu.Lock()
 		s.history = append(s.history, event)
 		if s.cfg.HistoryLimit > 0 && len(s.history) > s.cfg.HistoryLimit {
@@ -437,6 +484,46 @@ func (s *RuleService) Evaluate(ctx context.Context, snapshot RuleSnapshot, execu
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	return s.saveLocked()
+}
+
+func (s *RuleService) recordAudit(match RuleMatch, event RuleEvent) {
+	s.mu.Lock()
+	logger := s.audit
+	s.mu.Unlock()
+	if logger == nil {
+		return
+	}
+	outcome := "success"
+	if event.Result != "success" {
+		outcome = "failure"
+	}
+	entry := audit.Entry{
+		Time:    event.Time,
+		User:    "workload-rule:" + match.Rule.ID,
+		Role:    "system",
+		Action:  "workload_rule." + match.Rule.Action,
+		Target:  ruleActionTarget(match),
+		Outcome: outcome,
+	}
+	if event.Error != "" {
+		entry.Target += " error=" + event.Error
+	}
+	if err := logger.Append(entry); err != nil {
+		s.logger.Warnf("workload rule %s: audit log append failed: %v", match.Rule.ID, err)
+	}
+}
+
+func ruleActionTarget(match RuleMatch) string {
+	var target string
+	switch match.Rule.Action {
+	case "terminate_session":
+		target = fmt.Sprintf("sess_id=%d tm_id=%d", match.SessID, match.TmID)
+	case "move_resource_group":
+		target = fmt.Sprintf("ssid=%d ccnt=%d resource_group=%s", match.SSID, match.CCNT, match.Rule.TargetResourceGroup)
+	default:
+		target = fmt.Sprintf("ssid=%d ccnt=%d", match.SSID, match.CCNT)
+	}
+	return fmt.Sprintf("%s user=%s database=%s", target, match.User, match.Database)
 }
 
 func executeRuleAction(ctx context.Context, executor RuleActionExecutor, match RuleMatch) error {

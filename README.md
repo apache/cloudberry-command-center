@@ -395,8 +395,13 @@ Supported conditions: `idle_seconds`, `query_duration_seconds` and
 `target_resource_group`). `for` requires the condition to hold continuously before
 one action is emitted per continuous match; history records dry-run, success and
 error results. State (pending/fired/history) is persisted when `state_file` is set.
-The first slice does not include CPU/memory/planner-cost conditions, query-tag
-scope, editing rules in the UI, or copying rule events into the admin Audit Log.
+Safety limits: a rule with `enforce: true` must set at least one scope field;
+`idle_seconds` only supports `terminate_session`; rules never match sessions whose
+`application_name` starts with `cloudberry-command-center`, and skip superuser
+sessions unless the rule sets `include_superusers: true`. Every enforced action
+(success or failure) is written to the admin Audit Log as user
+`workload-rule:<id>`. The first slice does not include CPU/memory/planner-cost
+conditions, query-tag scope, or editing rules in the UI.
 ### ClickHouse archiving
 ### ClickHouse archiving
 ### ClickHouse archiving

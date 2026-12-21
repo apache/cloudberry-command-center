@@ -47,10 +47,18 @@ type Logger struct {
 	path    string
 }
 
+// NewLogger returns a logger that keeps the latest limit entries in memory and,
+// when path is set, appends every entry to that file. Create it once and pass
+// the same instance to every component that records actions, so UI actions and
+// background actions (for example workload rules) end up in one audit log.
 func NewLogger(path string, limit int) *Logger {
 	if limit <= 0 {
 		limit = 1000
 	}
+	return newLogger(path, limit)
+}
+
+func newLogger(path string, limit int) *Logger {
 	logger := &Logger{limit: limit, path: path, entries: make([]Entry, 0, limit)}
 	logger.load()
 	return logger
@@ -122,11 +130,11 @@ func (l *Logger) List(limit int) []Entry {
 	if l == nil {
 		return []Entry{}
 	}
+	l.mu.Lock()
+	defer l.mu.Unlock()
 	if limit <= 0 || limit > l.limit {
 		limit = l.limit
 	}
-	l.mu.Lock()
-	defer l.mu.Unlock()
 	count := len(l.entries)
 	if count > limit {
 		count = limit

@@ -36,6 +36,7 @@ import (
 	pbm "github.com/apache/cloudberry-command-center/api/proto/agent_coordinator"
 	pb "github.com/apache/cloudberry-command-center/api/proto/agent_segment"
 	"github.com/apache/cloudberry-command-center/internal/alerts"
+	"github.com/apache/cloudberry-command-center/internal/audit"
 	authn "github.com/apache/cloudberry-command-center/internal/auth"
 	"github.com/apache/cloudberry-command-center/internal/baseapp"
 	"github.com/apache/cloudberry-command-center/internal/config"
@@ -71,6 +72,8 @@ type AgentApp struct {
 	csvHttp              *http.Server
 	uiHttp               *http.Server
 	authManager          *authn.Manager
+	auditOnce            sync.Once
+	auditLogger          *audit.Logger
 	alertService         *alerts.Service
 	sqlEditorService     *sqleditor.Service
 	workloadRuleService  *workload.RuleService
@@ -464,6 +467,7 @@ func (app *AgentApp) RunUIHandler() error {
 	uiServer.SetHistoryService(queryhistory.NewService(app.Config))
 	uiServer.SetRecommendationsService(recommendations.NewService(app.Config.Recommendations, app.L()))
 	uiServer.ConfigureAuth(app.Config.Auth, app.Config.CoordinatorConnection)
+	uiServer.SetAuditLogger(app.auditLog())
 	uiServer.SetAuthManager(app.authManager)
 	uiServer.SetAlertsService(app.alertService)
 	uiServer.SetSQLEditorService(app.sqlEditorService)

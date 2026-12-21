@@ -37,8 +37,19 @@ func TestLoggerRingOrderAndReload(t *testing.T) {
 	assert.Equal(t, "3", entries[0].ID)
 	assert.Equal(t, "2", entries[1].ID)
 
-	reloaded := NewLogger(path, 2)
+	reloaded := newLogger(path, 2)
 	entries = reloaded.List(10)
 	require.Len(t, entries, 2)
 	assert.Equal(t, "3", entries[0].ID)
+}
+
+func TestNewLoggerReturnsIndependentInstances(t *testing.T) {
+	// Sharing is done by passing one instance around, not by a global
+	// registry: separate in-memory loggers must not see each other's entries.
+	first := NewLogger("", 2)
+	second := NewLogger("", 2)
+	require.NotSame(t, first, second)
+	require.NoError(t, first.Append(Entry{ID: "a", Action: "test"}))
+	assert.Len(t, first.List(10), 1)
+	assert.Empty(t, second.List(10))
 }

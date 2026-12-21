@@ -18,12 +18,15 @@ package workload
 
 import (
 	"context"
+	"errors"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
 	"go.uber.org/zap"
 
+	"github.com/apache/cloudberry-command-center/internal/audit"
 	"github.com/apache/cloudberry-command-center/internal/config"
 )
 
@@ -124,12 +127,12 @@ func TestRuleServiceEnforceCallsExecutor(t *testing.T) {
 	cfg := testRuleConfig(t)
 	cfg.Rules = []config.WorkloadRuleConfig{{
 		ID: "cancel", Name: "Cancel query", Enabled: true, Condition: "query_duration_seconds",
-		Threshold: 60, Action: "terminate_query", Enforce: true,
+		Threshold: 60, Action: "terminate_query", Enforce: true, Role: "etl",
 	}}
 	executor := &fakeExecutor{}
 	service := NewRuleService(cfg, zap.NewNop().Sugar())
 	snapshot := RuleSnapshot{Time: time.Unix(1700000000, 0), Sessions: []RuleSession{
-		{SessID: 1, SSID: 42, CCNT: 1, State: "active", Active: true, DurationSeconds: 90},
+		{SessID: 1, SSID: 42, CCNT: 1, User: "etl", State: "active", Active: true, DurationSeconds: 90},
 	}}
 	if err := service.Evaluate(context.Background(), snapshot, executor); err != nil {
 		t.Fatal(err)
@@ -146,5 +149,73 @@ func TestRuleServiceEnforceCallsExecutor(t *testing.T) {
 	}
 	if executor.queries != 1 {
 		t.Fatalf("same continuous condition should not trigger twice, got %d", executor.queries)
+	}
+}
+
+func TestEvaluateRuleSnapshotSkipsSuperusersAndOwnSessions(t *testing.T) {
+	cfg := config.DefaultWorkloadRulesConfig()
+	cfg.Rules = []config.WorkloadRuleConfig{
+		{ID: "long", Enabled: true, Condition: "query_duration_seconds", Threshold: 60, Action: "terminate_query"},
+		{ID: "long-su", Enabled: true, Condition: "query_duration_seconds", Threshold: 60, Action: "terminate_query", IncludeSuperusers: true},
+	}
+	snapshot := RuleSnapshot{Sessions: []RuleSession{
+		{SessID: 1, SSID: 11, CCNT: 1, User: "gpadmin", Superuser: true, Active: true, DurationSeconds: 120},
+		{SessID: 2, SSID: 12, CCNT: 1, User: "cc", ApplicationName: "cloudberry-command-center-sql-editor", Active: true, DurationSeconds: 120},
+		{SessID: 3, SSID: 13, CCNT: 1, User: "cc", ApplicationName: "cloudberry-command-center", Superuser: true, Active: true, DurationSeconds: 120},
+		{SessID: 4, SSID: 14, CCNT: 1, User: "alice", ApplicationName: "psql", Active: true, DurationSeconds: 120},
+	}}
+	got := make(map[string][]int64)
+	for _, match := range evaluateRuleSnapshot(snapshot, cfg) {
+		got[match.Rule.ID] = append(got[match.Rule.ID], match.SessID)
+	}
+	if len(got["long"]) != 1 || got["long"][0] != 4 {
+		t.Fatalf("default rule must skip superuser and CC sessions, got %v", got["long"])
+	}
+	if len(got["long-su"]) != 2 || got["long-su"][0] != 1 || got["long-su"][1] != 4 {
+		t.Fatalf("include_superusers rule should match superuser but never CC sessions, got %v", got["long-su"])
+	}
+}
+
+func TestRuleServiceEnforceWritesAuditLog(t *testing.T) {
+	cfg := testRuleConfig(t)
+	cfg.Rules = []config.WorkloadRuleConfig{
+		{ID: "cancel", Enabled: true, Condition: "query_duration_seconds", Threshold: 60, Action: "terminate_query", Enforce: true, Role: "etl"},
+		{ID: "watch", Enabled: true, Condition: "query_spill_bytes", Threshold: 1, Action: "terminate_query"},
+	}
+	logger := audit.NewLogger(filepath.Join(t.TempDir(), "audit.jsonl"), 10)
+	service := NewRuleService(cfg, zap.NewNop().Sugar())
+	service.SetAuditLogger(logger)
+	executor := &fakeExecutor{err: errors.New("boom")}
+	snapshot := RuleSnapshot{Time: time.Unix(1700000000, 0), Sessions: []RuleSession{
+		{SessID: 1, SSID: 42, CCNT: 3, User: "etl", Database: "dw", Active: true, DurationSeconds: 90, SpillBytes: 10},
+	}}
+	if err := service.Evaluate(context.Background(), snapshot, executor); err != nil {
+		t.Fatal(err)
+	}
+	entries := logger.List(10)
+	if len(entries) != 1 {
+		t.Fatalf("expected one audit entry for the enforced rule only, got %+v", entries)
+	}
+	entry := entries[0]
+	if entry.User != "workload-rule:cancel" || entry.Action != "workload_rule.terminate_query" || entry.Outcome != "failure" {
+		t.Fatalf("unexpected audit entry: %+v", entry)
+	}
+	if !strings.Contains(entry.Target, "ssid=42 ccnt=3") || !strings.Contains(entry.Target, "error=boom") {
+		t.Fatalf("audit target should name the query and the error: %q", entry.Target)
+	}
+}
+
+func TestNeedsSuperuserInfo(t *testing.T) {
+	cfg := config.DefaultWorkloadRulesConfig()
+	if NeedsSuperuserInfo(cfg) {
+		t.Fatal("no rules should not need superuser info")
+	}
+	cfg.Rules = []config.WorkloadRuleConfig{{ID: "a", Enabled: true, IncludeSuperusers: true}}
+	if NeedsSuperuserInfo(cfg) {
+		t.Fatal("include_superusers rules do not need superuser info")
+	}
+	cfg.Rules = append(cfg.Rules, config.WorkloadRuleConfig{ID: "b", Enabled: true})
+	if !NeedsSuperuserInfo(cfg) {
+		t.Fatal("a rule that skips superusers needs superuser info")
 	}
 }
