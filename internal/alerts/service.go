@@ -35,6 +35,10 @@ import (
 
 var ErrAlertNotFound = errors.New("alert not found")
 
+// stateFlushInterval bounds how stale the persisted LastSeenAt/Value fields
+// of active alerts can get when no alert fires or resolves.
+const stateFlushInterval = 5 * time.Minute
+
 type Service struct {
 	mu      sync.Mutex
 	cfg     config.AlertsConfig
@@ -42,9 +46,22 @@ type Service struct {
 	active  map[string]*Alert
 	history []Alert
 	pending map[string]time.Time
-	nextID  uint64
+	// clearing holds, per active alert, when its condition was first seen
+	// absent. The alert resolves once that lasts cfg.ResolveFor.
+	clearing map[string]time.Time
+	nextID   uint64
+	// dirty is set when the alert lifecycle changed (fire, resolve, ack) and
+	// the state file must be rewritten. touched is set when only live fields
+	// (LastSeenAt, Value, ...) changed; those are flushed at most once per
+	// stateFlushInterval.
+	dirty     bool
+	touched   bool
+	lastSaved time.Time
 }
 
+// persistedState is the alert state file. Pending timers are not persisted:
+// downtime must not count toward a rule's For duration. The field is still
+// read so old files decode, but its content is dropped.
 type persistedState struct {
 	Version int                  `json:"version"`
 	Active  []Alert              `json:"active"`
@@ -58,11 +75,12 @@ func NewService(cfg config.AlertsConfig, logger *zap.SugaredLogger) *Service {
 		logger = zap.NewNop().Sugar()
 	}
 	s := &Service{
-		cfg:     cfg,
-		logger:  logger,
-		active:  make(map[string]*Alert),
-		history: make([]Alert, 0),
-		pending: make(map[string]time.Time),
+		cfg:      cfg,
+		logger:   logger,
+		active:   make(map[string]*Alert),
+		history:  make([]Alert, 0),
+		pending:  make(map[string]time.Time),
+		clearing: make(map[string]time.Time),
 	}
 	if err := s.load(); err != nil {
 		s.logger.Warnf("alerts: could not load state file %s: %v", cfg.StateFile, err)
@@ -90,9 +108,8 @@ func (s *Service) load() error {
 		s.active[alert.Fingerprint] = &alert
 	}
 	s.history = append(s.history, state.History...)
-	for fingerprint, since := range state.Pending {
-		s.pending[fingerprint] = since
-	}
+	// state.Pending is dropped on purpose: a condition must be seen again
+	// for the full For duration after a restart.
 	s.nextID = state.NextID
 	return nil
 }
@@ -105,16 +122,12 @@ func (s *Service) saveLocked() error {
 		Version: 1,
 		Active:  make([]Alert, 0, len(s.active)),
 		History: append([]Alert{}, s.history...),
-		Pending: make(map[string]time.Time, len(s.pending)),
 		NextID:  s.nextID,
 	}
 	for _, alert := range s.active {
 		state.Active = append(state.Active, *alert)
 	}
 	sortAlerts(state.Active)
-	for fingerprint, since := range s.pending {
-		state.Pending[fingerprint] = since
-	}
 	data, err := json.MarshalIndent(state, "", "  ")
 	if err != nil {
 		return err
@@ -163,6 +176,11 @@ func (s *Service) Evaluate(snapshot Snapshot) error {
 	for _, fingerprint := range ordered {
 		finding := byFingerprint[fingerprint]
 		if existing, ok := s.active[fingerprint]; ok {
+			delete(s.clearing, fingerprint)
+			if existing.Severity != finding.Severity {
+				s.dirty = true
+			}
+			s.touched = true
 			existing.RuleName = ruleCatalog[finding.RuleID].Name
 			existing.Severity = finding.Severity
 			existing.Title = finding.Title
@@ -202,6 +220,7 @@ func (s *Service) Evaluate(snapshot Snapshot) error {
 		}
 		s.active[fingerprint] = alert
 		delete(s.pending, fingerprint)
+		s.dirty = true
 	}
 
 	for fingerprint, alert := range s.active {
@@ -211,11 +230,26 @@ func (s *Service) Evaluate(snapshot Snapshot) error {
 		if snapshot.RuleSuppressed(alert.RuleID) {
 			continue
 		}
+		clearSince, clearing := s.clearing[fingerprint]
+		if !clearing {
+			clearSince = now
+			s.clearing[fingerprint] = clearSince
+		}
+		if !hasElapsed(clearSince, now, s.cfg.ResolveFor) {
+			continue
+		}
 		resolvedAt := now
 		alert.ResolvedAt = &resolvedAt
 		s.history = append(s.history, *alert)
 		delete(s.active, fingerprint)
 		delete(s.pending, fingerprint)
+		delete(s.clearing, fingerprint)
+		s.dirty = true
+	}
+	for fingerprint := range s.clearing {
+		if _, active := s.active[fingerprint]; !active {
+			delete(s.clearing, fingerprint)
+		}
 	}
 	for fingerprint := range s.pending {
 		ruleID, _, _ := strings.Cut(fingerprint, ":")
@@ -224,13 +258,30 @@ func (s *Service) Evaluate(snapshot Snapshot) error {
 		}
 	}
 	s.trimHistoryLocked()
-	return s.saveLocked()
+	return s.maybeSaveLocked(now)
+}
+
+// maybeSaveLocked writes the state file when the alert lifecycle changed, or
+// when only live fields changed and the last write is older than
+// stateFlushInterval.
+func (s *Service) maybeSaveLocked(now time.Time) error {
+	if !s.dirty && !(s.touched && now.Sub(s.lastSaved) >= stateFlushInterval) {
+		return nil
+	}
+	if err := s.saveLocked(); err != nil {
+		return err
+	}
+	s.dirty = false
+	s.touched = false
+	s.lastSaved = now
+	return nil
 }
 
 func (s *Service) trimHistoryLocked() {
 	if s.cfg.HistoryLimit <= 0 || len(s.history) <= s.cfg.HistoryLimit {
 		return
 	}
+	s.dirty = true
 	s.history = append([]Alert(nil), s.history[len(s.history)-s.cfg.HistoryLimit:]...)
 }
 
