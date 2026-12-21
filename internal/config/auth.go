@@ -16,7 +16,18 @@
 
 package config
 
-import "time"
+import (
+	"fmt"
+	"strings"
+	"time"
+)
+
+// Cookie Secure attribute modes for auth.cookie_secure.
+const (
+	CookieSecureAuto   = "auto"
+	CookieSecureAlways = "always"
+	CookieSecureNever  = "never"
+)
 
 // AuthConfig controls the first authentication/authorization slice. Users log
 // in with a Cloudberry database role; role membership maps to UI permissions.
@@ -25,10 +36,14 @@ type AuthConfig struct {
 	SessionSecret string        `config:"session_secret" yaml:"session_secret" json:"-"`
 	SessionTTL    time.Duration `config:"session_ttl" yaml:"session_ttl" json:"sessionTtl"`
 	CookieName    string        `config:"cookie_name" yaml:"cookie_name" json:"cookieName"`
-	AdminRoles    []string      `config:"admin_roles" yaml:"admin_roles" json:"adminRoles"`
-	OperatorRoles []string      `config:"operator_roles" yaml:"operator_roles" json:"operatorRoles"`
-	AuditLogFile  string        `config:"audit_log_file" yaml:"audit_log_file" json:"-"`
-	AuditLogLimit int           `config:"audit_log_limit" yaml:"audit_log_limit" json:"auditLogLimit"`
+	// CookieSecure controls the session cookie Secure attribute: "auto" sets it
+	// only when the request arrived over TLS, "always" sets it unconditionally
+	// (use behind a TLS-terminating proxy), "never" never sets it.
+	CookieSecure  string   `config:"cookie_secure" yaml:"cookie_secure" json:"cookieSecure"`
+	AdminRoles    []string `config:"admin_roles" yaml:"admin_roles" json:"adminRoles"`
+	OperatorRoles []string `config:"operator_roles" yaml:"operator_roles" json:"operatorRoles"`
+	AuditLogFile  string   `config:"audit_log_file" yaml:"audit_log_file" json:"-"`
+	AuditLogLimit int      `config:"audit_log_limit" yaml:"audit_log_limit" json:"auditLogLimit"`
 }
 
 func DefaultAuthConfig() AuthConfig {
@@ -36,8 +51,24 @@ func DefaultAuthConfig() AuthConfig {
 		Enabled:       true,
 		SessionTTL:    12 * time.Hour,
 		CookieName:    "cc_session",
+		CookieSecure:  CookieSecureAuto,
 		AdminRoles:    []string{"gpadmin"},
 		OperatorRoles: nil,
 		AuditLogLimit: 1000,
+	}
+}
+
+// NormalizeCookieSecure returns the canonical cookie_secure mode. An empty
+// value means "auto"; an unknown value is an error.
+func NormalizeCookieSecure(mode string) (string, error) {
+	switch strings.ToLower(strings.TrimSpace(mode)) {
+	case "", CookieSecureAuto:
+		return CookieSecureAuto, nil
+	case CookieSecureAlways:
+		return CookieSecureAlways, nil
+	case CookieSecureNever:
+		return CookieSecureNever, nil
+	default:
+		return CookieSecureAuto, fmt.Errorf("auth.cookie_secure must be auto, always or never, got %q", mode)
 	}
 }

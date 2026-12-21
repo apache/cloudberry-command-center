@@ -62,6 +62,11 @@ func (s *Server) ConfigureAuth(authConfig config.AuthConfig, pgConfig config.PGC
 	if authConfig.AuditLogLimit <= 0 {
 		authConfig.AuditLogLimit = 1000
 	}
+	cookieSecure, err := config.NormalizeCookieSecure(authConfig.CookieSecure)
+	if err != nil {
+		s.logger.Errorf("%v; using %q", err, cookieSecure)
+	}
+	authConfig.CookieSecure = cookieSecure
 	s.authConfig = authConfig
 	s.pgConfig = pgConfig
 	s.authManager = authn.NewManager(authConfig.SessionSecret, authConfig.SessionTTL)
@@ -69,6 +74,9 @@ func (s *Server) ConfigureAuth(authConfig config.AuthConfig, pgConfig config.PGC
 	if authConfig.Enabled {
 		if authConfig.SessionSecret == "" {
 			s.logger.Warnf("auth.session_secret is empty; using a per-process random session secret (sessions will not survive restart)")
+		}
+		if cookieSecure == config.CookieSecureNever {
+			s.logger.Warnf("auth.cookie_secure is never; session cookies are sent without the Secure attribute")
 		}
 		s.logger.Infof("UI authentication enabled with database role login (admin_roles=%v, operator_roles=%v)", authConfig.AdminRoles, authConfig.OperatorRoles)
 	} else {
@@ -81,6 +89,18 @@ func (s *Server) ConfigureAuth(authConfig config.AuthConfig, pgConfig config.PGC
 func (s *Server) SetAuthManager(manager *authn.Manager) {
 	if manager != nil {
 		s.authManager = manager
+	}
+}
+
+// cookieSecure reports whether the session cookie gets the Secure attribute.
+func (s *Server) cookieSecure(r *http.Request) bool {
+	switch s.authConfig.CookieSecure {
+	case config.CookieSecureAlways:
+		return true
+	case config.CookieSecureNever:
+		return false
+	default:
+		return r.TLS != nil
 	}
 }
 
@@ -290,7 +310,7 @@ func (s *Server) handleAuthLogout(w http.ResponseWriter, r *http.Request) {
 		Value:    "",
 		Path:     "/",
 		HttpOnly: true,
-		Secure:   r.TLS != nil,
+		Secure:   s.cookieSecure(r),
 		SameSite: http.SameSiteStrictMode,
 		MaxAge:   -1,
 		Expires:  time.Unix(1, 0),
@@ -307,7 +327,7 @@ func (s *Server) setSessionCookie(w http.ResponseWriter, r *http.Request, token 
 		Value:    token,
 		Path:     "/",
 		HttpOnly: true,
-		Secure:   r.TLS != nil,
+		Secure:   s.cookieSecure(r),
 		SameSite: http.SameSiteStrictMode,
 		MaxAge:   int(ttl.Seconds()),
 		Expires:  time.Now().Add(ttl),
