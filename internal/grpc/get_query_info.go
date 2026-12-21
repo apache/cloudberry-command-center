@@ -43,6 +43,11 @@ type GetQueryInfoServer struct {
 
 	cpuMu   sync.Mutex
 	prevCPU *procfs.CPUStat
+
+	// osConfig and pxfStatus are refreshed at most once per TTL: reading them
+	// scans /proc and probes the PXF actuator, too slow for every 15s poll.
+	osConfig  ttlCache[map[string]string]
+	pxfStatus ttlCache[*pb.PxfServiceStatus]
 }
 
 func cpuTotalAndIdle(stat procfs.CPUStat) (total, idle float64) {
@@ -109,24 +114,27 @@ func (s *GetQueryInfoServer) GetHostStat(ctx context.Context, in *pb.GetHostStat
 	if err != nil {
 		return nil, fmt.Errorf("failed to read proc stat: %w", err)
 	}
-	if metrics.AgentMetrics != nil {
-		metrics.AgentMetrics.HandleLatencies.With(map[string]string{"method": "GetHostStat"}).Observe(time.Since(start).Seconds())
-	}
 	memory := readHostMemoryInfo()
-	return &pb.GetHostStatResponse{
+	osValues, _ := s.osConfig.get(ctx, hostOSConfigTTL, hostOSConfigLoadTimeout, collectHostOSConfig)
+	pxf := s.cachedPXFStatus(ctx)
+	response := &pb.GetHostStatResponse{
 		LoadAvg: &pb.LoadAvg{
 			Avg1:  loadAvg.Load1,
 			Avg5:  loadAvg.Load5,
 			Avg15: loadAvg.Load15,
 		},
 		CpuUsage:             &pb.CpuUsage{CpuUsage: s.currentCPUUsage(stat.CPUTotal)},
-		Filesystems:          collectHostFilesystemUsage(),
+		Filesystems:          collectHostFilesystemUsage(ctx),
 		MemoryTotalBytes:     memory.TotalBytes,
 		MemoryAvailableBytes: memory.AvailableBytes,
 		SwapTotalBytes:       memory.SwapTotalBytes,
-		Pxf:                  probePXFService(pxfActuatorURL()),
-		Os:                   &pb.HostOSConfig{Values: collectHostOSConfig()},
-	}, nil
+		Pxf:                  pxf,
+		Os:                   &pb.HostOSConfig{Values: osValues},
+	}
+	if metrics.AgentMetrics != nil {
+		metrics.AgentMetrics.HandleLatencies.With(map[string]string{"method": "GetHostStat"}).Observe(time.Since(start).Seconds())
+	}
+	return response, nil
 }
 
 func (s *GetQueryInfoServer) GetPidProcStat(ctx context.Context, in *pb.GetPidProcInfoReq) (*pb.GetPidProcInfoResponse, error) {
@@ -322,4 +330,16 @@ func (s *GetQueryInfoServer) addQueryMessage(response *pb.GetQueriesInfoResponse
 		}
 	}
 	return nil
+}
+
+// cachedPXFStatus returns the cached PXF probe result. Each caller gets its own
+// copy so a response can never change the cached value.
+func (s *GetQueryInfoServer) cachedPXFStatus(ctx context.Context) *pb.PxfServiceStatus {
+	status, ok := s.pxfStatus.get(ctx, pxfStatusTTL, pxfProbeTimeout, func(loadCtx context.Context) *pb.PxfServiceStatus {
+		return probePXFService(loadCtx, pxfActuatorURL())
+	})
+	if !ok || status == nil {
+		return nil
+	}
+	return proto.Clone(status).(*pb.PxfServiceStatus)
 }

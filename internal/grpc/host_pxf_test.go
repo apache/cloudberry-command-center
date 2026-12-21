@@ -17,6 +17,7 @@
 package grpc
 
 import (
+	"context"
 	"net/http"
 	"net/http/httptest"
 	"testing"
@@ -47,7 +48,7 @@ func TestProbePXFService(t *testing.T) {
 	}))
 	defer server.Close()
 
-	status := probePXFService(server.URL)
+	status := probePXFService(context.Background(), server.URL)
 	require.NotNil(t, status)
 	assert.True(t, status.Reachable)
 	assert.Equal(t, "UP", status.Status)
@@ -61,7 +62,7 @@ func TestProbePXFService(t *testing.T) {
 }
 
 func TestProbePXFServiceUnreachable(t *testing.T) {
-	status := probePXFService("http://127.0.0.1:1")
+	status := probePXFService(context.Background(), "http://127.0.0.1:1")
 	require.NotNil(t, status)
 	assert.False(t, status.Reachable)
 	assert.Equal(t, "UNREACHABLE", status.Status)

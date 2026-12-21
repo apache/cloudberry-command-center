@@ -17,7 +17,12 @@
 package grpc
 
 import (
+	"context"
+	"sync/atomic"
 	"testing"
+	"time"
+
+	"golang.org/x/sys/unix"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -37,10 +42,68 @@ func TestParseHostMounts(t *testing.T) {
 }
 
 func TestIsDiskFilesystemType(t *testing.T) {
-	assert.True(t, isDiskFilesystemType("xfs"))
-	assert.True(t, isDiskFilesystemType("overlay"))
-	assert.True(t, isDiskFilesystemType("ext4"))
-	assert.False(t, isDiskFilesystemType("proc"))
-	assert.False(t, isDiskFilesystemType("sysfs"))
-	assert.False(t, isDiskFilesystemType("tmpfs"))
+	for _, fsType := range []string{"xfs", "ext4", "ext3", "ext2", "btrfs", "zfs", "f2fs", "vfat"} {
+		assert.True(t, isDiskFilesystemType(fsType), fsType)
+	}
+	for _, fsType := range []string{
+		"proc", "sysfs", "tmpfs", "devtmpfs", "ramfs", "cgroup2",
+		"overlay", "aufs", "squashfs", "iso9660",
+		"nfs", "nfs4", "cifs", "smb3", "fuse", "fuse.sshfs", "fuse.lxcfs", "glusterfs", "ceph",
+		"autofs", "", "unknownfs",
+	} {
+		assert.False(t, isDiskFilesystemType(fsType), fsType)
+	}
+}
+
+func TestStatfsWithTimeoutDoesNotBlockOnHungMount(t *testing.T) {
+	release := make(chan struct{})
+	var calls atomic.Int32
+	hung := func(string, *unix.Statfs_t) error {
+		calls.Add(1)
+		<-release
+		return nil
+	}
+	start := time.Now()
+	_, ok := statfsWithTimeout(context.Background(), "/hung-test", 20*time.Millisecond, hung)
+	assert.False(t, ok)
+	assert.Less(t, time.Since(start), time.Second)
+
+	// While the first call is still blocked the mount is skipped without a
+	// new goroutine.
+	_, ok = statfsWithTimeout(context.Background(), "/hung-test", 20*time.Millisecond, hung)
+	assert.False(t, ok)
+	assert.Equal(t, int32(1), calls.Load())
+
+	close(release)
+	assert.Eventually(t, func() bool {
+		statfsInFlightMu.Lock()
+		defer statfsInFlightMu.Unlock()
+		_, busy := statfsInFlight["/hung-test"]
+		return !busy
+	}, time.Second, 5*time.Millisecond)
+
+	stat, ok := statfsWithTimeout(context.Background(), "/hung-test", time.Second, func(_ string, stat *unix.Statfs_t) error {
+		stat.Blocks = 42
+		return nil
+	})
+	assert.True(t, ok)
+	assert.Equal(t, uint64(42), uint64(stat.Blocks))
+}
+
+func TestStatfsWithTimeoutStopsAtContextEnd(t *testing.T) {
+	release := make(chan struct{})
+	defer close(release)
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	_, ok := statfsWithTimeout(ctx, "/cancelled-test", time.Minute, func(string, *unix.Statfs_t) error {
+		<-release
+		return nil
+	})
+	assert.False(t, ok)
+}
+
+func TestIsReportedFilesystemKeepsContainerRoot(t *testing.T) {
+	assert.True(t, isReportedFilesystem("overlay", "/"))
+	assert.False(t, isReportedFilesystem("overlay", "/var/lib/docker/overlay2/x/merged"))
+	assert.True(t, isReportedFilesystem("xfs", "/data"))
 }

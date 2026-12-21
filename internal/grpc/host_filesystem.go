@@ -17,10 +17,13 @@
 package grpc
 
 import (
+	"context"
 	"os"
 	"sort"
 	"strconv"
 	"strings"
+	"sync"
+	"time"
 
 	"golang.org/x/sys/unix"
 
@@ -70,15 +73,76 @@ func parseHostMounts(data string) []hostMountPoint {
 	return mounts
 }
 
+// localDiskFilesystemTypes lists filesystems backed by a local block device.
+// Anything else is skipped: virtual filesystems (proc, tmpfs, cgroup...),
+// read-only images that always look 100% full (squashfs, iso9660), container
+// layers (overlay, aufs) and network or FUSE mounts, where statfs can block
+// for a long time when the server is gone.
+var localDiskFilesystemTypes = map[string]struct{}{
+	"ext2": {}, "ext3": {}, "ext4": {}, "xfs": {}, "btrfs": {}, "zfs": {},
+	"jfs": {}, "reiserfs": {}, "f2fs": {}, "bcachefs": {}, "nilfs2": {},
+	"vfat": {}, "exfat": {},
+}
+
 func isDiskFilesystemType(fsType string) bool {
-	switch fsType {
-	case "proc", "sysfs", "devpts", "mqueue", "cgroup", "cgroup2", "securityfs",
-		"debugfs", "tracefs", "configfs", "fusectl", "pstore", "bpf", "autofs",
-		"hugetlbfs", "rpc_pipefs", "nsfs", "devtmpfs", "tmpfs":
-		return false
-	default:
-		return true
+	_, ok := localDiskFilesystemTypes[fsType]
+	return ok
+}
+
+// isReportedFilesystem reports whether a mount is shown as a host disk. In a
+// container the root is an overlay mount that sits on the host disk; keep it,
+// or a container without bind mounts would report no disk at all.
+func isReportedFilesystem(fsType, mountPoint string) bool {
+	return isDiskFilesystemType(fsType) || (fsType == "overlay" && mountPoint == "/")
+}
+
+// statfsTimeout bounds one statfs call. Even local filesystems can hang on a
+// failing disk; a hung call must not hold up the host stat RPC.
+const statfsTimeout = 2 * time.Second
+
+// statfsInFlight remembers mount points whose statfs call has not returned
+// yet, so a hung mount costs one blocked goroutine, not one per poll.
+var (
+	statfsInFlightMu sync.Mutex
+	statfsInFlight   = make(map[string]struct{})
+)
+
+type statfsFunc func(path string, stat *unix.Statfs_t) error
+
+// statfsWithTimeout runs statfs in a goroutine and gives up after timeout
+// or when ctx ends. It returns false when the mount was skipped.
+func statfsWithTimeout(ctx context.Context, path string, timeout time.Duration, statfs statfsFunc) (unix.Statfs_t, bool) {
+	statfsInFlightMu.Lock()
+	if _, busy := statfsInFlight[path]; busy {
+		statfsInFlightMu.Unlock()
+		return unix.Statfs_t{}, false
 	}
+	statfsInFlight[path] = struct{}{}
+	statfsInFlightMu.Unlock()
+
+	type result struct {
+		stat unix.Statfs_t
+		err  error
+	}
+	done := make(chan result, 1)
+	go func() {
+		var stat unix.Statfs_t
+		err := statfs(path, &stat)
+		statfsInFlightMu.Lock()
+		delete(statfsInFlight, path)
+		statfsInFlightMu.Unlock()
+		done <- result{stat: stat, err: err}
+	}()
+
+	timer := time.NewTimer(timeout)
+	defer timer.Stop()
+	select {
+	case r := <-done:
+		return r.stat, r.err == nil
+	case <-timer.C:
+	case <-ctx.Done():
+	}
+	return unix.Statfs_t{}, false
 }
 
 // collectHostFilesystemUsage reads the agent host's mounted filesystems and
@@ -86,7 +150,7 @@ func isDiskFilesystemType(fsType string) bool {
 // and other virtual filesystems). Bind mounts of the same device are
 // de-duplicated: entries are sorted by mount point, so a data mount such as
 // /data0 is preferred over bind-mounted config files under /etc.
-func collectHostFilesystemUsage() []*pb.FilesystemUsage {
+func collectHostFilesystemUsage(ctx context.Context) []*pb.FilesystemUsage {
 	data, err := os.ReadFile("/proc/mounts")
 	if err != nil {
 		return nil
@@ -100,16 +164,15 @@ func collectHostFilesystemUsage() []*pb.FilesystemUsage {
 	result := make([]*pb.FilesystemUsage, 0, len(mounts))
 
 	for _, mount := range mounts {
-		if !isDiskFilesystemType(mount.FSType) {
+		if !isReportedFilesystem(mount.FSType, mount.MountPoint) {
 			continue
 		}
-		info, err := os.Stat(mount.MountPoint)
-		if err != nil || !info.IsDir() {
-			continue
+		if ctx.Err() != nil {
+			break
 		}
-
-		var stat unix.Statfs_t
-		if err := unix.Statfs(mount.MountPoint, &stat); err != nil {
+		// statfs on a file (a bind-mounted config file) is not a disk.
+		stat, ok := statfsWithTimeout(ctx, mount.MountPoint, statfsTimeout, statfsDir)
+		if !ok {
 			continue
 		}
 		blockSize := uint64(stat.Bsize)
@@ -145,4 +208,16 @@ func collectHostFilesystemUsage() []*pb.FilesystemUsage {
 		})
 	}
 	return result
+}
+
+// statfsDir is unix.Statfs limited to directories.
+func statfsDir(path string, stat *unix.Statfs_t) error {
+	info, err := os.Stat(path)
+	if err != nil {
+		return err
+	}
+	if !info.IsDir() {
+		return unix.ENOTDIR
+	}
+	return unix.Statfs(path, stat)
 }

@@ -17,6 +17,7 @@
 package grpc
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -61,8 +62,12 @@ func pxfActuatorURL() string {
 	return defaultPXFActuatorURL
 }
 
-func pxfGetJSON(client *http.Client, url string, dest interface{}) (int, error) {
-	response, err := client.Get(url)
+func pxfGetJSON(ctx context.Context, client *http.Client, url string, dest interface{}) (int, error) {
+	request, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
+	if err != nil {
+		return 0, err
+	}
+	response, err := client.Do(request)
 	if err != nil {
 		return 0, err
 	}
@@ -79,22 +84,28 @@ func pxfGetJSON(client *http.Client, url string, dest interface{}) (int, error) 
 	return response.StatusCode, nil
 }
 
-func pxfMetricValue(client *http.Client, baseURL, name string) (float64, bool) {
+func pxfMetricValue(ctx context.Context, client *http.Client, baseURL, name string) (float64, bool) {
+	if ctx.Err() != nil {
+		return 0, false
+	}
 	response := pxfMetricResponse{}
-	code, err := pxfGetJSON(client, baseURL+"/actuator/metrics/"+name, &response)
+	code, err := pxfGetJSON(ctx, client, baseURL+"/actuator/metrics/"+name, &response)
 	if err != nil || code < 200 || code >= 300 || len(response.Measurements) == 0 {
 		return 0, false
 	}
 	return response.Measurements[0].Value, true
 }
 
-func probePXFService(baseURL string) *pb.PxfServiceStatus {
+// probePXFService asks the local PXF actuator for health, build info and a
+// few metrics. Each call has its own short timeout and the whole probe stops
+// when ctx ends, so a hung PXF costs at most the ctx deadline.
+func probePXFService(ctx context.Context, baseURL string) *pb.PxfServiceStatus {
 	result := &pb.PxfServiceStatus{Status: "UNREACHABLE"}
 	client := &http.Client{Timeout: 800 * time.Millisecond}
 	baseURL = strings.TrimRight(baseURL, "/")
 
 	health := pxfHealthResponse{}
-	code, err := pxfGetJSON(client, baseURL+"/actuator/health", &health)
+	code, err := pxfGetJSON(ctx, client, baseURL+"/actuator/health", &health)
 	if err != nil {
 		result.Error = err.Error()
 		return result
@@ -108,15 +119,21 @@ func probePXFService(baseURL string) *pb.PxfServiceStatus {
 		result.Error = fmt.Sprintf("health endpoint returned HTTP %d", code)
 	}
 
+	if ctx.Err() != nil {
+		return result
+	}
 	info := pxfInfoResponse{}
-	if _, err := pxfGetJSON(client, baseURL+"/actuator/info", &info); err == nil {
+	if _, err := pxfGetJSON(ctx, client, baseURL+"/actuator/info", &info); err == nil {
 		result.Version = info.Build.Version
 		result.ApiVersion = info.Build.PXFIAPIVersion
 		result.BuildTime = info.Build.Time
 	}
 
+	if ctx.Err() != nil {
+		return result
+	}
 	list := pxfMetricListResponse{}
-	if _, err := pxfGetJSON(client, baseURL+"/actuator/metrics", &list); err == nil {
+	if _, err := pxfGetJSON(ctx, client, baseURL+"/actuator/metrics", &list); err == nil {
 		result.MetricCount = int32(len(list.Names))
 		for _, name := range list.Names {
 			if strings.HasPrefix(name, "pxf.") {
@@ -124,13 +141,13 @@ func probePXFService(baseURL string) *pb.PxfServiceStatus {
 			}
 		}
 	}
-	if value, ok := pxfMetricValue(client, baseURL, "jvm.memory.used"); ok && value >= 0 {
+	if value, ok := pxfMetricValue(ctx, client, baseURL, "jvm.memory.used"); ok && value >= 0 {
 		result.JvmMemoryUsedBytes = uint64(value)
 	}
-	if value, ok := pxfMetricValue(client, baseURL, "process.cpu.usage"); ok {
+	if value, ok := pxfMetricValue(ctx, client, baseURL, "process.cpu.usage"); ok {
 		result.ProcessCpuUsage = value
 	}
-	if value, ok := pxfMetricValue(client, baseURL, "process.uptime"); ok {
+	if value, ok := pxfMetricValue(ctx, client, baseURL, "process.uptime"); ok {
 		result.ProcessUptimeSeconds = value
 	}
 	return result
