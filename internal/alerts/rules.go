@@ -18,6 +18,7 @@ package alerts
 
 import (
 	"fmt"
+	"sort"
 	"time"
 
 	"github.com/apache/cloudberry-command-center/internal/config"
@@ -36,7 +37,7 @@ var ruleCatalog = map[string]ruleMetadata{
 	},
 	"mirror_not_in_sync": {
 		Name:        "Mirror not in sync",
-		Description: "A primary/mirror segment is not in synchronized mode (mode != s).",
+		Description: "A primary/mirror pair is not in synchronized mode (mode != s). One alert per content; contents without a mirror or with a down segment are skipped.",
 	},
 	"xid_age_high": {
 		Name:        "Transaction ID age approaching wraparound",
@@ -50,7 +51,7 @@ var ruleCatalog = map[string]ruleMetadata{
 	},
 	"cluster_unbalanced": {
 		Name:        "Cluster unbalanced",
-		Description: "A segment is running in a role other than its preferred role.",
+		Description: "A primary/mirror pair runs with the mirror acting as primary (role differs from preferred role). One alert per content.",
 	},
 	"query_long_running": {
 		Name:        "Query running too long",
@@ -151,42 +152,63 @@ func EvaluateSnapshot(snapshot Snapshot, cfg config.AlertsConfig) []Finding {
 				Target:      fmt.Sprintf("content=%d role=%s host=%s", segment.Content, segment.Role, segment.Hostname),
 				Value:       1,
 				For:         rule.For,
+				content:     segment.Content,
 			})
 		}
 	}
 
+	pairs := segmentPairs(snapshot.Segments)
+	downContents := make(map[int32]struct{})
+	for _, finding := range findings {
+		if finding.RuleID == "segment_down" {
+			downContents[finding.content] = struct{}{}
+		}
+	}
+
 	if rule := cfg.MirrorNotInSync; rule.Enabled && !snapshot.RuleSuppressed("mirror_not_in_sync") {
-		for _, segment := range snapshot.Segments {
-			if segment.Content < 0 || segment.Mode == "s" {
+		for _, pair := range pairs {
+			if !pair.mirrored() {
+				continue
+			}
+			if _, down := downContents[pair.content]; down {
+				continue
+			}
+			if pair.primary.Mode == "s" && pair.mirror.Mode == "s" {
 				continue
 			}
 			findings = append(findings, Finding{
 				RuleID:      "mirror_not_in_sync",
-				Fingerprint: fmt.Sprintf("mirror_not_in_sync:dbid=%d", segment.DBID),
+				Fingerprint: fmt.Sprintf("mirror_not_in_sync:content=%d", pair.content),
 				Severity:    rule.Severity,
-				Title:       fmt.Sprintf("Segment %d (%s) is not in sync", segment.Content, segment.Role),
-				Detail:      fmt.Sprintf("host=%s port=%d mode=%s status=%s", segment.Hostname, segment.Port, segment.Mode, segment.Status),
-				Target:      fmt.Sprintf("content=%d role=%s host=%s", segment.Content, segment.Role, segment.Hostname),
+				Title:       fmt.Sprintf("Content %d primary and mirror are not in sync", pair.content),
+				Detail:      pairDetail(pair),
+				Target:      pairTarget(pair),
 				Value:       1,
 				For:         rule.For,
+				content:     pair.content,
 			})
 		}
 	}
 
 	if rule := cfg.ClusterUnbalanced; rule.Enabled && !snapshot.RuleSuppressed("cluster_unbalanced") {
-		for _, segment := range snapshot.Segments {
-			if segment.Content < 0 || segment.Role == segment.PreferredRole {
+		for _, pair := range pairs {
+			if !pair.mirrored() {
+				continue
+			}
+			if pair.primary.Role == pair.primary.PreferredRole && pair.mirror.Role == pair.mirror.PreferredRole {
 				continue
 			}
 			findings = append(findings, Finding{
 				RuleID:      "cluster_unbalanced",
-				Fingerprint: fmt.Sprintf("cluster_unbalanced:dbid=%d", segment.DBID),
+				Fingerprint: fmt.Sprintf("cluster_unbalanced:content=%d", pair.content),
 				Severity:    rule.Severity,
-				Title:       fmt.Sprintf("Segment %d is acting as %s (preferred %s)", segment.Content, segment.Role, segment.PreferredRole),
-				Detail:      fmt.Sprintf("host=%s port=%d", segment.Hostname, segment.Port),
-				Target:      fmt.Sprintf("content=%d role=%s preferred=%s", segment.Content, segment.Role, segment.PreferredRole),
-				Value:       1,
-				For:         rule.For,
+				Title: fmt.Sprintf("Content %d primary runs on %s (preferred %s)",
+					pair.content, pair.primary.Hostname, preferredPrimaryHost(pair)),
+				Detail:  pairDetail(pair),
+				Target:  pairTarget(pair),
+				Value:   1,
+				For:     rule.For,
+				content: pair.content,
 			})
 		}
 	}
@@ -352,6 +374,76 @@ func EvaluateSnapshot(snapshot Snapshot, cfg config.AlertsConfig) []Finding {
 		}
 	}
 	return findings
+}
+
+// segmentPair is the acting primary and (optional) mirror of one content id.
+type segmentPair struct {
+	content int32
+	primary SegmentSample
+	mirror  *SegmentSample
+}
+
+// segmentPairs groups segment rows by content id (coordinator rows with
+// content < 0 are skipped). The acting primary is the row with role p. A
+// content with no row in role m has no mirror.
+func segmentPairs(segments []SegmentSample) []segmentPair {
+	byContent := make(map[int32]*segmentPair)
+	contents := make([]int32, 0)
+	for i := range segments {
+		segment := segments[i]
+		if segment.Content < 0 {
+			continue
+		}
+		pair, ok := byContent[segment.Content]
+		if !ok {
+			pair = &segmentPair{content: segment.Content}
+			byContent[segment.Content] = pair
+			contents = append(contents, segment.Content)
+		}
+		if segment.Role == "m" {
+			mirror := segment
+			pair.mirror = &mirror
+		} else {
+			pair.primary = segment
+		}
+	}
+	sort.Slice(contents, func(i, j int) bool { return contents[i] < contents[j] })
+	pairs := make([]segmentPair, 0, len(contents))
+	for _, content := range contents {
+		pairs = append(pairs, *byContent[content])
+	}
+	return pairs
+}
+
+// mirrored reports whether the content has both an acting primary and a
+// mirror row. Mirrorless contents never raise pair rules.
+func (pair segmentPair) mirrored() bool {
+	return pair.mirror != nil && pair.primary.DBID != 0
+}
+
+func pairDetail(pair segmentPair) string {
+	detail := fmt.Sprintf("primary dbid=%d host=%s port=%d mode=%s status=%s preferred=%s",
+		pair.primary.DBID, pair.primary.Hostname, pair.primary.Port, pair.primary.Mode, pair.primary.Status, pair.primary.PreferredRole)
+	if pair.mirror != nil {
+		detail += fmt.Sprintf("; mirror dbid=%d host=%s port=%d mode=%s status=%s preferred=%s",
+			pair.mirror.DBID, pair.mirror.Hostname, pair.mirror.Port, pair.mirror.Mode, pair.mirror.Status, pair.mirror.PreferredRole)
+	}
+	return detail
+}
+
+func pairTarget(pair segmentPair) string {
+	target := fmt.Sprintf("content=%d primary=%s", pair.content, pair.primary.Hostname)
+	if pair.mirror != nil {
+		target += " mirror=" + pair.mirror.Hostname
+	}
+	return target
+}
+
+func preferredPrimaryHost(pair segmentPair) string {
+	if pair.mirror != nil && pair.mirror.PreferredRole == "p" {
+		return pair.mirror.Hostname
+	}
+	return pair.primary.Hostname
 }
 
 func queryDetail(query QuerySample) string {

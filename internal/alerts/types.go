@@ -111,6 +111,10 @@ type Finding struct {
 	Threshold   float64
 	Unit        string
 	For         time.Duration
+
+	// content is the segment content id for segment rules; used to
+	// de-duplicate pair rules against segment_down.
+	content int32
 }
 
 type Alert struct {

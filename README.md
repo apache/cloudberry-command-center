@@ -306,8 +306,11 @@ locally on the coordinator and every segment before taking the worst value.
 If one alert data source fails (for example the XID or replication query), the
 remaining sources are still evaluated, the existing alerts for the unavailable
 source are preserved, and a `data_collection_error` warning is raised (default
-`for: 60s`; set `data_collection_error.enabled: false` to turn it off). Pending
-`for` timers are not kept across restarts. Notifications
+`for: 60s`; set `data_collection_error.enabled: false` to turn it off).
+`mirror_not_in_sync` and `cluster_unbalanced` raise one alert per content id, skip
+contents without a mirror, and `mirror_not_in_sync` is skipped for a content that
+already has a `segment_down` alert. Pending `for` timers are not kept across
+restarts. Notifications
 (webhook/email) are not implemented yet.
 
 ### SQL Editor
