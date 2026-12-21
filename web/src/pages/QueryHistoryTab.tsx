@@ -308,7 +308,7 @@ export default function QueryHistoryTab() {
       title: "Start Time",
       dataIndex: "startTime",
       width: 170,
-      render: (value: string) => <span className="mono">{formatTime(value)}</span>,
+      render: (value: string) => <span className="mono" style={{ whiteSpace: "nowrap" }}>{formatTime(value)}</span>,
     },
     { title: "User", dataIndex: "user", width: 120, ellipsis: true },
     { title: "Database", dataIndex: "database", width: 130, ellipsis: true },

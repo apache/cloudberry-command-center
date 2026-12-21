@@ -35,6 +35,7 @@ import { DownloadOutlined, PlayCircleOutlined, ReloadOutlined } from "@ant-desig
 import Editor from "react-simple-code-editor";
 import Prism from "prismjs";
 import "prismjs/components/prism-sql";
+import dayjs from "dayjs";
 import {
   executeSql,
   getSqlHistory,
@@ -52,6 +53,11 @@ import { getColors } from "../theme";
 const { Title, Text } = Typography;
 
 type ResultRow = { key: number; values: unknown[] };
+
+function formatHistoryTime(value: string): string {
+  const parsed = dayjs(value);
+  return parsed.isValid() ? parsed.format("YYYY-MM-DD HH:mm:ss") : value;
+}
 
 function formatCell(value: unknown) {
   if (value === null || value === undefined) return <Text type="secondary">NULL</Text>;
@@ -343,7 +349,11 @@ export default function SqlEditorPage() {
               dataIndex: "executedAt",
               key: "executedAt",
               width: 180,
-              render: (value: string) => <span className="mono" style={{ fontSize: 12 }}>{new Date(value).toLocaleString()}</span>,
+              render: (value: string) => (
+                <span className="mono" style={{ fontSize: 12, whiteSpace: "nowrap" }}>
+                  {formatHistoryTime(value)}
+                </span>
+              ),
             },
             { title: "Database", dataIndex: "database", key: "database", width: 120 },
             {

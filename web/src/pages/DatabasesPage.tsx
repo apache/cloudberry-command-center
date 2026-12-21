@@ -485,6 +485,14 @@ export default function DatabasesPage() {
           })),
         });
       }
+      if (schemaNodes.length === 0 && dbMatch) {
+        schemaNodes.push({
+          key: `empty:${db.name}`,
+          title: <span style={{ color: "var(--cc-text-secondary)" }}>No user tables</span>,
+          selectable: false,
+          isLeaf: true,
+        });
+      }
       if (schemaNodes.length > 0) {
         result.push({
           key: `database:${db.name}`,
@@ -528,7 +536,7 @@ export default function DatabasesPage() {
         </Button>
         {tree && (
           <Text type="secondary">
-            {tree.databases.length} databases · {totalTables} tables
+            {tree.databases.length} database{tree.databases.length === 1 ? "" : "s"} · {totalTables} table{totalTables === 1 ? "" : "s"}
           </Text>
         )}
       </Space>
