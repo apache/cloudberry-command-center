@@ -1,0 +1,127 @@
+// Licensed to the Apache Software Foundation (ASF) under one or more
+// contributor license agreements. See the NOTICE file distributed
+// with this work for additional information regarding copyright
+// ownership. The ASF licenses this file to You under the Apache
+// License, Version 2.0 (the "License"); you may not use this file
+// except in compliance with the License. You may obtain a copy of the
+// License at
+//
+//    http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or
+// implied. See the License for the specific language governing
+// permissions and limitations under the License.
+
+package httpui
+
+import (
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+
+	"github.com/apache/cloudberry-command-center/internal/config"
+)
+
+func TestLoginLimiterLocksUserAfterFailuresAndExpires(t *testing.T) {
+	limiter := newLoginLimiter()
+	now := time.Unix(1700000000, 0)
+	limiter.now = func() time.Time { return now }
+
+	for i := 0; i < loginMaxFailuresPerUser; i++ {
+		allowed, _ := limiter.Allow("Alice", "10.0.0.1")
+		require.True(t, allowed, "attempt %d should be allowed", i)
+		limiter.RecordFailure("Alice", "10.0.0.1")
+	}
+	allowed, retry := limiter.Allow("alice", "10.0.0.2")
+	assert.False(t, allowed, "username lockout must be case-insensitive and IP-independent")
+	assert.Equal(t, loginFailureWindow, retry)
+
+	allowed, _ = limiter.Allow("bob", "10.0.0.1")
+	assert.True(t, allowed, "other users from the same IP stay below the IP limit")
+
+	now = now.Add(loginFailureWindow + time.Second)
+	allowed, _ = limiter.Allow("alice", "10.0.0.1")
+	assert.True(t, allowed, "lockout expires after the window")
+}
+
+func TestLoginLimiterLocksIPAcrossUsernames(t *testing.T) {
+	limiter := newLoginLimiter()
+	for i := 0; i < loginMaxFailuresPerIP; i++ {
+		limiter.RecordFailure("user"+strings.Repeat("x", i), "10.0.0.9")
+	}
+	allowed, _ := limiter.Allow("fresh-user", "10.0.0.9")
+	assert.False(t, allowed)
+	allowed, _ = limiter.Allow("fresh-user", "10.0.0.10")
+	assert.True(t, allowed)
+}
+
+func TestLoginLimiterSuccessClearsUserFailures(t *testing.T) {
+	limiter := newLoginLimiter()
+	for i := 0; i < loginMaxFailuresPerUser-1; i++ {
+		limiter.RecordFailure("alice", "10.0.0.1")
+	}
+	limiter.RecordSuccess("alice")
+	limiter.RecordFailure("alice", "10.0.0.1")
+	allowed, _ := limiter.Allow("alice", "10.0.0.1")
+	assert.True(t, allowed)
+}
+
+func TestLoginLimiterCapsConcurrentAttempts(t *testing.T) {
+	limiter := newLoginLimiter()
+	for i := 0; i < loginMaxConcurrent; i++ {
+		require.True(t, limiter.Acquire())
+	}
+	assert.False(t, limiter.Acquire())
+	limiter.Release()
+	assert.True(t, limiter.Acquire())
+}
+
+func newLoginTestServer() *Server {
+	server := newTestServer()
+	// Nothing listens on port 1, so every database login fails fast with
+	// invalid credentials.
+	server.ConfigureAuth(config.AuthConfig{
+		Enabled:    true,
+		SessionTTL: time.Hour,
+		CookieName: "cc_session",
+	}, config.PGConfig{Addrs: []string{"127.0.0.1:1"}, DB: "postgres"})
+	return server
+}
+
+func postLogin(server *Server, body string) *httptest.ResponseRecorder {
+	req := httptest.NewRequest(http.MethodPost, "/api/auth/login", strings.NewReader(body))
+	req.Header.Set("Content-Type", "application/json")
+	rec := httptest.NewRecorder()
+	server.handleAuthLogin(rec, req)
+	return rec
+}
+
+func TestLoginRejectsEmptyPassword(t *testing.T) {
+	rec := postLogin(newLoginTestServer(), `{"username":"gpadmin","password":""}`)
+	assert.Equal(t, http.StatusBadRequest, rec.Code)
+	assert.Contains(t, rec.Body.String(), "password is required")
+}
+
+func TestLoginReturnsTooManyRequestsAfterRepeatedFailures(t *testing.T) {
+	server := newLoginTestServer()
+	for i := 0; i < loginMaxFailuresPerUser; i++ {
+		rec := postLogin(server, `{"username":"alice","password":"wrong"}`)
+		require.Equal(t, http.StatusUnauthorized, rec.Code)
+	}
+	rec := postLogin(server, `{"username":"alice","password":"wrong"}`)
+	assert.Equal(t, http.StatusTooManyRequests, rec.Code)
+	assert.NotEmpty(t, rec.Header().Get("Retry-After"))
+}
+
+func TestLoginRejectsOversizedBody(t *testing.T) {
+	body := `{"username":"alice","password":"` + strings.Repeat("a", maxJSONBodyBytes) + `"}`
+	rec := postLogin(newLoginTestServer(), body)
+	assert.Equal(t, http.StatusRequestEntityTooLarge, rec.Code)
+}

@@ -23,14 +23,13 @@ import (
 )
 
 func TestParseMemInfo(t *testing.T) {
-	data := "MemTotal:       16112676 kB\nMemFree:         1922136 kB\nSwapTotal:       2097152 kB\nSwapFree:        2097152 kB\n"
-	memory, swap := parseMemInfo(data)
-	assert.Equal(t, uint64(16112676)*1024, memory)
-	assert.Equal(t, uint64(2097152)*1024, swap)
+	data := "MemTotal:       16112676 kB\nMemFree:         1922136 kB\nMemAvailable:    9000000 kB\nSwapTotal:       2097152 kB\nSwapFree:        2097152 kB\n"
+	info := parseMemInfo(data)
+	assert.Equal(t, uint64(16112676)*1024, info.TotalBytes)
+	assert.Equal(t, uint64(9000000)*1024, info.AvailableBytes)
+	assert.Equal(t, uint64(2097152)*1024, info.SwapTotalBytes)
 }
 
 func TestParseMemInfoMissing(t *testing.T) {
-	memory, swap := parseMemInfo("MemFree: 100 kB\n")
-	assert.Zero(t, memory)
-	assert.Zero(t, swap)
+	assert.Zero(t, parseMemInfo("MemFree: 100 kB\n"))
 }

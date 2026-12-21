@@ -168,6 +168,17 @@ Management actions and login/logout are written to the Audit Log page with user,
 role, target, outcome, HTTP status and client IP. When `session_secret` is empty,
 a random per-process secret is used, so sessions do not survive a restart.
 
+Login hardening:
+
+- Empty passwords are rejected before any database connection is opened. Make
+  sure Command Center reaches the coordinator through an `md5`/`scram-sha-256`
+  pg_hba rule, not `trust`: with `trust`, any non-empty password is accepted for
+  the matching roles (gpinitsystem trusts `gpadmin` from the local host by default).
+- After 5 failed logins for one username, or 20 from one client IP, within
+  5 minutes, `POST /api/auth/login` returns `429 Too Many Requests` with a
+  `Retry-After` header. At most 8 login attempts run concurrently.
+- JSON request bodies are limited to 1 MiB (`413` above that).
+
 The **Admin → Users & Roles** page lists non-system database roles and the UI
 permission each role would receive: superuser and `admin_roles` members are Admin,
 `operator_roles` members are Operator, and all other login roles are Basic. It

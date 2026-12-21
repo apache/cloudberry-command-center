@@ -20,6 +20,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"sync"
 	"time"
 
 	"github.com/prometheus/procfs"
@@ -39,15 +40,58 @@ type GetQueryInfoServer struct {
 	MaxMessageSize int
 	Logger         *zap.SugaredLogger
 	RQStorage      *storage.RunningQueriesStorage
+
+	cpuMu   sync.Mutex
+	prevCPU *procfs.CPUStat
 }
 
+func cpuTotalAndIdle(stat procfs.CPUStat) (total, idle float64) {
+	total = stat.User + stat.Nice + stat.System + stat.Idle + stat.Iowait + stat.IRQ + stat.SoftIRQ + stat.Steal
+	idle = stat.Idle + stat.Iowait
+	return total, idle
+}
+
+// cpuUsage returns the busy fraction (0..1) of the cumulative counters since
+// boot. It is only a fallback for the first sample; see cpuUsageBetween.
 func cpuUsage(stat procfs.CPUStat) float64 {
-	total := stat.User + stat.Nice + stat.System + stat.Idle + stat.Iowait + stat.IRQ + stat.SoftIRQ + stat.Steal
+	total, idle := cpuTotalAndIdle(stat)
 	if total <= 0 {
 		return 0
 	}
-	idle := stat.Idle + stat.Iowait
 	return (total - idle) / total
+}
+
+// cpuUsageBetween returns the busy fraction (0..1) between two /proc/stat
+// samples, i.e. the current utilisation rather than the average since boot.
+func cpuUsageBetween(prev, cur procfs.CPUStat) float64 {
+	prevTotal, prevIdle := cpuTotalAndIdle(prev)
+	curTotal, curIdle := cpuTotalAndIdle(cur)
+	deltaTotal := curTotal - prevTotal
+	if deltaTotal <= 0 {
+		return cpuUsage(cur)
+	}
+	busy := (deltaTotal - (curIdle - prevIdle)) / deltaTotal
+	switch {
+	case busy < 0:
+		return 0
+	case busy > 1:
+		return 1
+	}
+	return busy
+}
+
+// currentCPUUsage reports host CPU usage over the interval since the previous
+// GetHostStat call. The coordinator polls every refresh interval, so this is
+// the utilisation of the last interval.
+func (s *GetQueryInfoServer) currentCPUUsage(cur procfs.CPUStat) float64 {
+	s.cpuMu.Lock()
+	defer s.cpuMu.Unlock()
+	prev := s.prevCPU
+	s.prevCPU = &cur
+	if prev == nil {
+		return cpuUsage(cur)
+	}
+	return cpuUsageBetween(*prev, cur)
 }
 
 func (s *GetQueryInfoServer) GetHostStat(ctx context.Context, in *pb.GetHostStatReq) (*pb.GetHostStatResponse, error) {
@@ -68,19 +112,20 @@ func (s *GetQueryInfoServer) GetHostStat(ctx context.Context, in *pb.GetHostStat
 	if metrics.AgentMetrics != nil {
 		metrics.AgentMetrics.HandleLatencies.With(map[string]string{"method": "GetHostStat"}).Observe(time.Since(start).Seconds())
 	}
-	memoryTotal, swapTotal := readHostMemoryInfo()
+	memory := readHostMemoryInfo()
 	return &pb.GetHostStatResponse{
 		LoadAvg: &pb.LoadAvg{
 			Avg1:  loadAvg.Load1,
 			Avg5:  loadAvg.Load5,
 			Avg15: loadAvg.Load15,
 		},
-		CpuUsage:         &pb.CpuUsage{CpuUsage: cpuUsage(stat.CPUTotal)},
-		Filesystems:      collectHostFilesystemUsage(),
-		MemoryTotalBytes: memoryTotal,
-		SwapTotalBytes:   swapTotal,
-		Pxf:              probePXFService(pxfActuatorURL()),
-		Os:               &pb.HostOSConfig{Values: collectHostOSConfig()},
+		CpuUsage:             &pb.CpuUsage{CpuUsage: s.currentCPUUsage(stat.CPUTotal)},
+		Filesystems:          collectHostFilesystemUsage(),
+		MemoryTotalBytes:     memory.TotalBytes,
+		MemoryAvailableBytes: memory.AvailableBytes,
+		SwapTotalBytes:       memory.SwapTotalBytes,
+		Pxf:                  probePXFService(pxfActuatorURL()),
+		Os:                   &pb.HostOSConfig{Values: collectHostOSConfig()},
 	}, nil
 }
 

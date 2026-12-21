@@ -277,6 +277,9 @@ func resolveLockedItemNames(tree []*LockTreeNode, locks []gp.LockDetail) {
 		for _, node := range nodes {
 			if name, ok := names[node.Database+"|"+node.LockedItem]; ok {
 				node.LockedItem = name
+			} else if name, ok := names["|"+node.LockedItem]; ok {
+				// Shared-catalog locks are read once without a database.
+				node.LockedItem = name
 			}
 			walk(node.Children)
 		}

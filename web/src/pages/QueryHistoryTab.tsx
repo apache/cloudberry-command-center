@@ -16,7 +16,7 @@
  * permissions and limitations under the License.
  */
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import dayjs, { type Dayjs } from "dayjs";
 import {
   Alert,
@@ -245,7 +245,7 @@ function QueryHistoryDetailDrawer({
 }
 
 export default function QueryHistoryTab() {
-  const { range: globalRange, setCustomRange } = useTimeRange();
+  const { range: globalRange, selection, setCustomRange } = useTimeRange();
   const range = useMemo<[Dayjs, Dayjs]>(
     () => [dayjs(globalRange.from), dayjs(globalRange.to)],
     [globalRange.from, globalRange.to],
@@ -267,19 +267,22 @@ export default function QueryHistoryTab() {
     pageSize: 20,
   }));
 
+  // Follow the global range only when the user changes the selection (preset
+  // or custom range). Live updates advance relative presets every refresh;
+  // following those would refetch and jump back to page 1 while the user is
+  // paging through the archive. Search re-reads the current window.
+  const latestRange = useRef(globalRange);
+  latestRange.current = globalRange;
+  const selectionKey = `${selection.preset}|${selection.from ?? ""}|${selection.to ?? ""}`;
+  const appliedSelectionKey = useRef(selectionKey);
   useEffect(() => {
-    setQueryParams((previous) => {
-      if (previous.from === globalRange.from && previous.to === globalRange.to) {
-        return previous;
-      }
-      return {
-        ...previous,
-        from: globalRange.from,
-        to: globalRange.to,
-        page: 1,
-      };
-    });
-  }, [globalRange.from, globalRange.to]);
+    if (appliedSelectionKey.current === selectionKey) {
+      return;
+    }
+    appliedSelectionKey.current = selectionKey;
+    const { from, to } = latestRange.current;
+    setQueryParams((previous) => ({ ...previous, from, to, page: 1 }));
+  }, [selectionKey]);
 
   const { data, loading, error, refresh } = useApi(
     () => getQueryHistory(queryParams),

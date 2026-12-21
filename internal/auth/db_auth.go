@@ -35,7 +35,7 @@ var ErrInvalidCredentials = errors.New("invalid username or password")
 // used to bypass password verification.
 func AuthenticateDatabase(ctx context.Context, pg config.PGConfig, authConfig config.AuthConfig, username, password string) (*Identity, error) {
 	username = strings.TrimSpace(username)
-	if username == "" || len(pg.Addrs) == 0 {
+	if username == "" || password == "" || len(pg.Addrs) == 0 {
 		return nil, ErrInvalidCredentials
 	}
 	dsn := config.ConnString(pg.Addrs[0], pg.DB, pg.User, pg.Password, pg.SSLMode, pg.SSLRootCert, pg.StatementTimeout)

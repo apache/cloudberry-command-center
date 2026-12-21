@@ -41,13 +41,16 @@ type LockDetail struct {
 	VirtualTransaction string `json:"virtualTransaction" db:"virtual_transaction"`
 }
 
-// LockDetailsQ returns the current pg_locks rows from all segments (pg_locks
-// already contains the segment rows when queried from the coordinator).
-// Relation OIDs are resolved against the database that the query runs in;
-// GetLockDetails runs it once per user database so relation names from every
-// database are readable. The currently executing connection is excluded so
-// the lock view does not describe its own reads.
-const LockDetailsQ = `
+// lockDetailsSelect reads pg_locks rows from all segments (pg_locks already
+// contains the segment rows when queried from the coordinator). Relation OIDs
+// are resolved against the database the query runs in, and the currently
+// executing connection is excluded so the view does not describe its own reads.
+//
+// pg_locks is instance-wide, not per database, so every query that uses it
+// must also filter on l.database: otherwise running it once per database
+// returns every lock N times and resolves foreign relation OIDs against the
+// wrong pg_class.
+const lockDetailsSelect = `
 SELECT
   l.gp_segment_id AS segment_id,
   l.mppsessionid AS session_id,
@@ -65,8 +68,24 @@ FROM pg_locks l
 LEFT JOIN pg_class c ON c.oid = l.relation
 LEFT JOIN pg_namespace n ON n.oid = c.relnamespace
 WHERE l.pid <> pg_backend_pid()
+`
+
+const lockDetailsOrder = `
 ORDER BY l.granted, l.gp_segment_id, l.mppsessionid, l.pid, l.mode
 `
+
+// LockDetailsQ returns the locks that belong to the current database. It runs
+// once per user database so relation names from every database are readable.
+const LockDetailsQ = lockDetailsSelect + `
+  AND l.database = (SELECT oid FROM pg_database WHERE datname = current_database())
+` + lockDetailsOrder
+
+// SharedLockDetailsQ returns the locks that are not tied to a database:
+// transaction IDs, virtual XIDs and shared catalogs (database 0). They are read
+// once; shared catalogs exist in every pg_class, so their names still resolve.
+const SharedLockDetailsQ = lockDetailsSelect + `
+  AND (l.database IS NULL OR l.database = 0)
+` + lockDetailsOrder
 
 // GetLockDetails returns current lock rows from all user databases.
 func GetLockDetails(ctx context.Context) ([]LockDetail, error) {
@@ -83,6 +102,12 @@ func GetLockDetails(ctx context.Context) ([]LockDetail, error) {
 	}
 
 	all := make([]LockDetail, 0)
+	shared := make([]LockDetail, 0)
+	if err := currentDB.ExecQuery(ctx, SharedLockDetailsQ, &shared); err != nil {
+		return nil, fmt.Errorf("failed to query shared locks: %w", err)
+	}
+	all = append(all, shared...)
+
 	for _, dbName := range databaseNames {
 		dbConn, err := connectToDatabase(ctx, currentDB.log, currentDB.config, dbName)
 		if err != nil {

@@ -159,6 +159,7 @@ func (ps *ProcfsGatherStorage) processHostStatRequest(ctx context.Context, hostn
 		result.CPUUsage = cpuUsage.GetCpuUsage()
 	}
 	result.MemoryTotalBytes = response.GetMemoryTotalBytes()
+	result.MemoryAvailableBytes = response.GetMemoryAvailableBytes()
 	result.SwapTotalBytes = response.GetSwapTotalBytes()
 	if osConfig := response.GetOs(); osConfig != nil {
 		result.OSConfig = osConfig.GetValues()

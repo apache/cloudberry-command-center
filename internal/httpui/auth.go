@@ -20,6 +20,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net"
@@ -217,11 +218,39 @@ func (s *Server) handleAuthLogin(w http.ResponseWriter, r *http.Request) {
 		writeJSONError(w, http.StatusBadRequest, "username is required")
 		return
 	}
+	// An empty password must never reach the database: a pg_hba trust/peer
+	// rule covering this host (gpinitsystem trusts gpadmin locally by
+	// default) would otherwise accept it and grant a session without a secret.
+	if body.Password == "" {
+		writeJSONError(w, http.StatusBadRequest, "password is required")
+		return
+	}
+
+	ip := clientIP(r)
+	if allowed, retryAfter := s.loginLimiter.Allow(username, ip); !allowed {
+		seconds := int(retryAfter.Round(time.Second) / time.Second)
+		if seconds < 1 {
+			seconds = 1
+		}
+		w.Header().Set("Retry-After", strconv.Itoa(seconds))
+		s.recordAudit(audit.Entry{User: username, Role: "", Action: "auth.login", Target: "user=" + username, Outcome: "denied", Status: http.StatusTooManyRequests, ClientIP: ip})
+		writeJSONError(w, http.StatusTooManyRequests, "too many failed login attempts; try again later")
+		return
+	}
+	if !s.loginLimiter.Acquire() {
+		w.Header().Set("Retry-After", "1")
+		writeJSONError(w, http.StatusTooManyRequests, "too many concurrent login attempts; try again later")
+		return
+	}
+	defer s.loginLimiter.Release()
 
 	ctx, cancel := context.WithTimeout(r.Context(), 5*time.Second)
 	defer cancel()
 	identity, err := authn.AuthenticateDatabase(ctx, s.pgConfig, s.authConfig, username, body.Password)
 	if err != nil {
+		if errors.Is(err, authn.ErrInvalidCredentials) {
+			s.loginLimiter.RecordFailure(username, ip)
+		}
 		s.logger.Warnf("UI login failed for %q: %v", username, err)
 		s.recordAudit(audit.Entry{User: username, Role: "", Action: "auth.login", Target: "user=" + username, Outcome: "failure", Status: http.StatusUnauthorized, ClientIP: clientIP(r)})
 		writeJSONError(w, http.StatusUnauthorized, "invalid username or password")
@@ -239,6 +268,7 @@ func (s *Server) handleAuthLogin(w http.ResponseWriter, r *http.Request) {
 		writeJSONError(w, http.StatusInternalServerError, "failed to create session")
 		return
 	}
+	s.loginLimiter.RecordSuccess(username)
 	s.setSessionCookie(w, r, token, s.authConfig.SessionTTL)
 	s.recordAudit(audit.Entry{User: identity.Username, Role: string(identity.Role), Action: "auth.login", Target: "user=" + identity.Username, Outcome: "success", Status: http.StatusOK, ClientIP: clientIP(r)})
 	writeJSON(w, http.StatusOK, authStatusResponse{Enabled: true, Authenticated: true, User: s.authUser(verified)})

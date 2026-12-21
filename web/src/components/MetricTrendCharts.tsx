@@ -223,8 +223,8 @@ function ClusterTrendsContent({ frames }: { frames: MetricsTrendFrame[] }) {
         title="CPU usage"
         times={times}
         series={[
-          { name: "avg", color: SERIES_COLORS[0], values: frames.map((frame) => frame.cluster.cpuUsageAvg) },
-          { name: "max", color: SERIES_COLORS[1], values: frames.map((frame) => frame.cluster.cpuUsageMax) },
+          { name: "avg", color: SERIES_COLORS[0], values: frames.map((frame) => frame.cluster.cpuUsageAvg * 100) },
+          { name: "max", color: SERIES_COLORS[1], values: frames.map((frame) => frame.cluster.cpuUsageMax * 100) },
         ]}
         formatValue={formatPercent}
         scaleMode="percent"
@@ -274,7 +274,7 @@ function HostTrendsContent({ frames, hostName }: { frames: MetricsTrendFrame[]; 
       <MetricLineChart
         title="CPU usage"
         times={times}
-        series={[{ name: hostName, color: SERIES_COLORS[0], values: points.map((point) => point?.cpuUsage ?? null) }]}
+        series={[{ name: hostName, color: SERIES_COLORS[0], values: points.map((point) => (point ? point.cpuUsage * 100 : null)) }]}
         formatValue={formatPercent}
         scaleMode="percent"
       />
