@@ -30,31 +30,42 @@ const XIDWraparoundLimit int64 = 1<<31 - 1
 // XIDAgeDatabase is the worst XID age observed for one database across the
 // coordinator and all segments.
 type XIDAgeDatabase struct {
-	Database      string  `json:"database" db:"database"`
-	XIDAge        int64   `json:"xidAge" db:"xid_age"`
-	MXIDAge       int64   `json:"mxidAge" db:"mxid_age"`
-	WraparoundPct float64 `json:"wraparoundPercent"`
-	RemainingTxns int64   `json:"remaining"`
+	Database          string  `json:"database" db:"database"`
+	XIDAge            int64   `json:"xidAge" db:"xid_age"`
+	MXIDAge           int64   `json:"mxidAge" db:"mxid_age"`
+	XIDWraparoundPct  float64 `json:"xidWraparoundPercent" db:"-"`
+	MXIDWraparoundPct float64 `json:"mxidWraparoundPercent" db:"-"`
+	WraparoundPct     float64 `json:"wraparoundPercent" db:"-"` // worst of XID and MXID
+	RemainingTxns     int64   `json:"remaining" db:"-"`
 }
 
 // XIDAgeReport is the read-only cluster-wide database wraparound snapshot.
 type XIDAgeReport struct {
-	GeneratedAt          time.Time        `json:"generatedAt"`
-	WraparoundLimit      int64            `json:"wraparoundLimit"`
-	MaxXIDAge            int64            `json:"maxXidAge"`
-	MaxWraparoundPercent float64          `json:"maxWraparoundPercent"`
-	Databases            []XIDAgeDatabase `json:"databases"`
+	GeneratedAt              time.Time        `json:"generatedAt"`
+	WraparoundLimit          int64            `json:"wraparoundLimit"`
+	MaxXIDAge                int64            `json:"maxXidAge"`
+	MaxMXIDAge               int64            `json:"maxMxidAge"`
+	MaxXIDWraparoundPercent  float64          `json:"maxXidWraparoundPercent"`
+	MaxMXIDWraparoundPercent float64          `json:"maxMxidWraparoundPercent"`
+	MaxWraparoundPercent     float64          `json:"maxWraparoundPercent"` // worst of XID and MXID
+	Databases                []XIDAgeDatabase `json:"databases"`
 }
 
 const XIDAgeQ = `
 WITH all_databases AS (
-    SELECT datname, datfrozenxid, datminmxid FROM pg_database
+    SELECT datname,
+           age(datfrozenxid)::bigint AS xid_age,
+           mxid_age(datminmxid)::bigint AS mxid_age
+    FROM pg_database
     UNION ALL
-    SELECT datname, datfrozenxid, datminmxid FROM gp_dist_random('pg_database')
+    SELECT datname,
+           age(datfrozenxid)::bigint AS xid_age,
+           mxid_age(datminmxid)::bigint AS mxid_age
+    FROM gp_dist_random('pg_database')
 )
 SELECT datname AS database,
-       MAX(age(datfrozenxid))::bigint AS xid_age,
-       MAX(mxid_age(datminmxid))::bigint AS mxid_age
+       MAX(xid_age)::bigint AS xid_age,
+       MAX(mxid_age)::bigint AS mxid_age
 FROM all_databases
 GROUP BY datname
 ORDER BY xid_age DESC, database`
@@ -77,8 +88,19 @@ func GetClusterXIDAge(ctx context.Context, durability time.Duration) (*XIDAgeRep
 		return nil, fmt.Errorf("query cluster XID age: %w", err)
 	}
 
+	report := buildXIDAgeReport(time.Now(), rows)
+
+	SetCachedItem(XIDAgeConfig, &CacheItem{
+		ItemValue:   report,
+		Status:      CacheOk,
+		RefreshDate: time.Now(),
+	})
+	return report, nil
+}
+
+func buildXIDAgeReport(now time.Time, rows []XIDAgeDatabase) *XIDAgeReport {
 	report := &XIDAgeReport{
-		GeneratedAt:     time.Now(),
+		GeneratedAt:     now,
 		WraparoundLimit: XIDWraparoundLimit,
 		Databases:       rows,
 	}
@@ -90,20 +112,31 @@ func GetClusterXIDAge(ctx context.Context, durability time.Duration) (*XIDAgeRep
 		if row.MXIDAge < 0 {
 			row.MXIDAge = 0
 		}
-		row.WraparoundPct = xidWraparoundPercent(row.XIDAge)
-		row.RemainingTxns = maxInt64(XIDWraparoundLimit-row.XIDAge, 0)
+		row.XIDWraparoundPct = xidWraparoundPercent(row.XIDAge)
+		row.MXIDWraparoundPct = xidWraparoundPercent(row.MXIDAge)
+		row.WraparoundPct = math.Max(row.XIDWraparoundPct, row.MXIDWraparoundPct)
+		row.RemainingTxns = min(
+			maxInt64(XIDWraparoundLimit-row.XIDAge, 0),
+			maxInt64(XIDWraparoundLimit-row.MXIDAge, 0),
+		)
 		if row.XIDAge > report.MaxXIDAge {
 			report.MaxXIDAge = row.XIDAge
 		}
+		if row.MXIDAge > report.MaxMXIDAge {
+			report.MaxMXIDAge = row.MXIDAge
+		}
+		if row.XIDWraparoundPct > report.MaxXIDWraparoundPercent {
+			report.MaxXIDWraparoundPercent = row.XIDWraparoundPct
+		}
+		if row.MXIDWraparoundPct > report.MaxMXIDWraparoundPercent {
+			report.MaxMXIDWraparoundPercent = row.MXIDWraparoundPct
+		}
 	}
-	report.MaxWraparoundPercent = xidWraparoundPercent(report.MaxXIDAge)
-
-	SetCachedItem(XIDAgeConfig, &CacheItem{
-		ItemValue:   report,
-		Status:      CacheOk,
-		RefreshDate: time.Now(),
-	})
-	return report, nil
+	report.MaxWraparoundPercent = math.Max(
+		report.MaxXIDWraparoundPercent,
+		report.MaxMXIDWraparoundPercent,
+	)
+	return report
 }
 
 // ReplicationStream describes one gp_stat_replication row, joined to the
@@ -228,19 +261,46 @@ type VacuumProgressReport struct {
 }
 
 const vacuumProgressQ = `
-SELECT p.gp_segment_id,
-       p.pid,
-       COALESCE(p.datname, '') AS datname,
-       p.relid::regclass::text AS relation,
-       COALESCE(p.phase, '') AS phase,
-       p.heap_blks_total,
-       p.heap_blks_scanned,
-       p.heap_blks_vacuumed,
-       p.index_vacuum_count,
-       p.max_dead_tuples,
-       p.num_dead_tuples
-FROM gp_dist_random('pg_stat_progress_vacuum') p
-ORDER BY p.gp_segment_id, p.pid`
+WITH all_progress AS (
+    SELECT -1::int4 AS gp_segment_id,
+           pid,
+           COALESCE(datname, '') AS datname,
+           relid::regclass::text AS relation,
+           COALESCE(phase, '') AS phase,
+           heap_blks_total,
+           heap_blks_scanned,
+           heap_blks_vacuumed,
+           index_vacuum_count,
+           max_dead_tuples,
+           num_dead_tuples
+    FROM pg_stat_progress_vacuum
+    UNION ALL
+    SELECT p.gp_segment_id,
+           p.pid,
+           COALESCE(p.datname, '') AS datname,
+           p.relid::regclass::text AS relation,
+           COALESCE(p.phase, '') AS phase,
+           p.heap_blks_total,
+           p.heap_blks_scanned,
+           p.heap_blks_vacuumed,
+           p.index_vacuum_count,
+           p.max_dead_tuples,
+           p.num_dead_tuples
+    FROM gp_dist_random('pg_stat_progress_vacuum') p
+)
+SELECT gp_segment_id,
+       pid,
+       datname,
+       relation,
+       phase,
+       heap_blks_total,
+       heap_blks_scanned,
+       heap_blks_vacuumed,
+       index_vacuum_count,
+       max_dead_tuples,
+       num_dead_tuples
+FROM all_progress
+ORDER BY gp_segment_id, pid`
 
 const vacuumWorkersQ = `
 SELECT count(*)::bigint AS autovacuum_workers

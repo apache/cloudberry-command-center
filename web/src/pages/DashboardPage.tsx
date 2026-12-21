@@ -156,20 +156,20 @@ function DashboardGuardrails({
         ? `${xidPercent.toFixed(6)}%`
         : `${xidPercent.toFixed(2)}%`;
   const xidDetail = xidAge
-    ? `max age ${xidAge.maxXidAge.toLocaleString()} · ${plural(xidAge.databases.length, "database")}`
-    : "Loading XID age";
+    ? `max XID ${xidAge.maxXidAge.toLocaleString()} · max MXID ${xidAge.maxMxidAge.toLocaleString()} · ${plural(xidAge.databases.length, "database")}`
+    : "Loading transaction ID age";
 
   return (
     <Card
       size="small"
       title={<Space size={8}><SafetyCertificateOutlined style={{ color: colors.textSecondary }} />Guardrails</Space>}
-      extra={<span style={{ fontSize: 11, color: colors.textSecondary }}>Alerts · workload rules · resource queues · XID</span>}
+      extra={<span style={{ fontSize: 11, color: colors.textSecondary }}>Alerts · workload rules · resource queues · XID/MXID</span>}
     >
       <div className="dashboard-guardrails-grid">
         <GuardrailCard to="/alerts" title="Alerts" value={alertValue} detail={alertDetail} tone={alertTone} />
         <GuardrailCard to="/workload-rules" title="Workload rules" value={ruleValue} detail={ruleDetail} tone={ruleTone} />
         <GuardrailCard to="/resource-groups" title="Resource queues" value={queueValue} detail={queueDetail} tone={queueTone} />
-        <GuardrailCard to="/cluster?tab=xid" title="XID age" value={xidValue} detail={xidDetail} tone={xidTone} />
+        <GuardrailCard to="/cluster?tab=xid" title="Transaction ID age" value={xidValue} detail={xidDetail} tone={xidTone} />
       </div>
     </Card>
   );

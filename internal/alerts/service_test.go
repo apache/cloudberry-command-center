@@ -120,3 +120,47 @@ func TestAlertDurationRequiresForPeriod(t *testing.T) {
 		t.Fatalf("expected alert after for duration with original start, got %+v", view.Active)
 	}
 }
+
+func TestUnavailableRuleKeepsExistingAlertAndReportsDataError(t *testing.T) {
+	cfg := testAlertsConfig(t)
+	cfg.SegmentDown.Enabled = true
+	service := NewService(cfg, zap.NewNop().Sugar())
+	base := time.Unix(1700000000, 0)
+
+	down := Snapshot{Time: base, Segments: []SegmentSample{{
+		DBID: 2, Content: 0, Role: "p", Status: "d", Mode: "s", Hostname: "sdw1",
+	}}}
+	if err := service.Evaluate(down); err != nil {
+		t.Fatal(err)
+	}
+
+	partial := Snapshot{
+		Time:             base.Add(time.Minute),
+		DataErrors:       []DataError{{Source: "segments", Message: "segment config query failed"}},
+		UnavailableRules: []string{"segment_down"},
+	}
+	if err := service.Evaluate(partial); err != nil {
+		t.Fatal(err)
+	}
+	view := service.Snapshot()
+	activeRules := make(map[string]int)
+	for _, alert := range view.Active {
+		activeRules[alert.RuleID]++
+	}
+	if activeRules["segment_down"] != 1 {
+		t.Fatalf("unavailable source must not resolve existing segment_down alert: %+v", view.Active)
+	}
+	if activeRules["data_collection_error"] != 1 {
+		t.Fatalf("expected a data_collection_error warning: %+v", view.Active)
+	}
+
+	healthy := Snapshot{Time: base.Add(2 * time.Minute), Segments: []SegmentSample{{
+		DBID: 2, Content: 0, Role: "p", Status: "u", Mode: "s", Hostname: "sdw1",
+	}}}
+	if err := service.Evaluate(healthy); err != nil {
+		t.Fatal(err)
+	}
+	if got := len(service.Snapshot().Active); got != 0 {
+		t.Fatalf("recovered snapshot should resolve suppressed and data-error alerts, got %d active", got)
+	}
+}

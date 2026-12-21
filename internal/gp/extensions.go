@@ -188,6 +188,7 @@ func GetAllExtensions(ctx context.Context, durability time.Duration) (AllDatabas
 
 	// Query extensions for each database
 	allExtensions := make(AllDatabaseExtensions) // Initialize the map
+	hasDatabaseError := false
 
 	for _, dbName := range databaseNames {
 		dbExtensions := DatabaseExtensions{
@@ -201,6 +202,7 @@ func GetAllExtensions(ctx context.Context, durability time.Duration) (AllDatabas
 			// Log the error but continue with other databases
 			dbExtensions.Error = err.Error()
 			allExtensions[dbName] = dbExtensions
+			hasDatabaseError = true
 			continue
 		}
 
@@ -210,6 +212,7 @@ func GetAllExtensions(ctx context.Context, durability time.Duration) (AllDatabas
 		if err != nil {
 			// Log the error but continue with other databases
 			dbExtensions.Error = err.Error()
+			hasDatabaseError = true
 		} else {
 			dbExtensions.Extensions = extensions
 		}
@@ -222,12 +225,16 @@ func GetAllExtensions(ctx context.Context, durability time.Duration) (AllDatabas
 		allExtensions[dbName] = dbExtensions
 	}
 
-	// Cache the result
-	SetCachedItem(ExtensionsConfig, &CacheItem{
-		ItemValue:   allExtensions,
-		Status:      CacheOk,
-		RefreshDate: time.Now(),
-	})
+	// Never cache a partial inventory as a successful result; otherwise a
+	// transient per-database failure would look like "no extensions" until the
+	// cache expires. A future request retries the failed databases.
+	if !hasDatabaseError {
+		SetCachedItem(ExtensionsConfig, &CacheItem{
+			ItemValue:   allExtensions,
+			Status:      CacheOk,
+			RefreshDate: time.Now(),
+		})
+	}
 
 	return allExtensions, nil
 }
@@ -271,7 +278,9 @@ func GetAvailableExtensions(ctx context.Context, durability time.Duration) ([]Pg
 	}
 
 	extensions := make([]PgAvailableExtension, 0)
-	if err := execQueryOnCurrentDB(ctx, currentDB, AvailableExtensionsQ, &extensions); err != nil {
+	// Use the reconnect-aware path here. This is the coordinator/default DB;
+	// after a database restart the direct Connection.db pointer can be closed.
+	if err := currentDB.ExecQuery(ctx, AvailableExtensionsQ, &extensions); err != nil {
 		return nil, err
 	}
 

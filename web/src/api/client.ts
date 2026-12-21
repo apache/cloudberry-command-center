@@ -199,6 +199,7 @@ export interface SqlMeta {
   statementTimeoutSeconds: number;
   canWrite: boolean;
   writeRoles: string[];
+  allowedRoles: string[];
 }
 
 export interface SqlHistoryEntry {
@@ -1520,11 +1521,13 @@ export interface PgAvailableExtensionInfo {
 export interface DatabaseExtensionsInfo {
   databaseName: string;
   extensions: PgExtensionInfo[];
+  error?: string;
 }
 
 export interface ExtensionsResponse {
   databases: DatabaseExtensionsInfo[];
   available: PgAvailableExtensionInfo[];
+  availableError?: string;
 }
 
 export interface DatabasesResponse {
@@ -1696,6 +1699,8 @@ export interface XIDAgeDatabase {
   database: string;
   xidAge: number;
   mxidAge: number;
+  xidWraparoundPercent: number;
+  mxidWraparoundPercent: number;
   wraparoundPercent: number;
   remaining: number;
 }
@@ -1704,6 +1709,9 @@ export interface XIDAgeResponse {
   generatedAt: string;
   wraparoundLimit: number;
   maxXidAge: number;
+  maxMxidAge: number;
+  maxXidWraparoundPercent: number;
+  maxMxidWraparoundPercent: number;
   maxWraparoundPercent: number;
   databases: XIDAgeDatabase[];
 }
@@ -1806,6 +1814,7 @@ export function getConfiguration() {
 export interface ExtensionConsistencyCheckResult {
   extensionName: string;
   isConsistent: boolean;
+  checkStatus: "not_checked" | "consistent" | "inconsistent";
   versionsByHost: { [host: string]: string };
   inconsistentHosts: string[];
   databases: string[];
@@ -1814,9 +1823,11 @@ export interface ExtensionConsistencyCheckResult {
 }
 
 export interface ExtensionConsistencyResponse {
+  checked: boolean;
   results: ExtensionConsistencyCheckResult[];
   summary: {
     totalExtensions: number;
+    checkedCount: number;
     consistentCount: number;
     inconsistentCount: number;
     missingOnSomeHosts: number;
@@ -1888,6 +1899,7 @@ export interface SettingsSQLEditorInfo {
   maxRows: number;
   statementTimeoutSeconds: number;
   historyLimit: number;
+  allowedRoles: string[];
   writeRoles: string[];
 }
 

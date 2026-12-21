@@ -23,6 +23,7 @@ import (
 
 type SQLEditorConfig struct {
 	Enabled          bool          `config:"enabled" yaml:"enabled" json:"enabled"`
+	AllowedRoles     []string      `config:"allowed_roles" yaml:"allowed_roles" json:"allowedRoles"`
 	MaxRows          int           `config:"max_rows" yaml:"max_rows" json:"maxRows"`
 	StatementTimeout time.Duration `config:"statement_timeout" yaml:"statement_timeout" json:"statementTimeout"`
 	HistoryLimit     int           `config:"history_limit" yaml:"history_limit" json:"historyLimit"`
@@ -32,7 +33,8 @@ type SQLEditorConfig struct {
 
 func DefaultSQLEditorConfig() SQLEditorConfig {
 	return SQLEditorConfig{
-		Enabled:          true,
+		Enabled:          false,
+		AllowedRoles:     []string{"admin"},
 		MaxRows:          500,
 		StatementTimeout: 30 * time.Second,
 		HistoryLimit:     100,
@@ -50,8 +52,16 @@ func (cfg *SQLEditorConfig) NormalizeAndValidate() error {
 	if cfg.HistoryLimit <= 0 {
 		cfg.HistoryLimit = 100
 	}
+	if len(cfg.AllowedRoles) == 0 {
+		cfg.AllowedRoles = []string{"admin"}
+	}
 	if len(cfg.WriteRoles) == 0 {
 		cfg.WriteRoles = []string{"admin"}
+	}
+	for _, role := range cfg.AllowedRoles {
+		if role != "basic" && role != "operator" && role != "admin" {
+			return fmt.Errorf("sql_editor.allowed_roles contains invalid role %q", role)
+		}
 	}
 	for _, role := range cfg.WriteRoles {
 		if role != "basic" && role != "operator" && role != "admin" {

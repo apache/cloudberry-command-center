@@ -131,6 +131,7 @@ func TestGetSettingsReturnsSafeSnapshot(t *testing.T) {
 	assert.Equal(t, 321, got.SQLEditor.MaxRows)
 	assert.Equal(t, 42*time.Second.Seconds(), got.SQLEditor.StatementTimeoutSeconds)
 	assert.Equal(t, 99, got.SQLEditor.HistoryLimit)
+	assert.Equal(t, []string{"admin"}, got.SQLEditor.AllowedRoles)
 	assert.Equal(t, []string{"admin"}, got.SQLEditor.WriteRoles)
 
 	raw := rec.Body.String()

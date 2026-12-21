@@ -34,8 +34,9 @@ import (
 )
 
 var (
-	ErrWriteForbidden = errors.New("write access is not allowed for this role")
-	ErrInvalidRequest = errors.New("invalid SQL editor request")
+	ErrEditorForbidden = errors.New("SQL editor is not allowed for this role")
+	ErrWriteForbidden  = errors.New("write access is not allowed for this role")
+	ErrInvalidRequest  = errors.New("invalid SQL editor request")
 )
 
 type Service struct {
@@ -73,6 +74,15 @@ func (s *Service) Config() config.SQLEditorConfig {
 
 func (s *Service) CanWrite(role string) bool {
 	for _, allowed := range s.cfg.WriteRoles {
+		if allowed == role {
+			return true
+		}
+	}
+	return false
+}
+
+func (s *Service) CanUse(role string) bool {
+	for _, allowed := range s.cfg.AllowedRoles {
 		if allowed == role {
 			return true
 		}
@@ -153,6 +163,9 @@ func normalizeExplain(explain string) (string, error) {
 func (s *Service) Execute(ctx context.Context, username, role string, request ExecuteRequest) (Result, error) {
 	if !s.cfg.Enabled {
 		return Result{}, fmt.Errorf("%w: SQL editor is disabled", ErrInvalidRequest)
+	}
+	if !s.CanUse(role) {
+		return Result{}, ErrEditorForbidden
 	}
 	request.Database = strings.TrimSpace(request.Database)
 	request.SQL = strings.TrimSpace(request.SQL)

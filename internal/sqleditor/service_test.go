@@ -17,6 +17,8 @@
 package sqleditor
 
 import (
+	"context"
+	"errors"
 	"path/filepath"
 	"testing"
 	"time"
@@ -49,6 +51,32 @@ func TestWriteRolesAndHistoryPersistence(t *testing.T) {
 	}
 	if got := reloaded.History("bob"); len(got) != 0 {
 		t.Fatalf("history leaked across users: %+v", got)
+	}
+}
+
+func TestDefaultSQLEditorRequiresExplicitOptIn(t *testing.T) {
+	cfg := config.DefaultSQLEditorConfig()
+	if cfg.Enabled {
+		t.Fatal("SQL editor should be disabled by default")
+	}
+	service := NewService(cfg, config.PGConfig{}, zap.NewNop().Sugar())
+	if !service.CanUse("admin") || service.CanUse("operator") || service.CanUse("basic") {
+		t.Fatal("default SQL editor access should be limited to admin")
+	}
+}
+
+func TestExecuteRejectsRoleOutsideAllowedRoles(t *testing.T) {
+	cfg := config.DefaultSQLEditorConfig()
+	cfg.Enabled = true
+	service := NewService(cfg, config.PGConfig{}, zap.NewNop().Sugar())
+	_, err := service.Execute(
+		context.Background(),
+		"alice",
+		"basic",
+		ExecuteRequest{Database: "postgres", SQL: "select 1"},
+	)
+	if !errors.Is(err, ErrEditorForbidden) {
+		t.Fatalf("expected ErrEditorForbidden, got %v", err)
 	}
 }
 

@@ -39,8 +39,8 @@ var ruleCatalog = map[string]ruleMetadata{
 		Description: "A primary/mirror segment is not in synchronized mode (mode != s).",
 	},
 	"xid_age_high": {
-		Name:        "XID age approaching wraparound",
-		Description: "The worst database XID age across the coordinator and segments is at or above the threshold percent of the XID wraparound limit.",
+		Name:        "Transaction ID age approaching wraparound",
+		Description: "The worst database XID or MXID age across the coordinator and segments is at or above the threshold percent of the wraparound limit.",
 		Unit:        "percent",
 	},
 	"replication_lag": {
@@ -76,6 +76,10 @@ var ruleCatalog = map[string]ruleMetadata{
 		Name:        "Host memory high",
 		Description: "A host's latest memory usage is at or above the threshold percent.",
 		Unit:        "percent",
+	},
+	"data_collection_error": {
+		Name:        "Alert data collection failed",
+		Description: "A data source used by alert evaluation failed; other rules continue on the available sources.",
 	},
 }
 
@@ -131,7 +135,7 @@ func RuleViews(cfg config.AlertsConfig) []RuleView {
 
 func EvaluateSnapshot(snapshot Snapshot, cfg config.AlertsConfig) []Finding {
 	findings := make([]Finding, 0)
-	if rule := cfg.SegmentDown; rule.Enabled {
+	if rule := cfg.SegmentDown; rule.Enabled && !snapshot.RuleSuppressed("segment_down") {
 		for _, segment := range snapshot.Segments {
 			if segment.Status == "u" {
 				continue
@@ -149,7 +153,7 @@ func EvaluateSnapshot(snapshot Snapshot, cfg config.AlertsConfig) []Finding {
 		}
 	}
 
-	if rule := cfg.MirrorNotInSync; rule.Enabled {
+	if rule := cfg.MirrorNotInSync; rule.Enabled && !snapshot.RuleSuppressed("mirror_not_in_sync") {
 		for _, segment := range snapshot.Segments {
 			if segment.Content < 0 || segment.Mode == "s" {
 				continue
@@ -167,7 +171,7 @@ func EvaluateSnapshot(snapshot Snapshot, cfg config.AlertsConfig) []Finding {
 		}
 	}
 
-	if rule := cfg.ClusterUnbalanced; rule.Enabled {
+	if rule := cfg.ClusterUnbalanced; rule.Enabled && !snapshot.RuleSuppressed("cluster_unbalanced") {
 		for _, segment := range snapshot.Segments {
 			if segment.Content < 0 || segment.Role == segment.PreferredRole {
 				continue
@@ -185,7 +189,7 @@ func EvaluateSnapshot(snapshot Snapshot, cfg config.AlertsConfig) []Finding {
 		}
 	}
 
-	if rule := cfg.XIDAgeHigh; rule.Enabled && rule.Threshold > 0 {
+	if rule := cfg.XIDAgeHigh; rule.Enabled && rule.Threshold > 0 && !snapshot.RuleSuppressed("xid_age_high") {
 		for _, db := range snapshot.XIDAge {
 			if db.WraparoundPercent < rule.Threshold {
 				continue
@@ -194,18 +198,21 @@ func EvaluateSnapshot(snapshot Snapshot, cfg config.AlertsConfig) []Finding {
 				RuleID:      "xid_age_high",
 				Fingerprint: fmt.Sprintf("xid_age_high:database=%s", db.Database),
 				Severity:    rule.Severity,
-				Title:       fmt.Sprintf("Database %s XID age %.2f%% of wraparound", db.Database, db.WraparoundPercent),
-				Detail:      fmt.Sprintf("age=%d transactions", db.XIDAge),
-				Target:      fmt.Sprintf("database=%s", db.Database),
-				Value:       db.WraparoundPercent,
-				Threshold:   rule.Threshold,
-				Unit:        "percent",
-				For:         rule.For,
+				Title:       fmt.Sprintf("Database %s transaction ID age %.2f%% of wraparound", db.Database, db.WraparoundPercent),
+				Detail: fmt.Sprintf(
+					"xid_age=%d (%.2f%%), mxid_age=%d (%.2f%%)",
+					db.XIDAge, db.XIDWraparoundPercent, db.MXIDAge, db.MXIDWraparoundPercent,
+				),
+				Target:    fmt.Sprintf("database=%s", db.Database),
+				Value:     db.WraparoundPercent,
+				Threshold: rule.Threshold,
+				Unit:      "percent",
+				For:       rule.For,
 			})
 		}
 	}
 
-	if rule := cfg.ReplicationLag; rule.Enabled && rule.Threshold > 0 {
+	if rule := cfg.ReplicationLag; rule.Enabled && rule.Threshold > 0 && !snapshot.RuleSuppressed("replication_lag") {
 		for _, stream := range snapshot.Replication {
 			if !stream.HasLag || stream.LagSeconds < rule.Threshold {
 				continue
@@ -229,7 +236,7 @@ func EvaluateSnapshot(snapshot Snapshot, cfg config.AlertsConfig) []Finding {
 		}
 	}
 
-	if rule := cfg.QueryLongRunning; rule.Enabled && rule.Threshold > 0 {
+	if rule := cfg.QueryLongRunning; rule.Enabled && rule.Threshold > 0 && !snapshot.RuleSuppressed("query_long_running") {
 		for _, query := range snapshot.Queries {
 			if query.DurationSeconds < rule.Threshold {
 				continue
@@ -249,7 +256,7 @@ func EvaluateSnapshot(snapshot Snapshot, cfg config.AlertsConfig) []Finding {
 		}
 	}
 
-	if rule := cfg.QuerySpillLarge; rule.Enabled && rule.Threshold > 0 {
+	if rule := cfg.QuerySpillLarge; rule.Enabled && rule.Threshold > 0 && !snapshot.RuleSuppressed("query_spill_large") {
 		for _, query := range snapshot.Queries {
 			if float64(query.SpillBytes) < rule.Threshold {
 				continue
@@ -269,7 +276,7 @@ func EvaluateSnapshot(snapshot Snapshot, cfg config.AlertsConfig) []Finding {
 		}
 	}
 
-	if rule := cfg.BlockedSession; rule.Enabled && rule.Threshold > 0 {
+	if rule := cfg.BlockedSession; rule.Enabled && rule.Threshold > 0 && !snapshot.RuleSuppressed("blocked_session") {
 		for _, query := range snapshot.Queries {
 			if !query.Waiting || query.BlockedBySessID == 0 || query.WaitSeconds < rule.Threshold {
 				continue
@@ -289,7 +296,7 @@ func EvaluateSnapshot(snapshot Snapshot, cfg config.AlertsConfig) []Finding {
 		}
 	}
 
-	if rule := cfg.HostCPUHigh; rule.Enabled && rule.Threshold > 0 {
+	if rule := cfg.HostCPUHigh; rule.Enabled && rule.Threshold > 0 && !snapshot.RuleSuppressed("host_cpu_high") {
 		for _, host := range snapshot.Hosts {
 			if host.CPUPercent < rule.Threshold {
 				continue
@@ -309,7 +316,7 @@ func EvaluateSnapshot(snapshot Snapshot, cfg config.AlertsConfig) []Finding {
 		}
 	}
 
-	if rule := cfg.HostMemoryHigh; rule.Enabled && rule.Threshold > 0 {
+	if rule := cfg.HostMemoryHigh; rule.Enabled && rule.Threshold > 0 && !snapshot.RuleSuppressed("host_memory_high") {
 		for _, host := range snapshot.Hosts {
 			if host.MemoryPercent < rule.Threshold {
 				continue
@@ -327,6 +334,17 @@ func EvaluateSnapshot(snapshot Snapshot, cfg config.AlertsConfig) []Finding {
 				For:         rule.For,
 			})
 		}
+	}
+	for _, dataErr := range snapshot.DataErrors {
+		findings = append(findings, Finding{
+			RuleID:      "data_collection_error",
+			Fingerprint: fmt.Sprintf("data_collection_error:source=%s", dataErr.Source),
+			Severity:    "warning",
+			Title:       fmt.Sprintf("Alert data source %s failed", dataErr.Source),
+			Detail:      dataErr.Message,
+			Target:      fmt.Sprintf("source=%s", dataErr.Source),
+			Value:       1,
+		})
 	}
 	return findings
 }

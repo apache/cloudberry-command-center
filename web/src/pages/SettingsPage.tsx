@@ -246,6 +246,7 @@ function SettingsContent({ data }: { data: SettingsResponse }) {
               { label: "Max rows", value: sqlEditor.maxRows.toLocaleString() },
               { label: "Statement timeout", value: formatDuration(sqlEditor.statementTimeoutSeconds) },
               { label: "History limit", value: sqlEditor.historyLimit.toLocaleString() },
+              { label: "Allowed roles", value: <RoleList roles={sqlEditor.allowedRoles} /> },
               { label: "Write roles", value: <RoleList roles={sqlEditor.writeRoles} /> },
             ]}
           />

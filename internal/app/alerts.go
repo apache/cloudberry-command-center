@@ -50,24 +50,35 @@ func gatherAlertSnapshot(ctx context.Context, grpcServer interface {
 		XIDAge:      make([]alerts.XIDAgeSample, 0),
 		Replication: make([]alerts.ReplicationSample, 0),
 	}
+	addDataError := func(source string, err error, ruleIDs ...string) {
+		snapshot.DataErrors = append(snapshot.DataErrors, alerts.DataError{
+			Source:  source,
+			Message: err.Error(),
+		})
+		snapshot.UnavailableRules = append(snapshot.UnavailableRules, ruleIDs...)
+	}
 
 	segmentConfig, err := gp.GetSegmentConfig(ctx, time.Minute)
 	if err != nil {
-		return alerts.Snapshot{}, fmt.Errorf("get segment config: %w", err)
-	}
-	for _, segment := range segmentConfig {
-		snapshot.Segments = append(snapshot.Segments, alerts.SegmentSample{
-			DBID:          int32(segment.DBID),
-			Content:       int32(segment.Content),
-			Role:          segment.Role,
-			PreferredRole: segment.PreferredRole,
-			Status:        segment.Status,
-			Mode:          segment.Mode,
-			Hostname:      segment.Hostname,
-			Port:          int32(segment.Port),
-		})
+		addDataError("segments", fmt.Errorf("get segment config: %w", err),
+			"segment_down", "mirror_not_in_sync", "cluster_unbalanced")
+	} else {
+		for _, segment := range segmentConfig {
+			snapshot.Segments = append(snapshot.Segments, alerts.SegmentSample{
+				DBID:          int32(segment.DBID),
+				Content:       int32(segment.Content),
+				Role:          segment.Role,
+				PreferredRole: segment.PreferredRole,
+				Status:        segment.Status,
+				Mode:          segment.Mode,
+				Hostname:      segment.Hostname,
+				Port:          int32(segment.Port),
+			})
+		}
 	}
 
+	querySamples := make([]alerts.QuerySample, 0)
+	queriesAvailable := true
 	pageToken := ""
 	for page := 0; page < 1000; page++ {
 		response, queryErr := grpcServer.GetGPQueries(ctx, &pbm.GetGPQueriesReq{
@@ -75,7 +86,10 @@ func gatherAlertSnapshot(ctx context.Context, grpcServer interface {
 			PageToken: pageToken,
 		})
 		if queryErr != nil {
-			return alerts.Snapshot{}, fmt.Errorf("get running queries: %w", queryErr)
+			addDataError("queries", fmt.Errorf("get running queries: %w", queryErr),
+				"query_long_running", "query_spill_large", "blocked_session")
+			queriesAvailable = false
+			break
 		}
 		for _, session := range response.SessionsState {
 			if session == nil || session.RunningQuery == nil || !alertableQueryStatus(session.RunningQueryStatus) {
@@ -102,78 +116,91 @@ func gatherAlertSnapshot(ctx context.Context, grpcServer interface {
 			if info := session.RunningQueryInfo; info != nil {
 				query.QueryText = info.GetQueryText()
 			}
-			snapshot.Queries = append(snapshot.Queries, query)
+			querySamples = append(querySamples, query)
 		}
 		if response.NextPageToken == "" {
 			break
 		}
 		if response.NextPageToken == pageToken {
-			return alerts.Snapshot{}, fmt.Errorf("get running queries: pagination did not advance")
+			addDataError("queries", fmt.Errorf("get running queries: pagination did not advance"),
+				"query_long_running", "query_spill_large", "blocked_session")
+			queriesAvailable = false
+			break
 		}
 		pageToken = response.NextPageToken
+	}
+	if queriesAvailable {
+		snapshot.Queries = querySamples
 	}
 
 	report, err := grpcServer.GetMetricsTrend(time.Time{}, time.Time{})
 	if err != nil {
-		return alerts.Snapshot{}, fmt.Errorf("get metrics trend: %w", err)
-	}
-	var latest *storage.MetricsTrendFrame
-	for _, frame := range report.Frames {
-		if frame == nil {
-			continue
-		}
-		if latest == nil || frame.Time.After(latest.Time) {
-			latest = frame
-		}
-	}
-	if latest != nil {
-		for _, host := range latest.Hosts {
-			memoryPercent := 0.0
-			if host.MemoryTotalBytes > 0 && host.MemoryUsage > 0 {
-				memoryPercent = float64(host.MemoryUsage) / float64(host.MemoryTotalBytes) * 100
+		addDataError("metrics_trend", fmt.Errorf("get metrics trend: %w", err),
+			"host_cpu_high", "host_memory_high")
+	} else {
+		var latest *storage.MetricsTrendFrame
+		for _, frame := range report.Frames {
+			if frame == nil {
+				continue
 			}
-			snapshot.Hosts = append(snapshot.Hosts, alerts.HostSample{
-				Hostname:      host.HostName,
-				CPUPercent:    host.CPUUsage,
-				MemoryPercent: memoryPercent,
-			})
+			if latest == nil || frame.Time.After(latest.Time) {
+				latest = frame
+			}
+		}
+		if latest != nil {
+			for _, host := range latest.Hosts {
+				memoryPercent := 0.0
+				if host.MemoryTotalBytes > 0 && host.MemoryUsage > 0 {
+					memoryPercent = float64(host.MemoryUsage) / float64(host.MemoryTotalBytes) * 100
+				}
+				snapshot.Hosts = append(snapshot.Hosts, alerts.HostSample{
+					Hostname:      host.HostName,
+					CPUPercent:    host.CPUUsage,
+					MemoryPercent: memoryPercent,
+				})
+			}
 		}
 	}
 
 	xidReport, xidErr := gp.GetClusterXIDAge(ctx, 30*time.Second)
 	if xidErr != nil {
-		return alerts.Snapshot{}, fmt.Errorf("get cluster XID age: %w", xidErr)
-	}
-	for _, database := range xidReport.Databases {
-		snapshot.XIDAge = append(snapshot.XIDAge, alerts.XIDAgeSample{
-			Database:          database.Database,
-			XIDAge:            database.XIDAge,
-			WraparoundPercent: database.WraparoundPct,
-		})
+		addDataError("xid_age", fmt.Errorf("get cluster XID age: %w", xidErr), "xid_age_high")
+	} else {
+		for _, database := range xidReport.Databases {
+			snapshot.XIDAge = append(snapshot.XIDAge, alerts.XIDAgeSample{
+				Database:              database.Database,
+				XIDAge:                database.XIDAge,
+				MXIDAge:               database.MXIDAge,
+				XIDWraparoundPercent:  database.XIDWraparoundPct,
+				MXIDWraparoundPercent: database.MXIDWraparoundPct,
+				WraparoundPercent:     database.WraparoundPct,
+			})
+		}
 	}
 
 	replication, replErr := gp.GetClusterReplication(ctx, 10*time.Second)
 	if replErr != nil {
-		return alerts.Snapshot{}, fmt.Errorf("get cluster replication: %w", replErr)
-	}
-	for _, stream := range replication.Streams {
-		lag := 0.0
-		hasLag := false
-		for _, candidate := range []*float64{stream.WriteLagSeconds, stream.FlushLagSeconds, stream.ReplayLagSeconds} {
-			if candidate != nil && (!hasLag || *candidate > lag) {
-				lag = *candidate
-				hasLag = true
+		addDataError("replication", fmt.Errorf("get cluster replication: %w", replErr), "replication_lag")
+	} else {
+		for _, stream := range replication.Streams {
+			lag := 0.0
+			hasLag := false
+			for _, candidate := range []*float64{stream.WriteLagSeconds, stream.FlushLagSeconds, stream.ReplayLagSeconds} {
+				if candidate != nil && (!hasLag || *candidate > lag) {
+					lag = *candidate
+					hasLag = true
+				}
 			}
+			snapshot.Replication = append(snapshot.Replication, alerts.ReplicationSample{
+				Content:     stream.Content,
+				PrimaryHost: stream.PrimaryHost,
+				MirrorHost:  stream.MirrorHost,
+				State:       stream.State,
+				SyncState:   stream.SyncState,
+				LagSeconds:  lag,
+				HasLag:      hasLag,
+			})
 		}
-		snapshot.Replication = append(snapshot.Replication, alerts.ReplicationSample{
-			Content:     stream.Content,
-			PrimaryHost: stream.PrimaryHost,
-			MirrorHost:  stream.MirrorHost,
-			State:       stream.State,
-			SyncState:   stream.SyncState,
-			LagSeconds:  lag,
-			HasLag:      hasLag,
-		})
 	}
 	return snapshot, nil
 }

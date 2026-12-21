@@ -24,6 +24,7 @@ import (
 	"os"
 	"path/filepath"
 	"sort"
+	"strings"
 	"sync"
 	"time"
 
@@ -207,6 +208,9 @@ func (s *Service) Evaluate(snapshot Snapshot) error {
 		if _, present := byFingerprint[fingerprint]; present {
 			continue
 		}
+		if snapshot.RuleSuppressed(alert.RuleID) {
+			continue
+		}
 		resolvedAt := now
 		alert.ResolvedAt = &resolvedAt
 		s.history = append(s.history, *alert)
@@ -214,7 +218,8 @@ func (s *Service) Evaluate(snapshot Snapshot) error {
 		delete(s.pending, fingerprint)
 	}
 	for fingerprint := range s.pending {
-		if _, present := byFingerprint[fingerprint]; !present {
+		ruleID, _, _ := strings.Cut(fingerprint, ":")
+		if _, present := byFingerprint[fingerprint]; !present && !snapshot.RuleSuppressed(ruleID) {
 			delete(s.pending, fingerprint)
 		}
 	}
@@ -230,7 +235,8 @@ func (s *Service) trimHistoryLocked() {
 }
 
 // Run evaluates alerts until ctx is cancelled. Each cycle collects one
-// snapshot; a failed cycle is logged and retried at the next interval.
+// snapshot; data-source failures are carried in the snapshot so available
+// rules still run and another attempt follows at the next interval.
 func (s *Service) Run(ctx context.Context, gather func(context.Context) (Snapshot, error)) {
 	if !s.cfg.Enabled {
 		return
@@ -253,6 +259,9 @@ func (s *Service) Run(ctx context.Context, gather func(context.Context) (Snapsho
 		evalCtx, cancel := context.WithTimeout(ctx, 20*time.Second)
 		snapshot, err := gather(evalCtx)
 		cancel()
+		if ctx.Err() != nil {
+			return
+		}
 		if err != nil {
 			s.logger.Warnf("alert evaluation data collection failed: %v", err)
 		} else if err := s.Evaluate(snapshot); err != nil {

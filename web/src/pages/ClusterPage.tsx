@@ -450,6 +450,11 @@ export default function ClusterPage() {
               color={xidTone(xidAge.data?.maxWraparoundPercent)}
             />
             <SummaryItem
+              label="Max MXID Age"
+              value={formatNumber(xidAge.data?.maxMxidAge)}
+              color={xidTone(xidAge.data?.maxWraparoundPercent)}
+            />
+            <SummaryItem
               label="Wraparound Budget Used"
               value={formatPercent(xidAge.data?.maxWraparoundPercent)}
               color={xidTone(xidAge.data?.maxWraparoundPercent)}
@@ -461,9 +466,10 @@ export default function ClusterPage() {
             />
           </div>
           <Text type="secondary">
-            Worst age per database across the coordinator and all segment hosts. All databases are
-            included, including template databases; age is cumulative, not a time-window metric.
-            Alerts start at 50% of the wraparound limit unless configured otherwise.
+            Worst XID/MXID age per database, computed on each coordinator/segment host. All
+            databases are included, including template databases; age is cumulative, not a
+            time-window metric. Alerts start at 50% of the wraparound limit unless configured
+            otherwise.
           </Text>
           <Button
             icon={<ReloadOutlined />}
@@ -498,7 +504,7 @@ export default function ClusterPage() {
         items={[
           { key: "topology", label: "Topology", children: topologyTab },
           { key: "replication", label: "Replication", children: replicationTab },
-          { key: "xid", label: "XID Age", children: xidTab },
+          { key: "xid", label: "Transaction ID Age", children: xidTab },
         ]}
       />
     </div>

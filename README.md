@@ -275,7 +275,7 @@ alerts:
   blocked_session:
     threshold: 300      # seconds
   xid_age_high:
-    threshold: 50       # percent of XID wraparound limit
+    threshold: 50       # percent of transaction ID (XID or MXID) wraparound limit
   replication_lag:
     threshold: 60       # seconds
 ```
@@ -286,38 +286,47 @@ Rule IDs are `segment_down`, `mirror_not_in_sync`, `xid_age_high`,
 `replication_lag`, `cluster_unbalanced`, `query_long_running`, `query_spill_large`,
 `blocked_session`, `host_cpu_high`, and `host_memory_high`. Defaults:
 segment/mirror/unbalance rules are critical or warning without a numeric
-threshold; query long-running 3600s, spill 10 GiB, blocked 300s, XID age 50%
-of the wraparound limit, replication lag 60s, host CPU/memory 90% for 60s.
-Numeric thresholds `<= 0` skip that rule. Alert evaluation is read-only;
-notifications (webhook/email) are not implemented yet.
+threshold; query long-running 3600s, spill 10 GiB, blocked 300s, transaction ID
+(XID or MXID) age 50% of the wraparound limit, replication lag 60s, host CPU/memory
+90% for 60s. Numeric thresholds `<= 0` skip that rule. XID/MXID ages are computed
+locally on the coordinator and every segment before taking the worst value.
+
+If one alert data source fails (for example the XID or replication query), the
+remaining sources are still evaluated, the existing alerts for the unavailable
+source are preserved, and a `data_collection_error` warning is raised. Notifications
+(webhook/email) are not implemented yet.
 
 ### SQL Editor
 
 The **Data → SQL Editor** page runs single SQL statements as the configured
 coordinator DB user (`coordinator_connection`), not as the signed-in UI role's DB role
-(the UI stores only a signed session). UI role checks still apply: all
-authenticated roles may run read-only statements, while write mode is restricted
-by `write_roles` (default only `admin`).
+(the UI stores only a signed session). Database object privileges therefore come from
+that configured user. The editor is **disabled by default** and, when enabled, access
+is limited by `allowed_roles` (default only `admin`). Do not add `basic` or `operator`
+unless the configured DB account is appropriately unprivileged.
 
 ```yaml
 sql_editor:
-  enabled: true
+  enabled: false        # opt in; default false
+  allowed_roles: [admin]
+  write_roles: [admin]
   max_rows: 500
   statement_timeout: 30s
   history_limit: 100
   history_file: /var/lib/cloudberry-command-center/sql_history.json
-  write_roles: [admin]
 ```
 
 Read-only is the default: each request runs in a READ ONLY transaction with a
 local statement timeout, returns at most `max_rows` rows (marked truncated when
-more exist), and is rolled back. A user whose role is in `write_roles` may
-explicitly enable **Allow writes**; successful write-mode statements commit and
-are recorded in Audit Log as `sql.write`. Multiple statements in one request are
-rejected. `Explain` and `Explain Analyze` use the read-only transaction and the
-same plan text viewer as query details. Query history is per authenticated user
-and persisted when `history_file` is set; CSV export is generated in the browser.
-Per-user query history is not a replacement for database logging or the admin Audit Log.
+more exist), and is rolled back. Read-only does not change the configured DB account's
+function-level privileges. A user whose role is in both `allowed_roles` and
+`write_roles` may explicitly enable **Allow writes**; successful write-mode
+statements commit. Every executed statement (read or write) is recorded in Audit Log
+as `sql.read` or `sql.write`. Multiple statements in one request are rejected.
+`Explain` and `Explain Analyze` use the read-only transaction and the same plan text
+viewer as query details. Query history is per authenticated user and persisted when
+`history_file` is set; CSV export is generated in the browser. Per-user query history
+is not a replacement for database logging or the admin Audit Log.
 
 ### Resource queues
 

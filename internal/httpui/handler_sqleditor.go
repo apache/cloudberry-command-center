@@ -49,6 +49,11 @@ func (s *Server) handleGetSQLMeta(w http.ResponseWriter, r *http.Request) {
 		writeJSONError(w, http.StatusServiceUnavailable, "SQL editor service is not initialized")
 		return
 	}
+	_, role := s.sqlIdentity(r)
+	if !s.sqlEditor.CanUse(string(role)) {
+		writeJSONError(w, http.StatusForbidden, "SQL editor is not allowed for this role")
+		return
+	}
 	ctx, cancel := context.WithTimeout(r.Context(), 10*time.Second)
 	defer cancel()
 	databases, err := s.sqlEditor.Databases(ctx)
@@ -57,7 +62,6 @@ func (s *Server) handleGetSQLMeta(w http.ResponseWriter, r *http.Request) {
 		writeJSONError(w, http.StatusInternalServerError, "failed to list databases")
 		return
 	}
-	_, role := s.sqlIdentity(r)
 	cfg := s.sqlEditor.Config()
 	defaultDatabase := s.pgConfig.DB
 	foundDefault := false
@@ -78,6 +82,7 @@ func (s *Server) handleGetSQLMeta(w http.ResponseWriter, r *http.Request) {
 		StatementTimeoutSeconds: cfg.StatementTimeout.Seconds(),
 		CanWrite:                s.sqlEditor.CanWrite(string(role)),
 		WriteRoles:              cfg.WriteRoles,
+		AllowedRoles:            cfg.AllowedRoles,
 	})
 }
 
@@ -90,7 +95,11 @@ func (s *Server) handleGetSQLHistory(w http.ResponseWriter, r *http.Request) {
 		writeJSONError(w, http.StatusServiceUnavailable, "SQL editor service is not initialized")
 		return
 	}
-	username, _ := s.sqlIdentity(r)
+	username, role := s.sqlIdentity(r)
+	if !s.sqlEditor.CanUse(string(role)) {
+		writeJSONError(w, http.StatusForbidden, "SQL editor is not allowed for this role")
+		return
+	}
 	writeJSON(w, http.StatusOK, sqleditor.HistoryResponse{Entries: s.sqlEditor.History(username)})
 }
 
@@ -112,6 +121,10 @@ func (s *Server) handleSQLExecute(w http.ResponseWriter, r *http.Request) {
 	}
 	username, role := s.sqlIdentity(r)
 	result, err := s.sqlEditor.Execute(r.Context(), username, string(role), request)
+	action := "sql.read"
+	if request.AllowWrite {
+		action = "sql.write"
+	}
 	if err != nil {
 		status := http.StatusBadRequest
 		outcome := "failure"
@@ -119,25 +132,24 @@ func (s *Server) handleSQLExecute(w http.ResponseWriter, r *http.Request) {
 		case errors.Is(err, sqleditor.ErrWriteForbidden):
 			status = http.StatusForbidden
 			outcome = "denied"
+		case errors.Is(err, sqleditor.ErrEditorForbidden):
+			status = http.StatusForbidden
+			outcome = "denied"
 		case errors.Is(err, context.Canceled), errors.Is(err, context.DeadlineExceeded):
 			status = http.StatusGatewayTimeout
 		}
-		if request.AllowWrite {
-			s.recordAudit(audit.Entry{
-				User: username, Role: string(role), Action: "sql.write",
-				Target: sqlAuditTarget(request), Outcome: outcome, Status: status, ClientIP: clientIP(r),
-			})
-		}
+		s.recordAudit(audit.Entry{
+			User: username, Role: string(role), Action: action,
+			Target: sqlAuditTarget(request), Outcome: outcome, Status: status, ClientIP: clientIP(r),
+		})
 		s.logger.Warnf("SQL editor execute failed for user=%s db=%s: %v", username, request.Database, err)
 		writeJSONError(w, status, err.Error())
 		return
 	}
-	if request.AllowWrite {
-		s.recordAudit(audit.Entry{
-			User: username, Role: string(role), Action: "sql.write",
-			Target: sqlAuditTarget(request), Outcome: "success", Status: http.StatusOK, ClientIP: clientIP(r),
-		})
-	}
+	s.recordAudit(audit.Entry{
+		User: username, Role: string(role), Action: action,
+		Target: sqlAuditTarget(request), Outcome: "success", Status: http.StatusOK, ClientIP: clientIP(r),
+	})
 	writeJSON(w, http.StatusOK, result)
 }
 

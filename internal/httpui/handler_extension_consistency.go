@@ -28,6 +28,7 @@ import (
 type ExtensionConsistencyCheckResult struct {
 	ExtensionName     string            `json:"extensionName"`
 	IsConsistent      bool              `json:"isConsistent"`
+	CheckStatus       string            `json:"checkStatus"` // not_checked | consistent | inconsistent
 	VersionsByHost    map[string]string `json:"versionsByHost"`
 	InconsistentHosts []string          `json:"inconsistentHosts"`
 	Databases         []string          `json:"databases"` // which databases have this extension
@@ -36,9 +37,11 @@ type ExtensionConsistencyCheckResult struct {
 }
 
 type ExtensionConsistencyResponse struct {
+	Checked bool                              `json:"checked"`
 	Results []ExtensionConsistencyCheckResult `json:"results"`
 	Summary struct {
 		TotalExtensions    int `json:"totalExtensions"`
+		CheckedCount       int `json:"checkedCount"`
 		ConsistentCount    int `json:"consistentCount"`
 		InconsistentCount  int `json:"inconsistentCount"`
 		MissingOnSomeHosts int `json:"missingOnSomeHosts"`
@@ -86,25 +89,23 @@ func (s *Server) handleGetExtensionConsistency(w http.ResponseWriter, r *http.Re
 		}
 	}
 
-	// For now, since we only query the coordinator,
-	// we mark all as consistent (a full implementation would query all hosts)
+	// The response only contains coordinator-side metadata. Do not claim a
+	// cluster-wide consistency result until segment hosts are actually compared.
 	results := make([]ExtensionConsistencyCheckResult, 0, len(extensionMap))
-	consistentCount := 0
 	for name, result := range extensionMap {
 		result.ExtensionName = name
-		result.IsConsistent = true // Simplified: only coordinator data available
+		result.IsConsistent = false
+		result.CheckStatus = "not_checked"
 		results = append(results, *result)
-		if result.IsConsistent {
-			consistentCount++
-		}
 	}
 
 	response := ExtensionConsistencyResponse{
 		Results: results,
 	}
 	response.Summary.TotalExtensions = len(results)
-	response.Summary.ConsistentCount = consistentCount
-	response.Summary.InconsistentCount = len(results) - consistentCount
+	response.Summary.CheckedCount = 0
+	response.Summary.ConsistentCount = 0
+	response.Summary.InconsistentCount = 0
 
 	writeJSON(w, http.StatusOK, response)
 }
