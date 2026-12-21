@@ -18,11 +18,10 @@
 
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
-import { Button, Card, Empty, Input, Pagination, Space, Spin, Tooltip, Typography } from "antd";
+import { Card, Empty, Input, Pagination, Space, Spin, Tooltip, Typography } from "antd";
 import {
   ClusterOutlined,
   LockOutlined,
-  ReloadOutlined,
 } from "@ant-design/icons";
 import type {
   LocksResponse,
@@ -55,7 +54,6 @@ interface DashboardFlowProps {
   queueWaiters?: number | null;
   loading?: boolean;
   error?: Error | null;
-  onRefresh?: () => void;
 }
 
 function roleCode(role: string): string {
@@ -355,7 +353,6 @@ export default function DashboardFlow({
   queueWaiters,
   loading = false,
   error = null,
-  onRefresh,
 }: DashboardFlowProps) {
   const { mode } = useTheme();
   const colors = getColors(mode);
@@ -448,7 +445,7 @@ export default function DashboardFlow({
       title={
         <Space size={8} align="center">
           <ClusterOutlined style={{ color: colors.primary }} />
-          <span>System flow</span>
+          <span>Cluster overview</span>
         </Space>
       }
       extra={
@@ -456,9 +453,6 @@ export default function DashboardFlow({
           <Text type="secondary" style={{ fontSize: 12 }}>
             {hosts.length} host{hosts.length === 1 ? "" : "s"} · {segmentCount} segment{segmentCount === 1 ? "" : "s"}
           </Text>
-          <Button type="text" size="small" icon={<ReloadOutlined />} loading={loading} onClick={onRefresh}>
-            Refresh
-          </Button>
         </Space>
       }
     >
@@ -466,7 +460,6 @@ export default function DashboardFlow({
       <Spin spinning={loading}>
         <div className="dashboard-flow">
           <section className="dashboard-flow-step">
-            <span className="dashboard-flow-index">1</span>
             <div className="dashboard-flow-content">
               <LayerHeader
                 title="Query requests"
@@ -502,7 +495,6 @@ export default function DashboardFlow({
           </section>
 
           <section className="dashboard-flow-step">
-            <span className="dashboard-flow-index">2</span>
             <div className="dashboard-flow-content">
               <LayerHeader
                 title="Coordinator"
@@ -548,7 +540,6 @@ export default function DashboardFlow({
           </section>
 
           <section className="dashboard-flow-step">
-            <span className="dashboard-flow-index">3</span>
             <div className="dashboard-flow-content">
               <LayerHeader
                 title="Segment hosts"

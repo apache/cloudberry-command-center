@@ -18,8 +18,8 @@
 
 import { useMemo } from "react";
 import { Link } from "react-router-dom";
-import { Card, Space, Typography } from "antd";
-import { SafetyCertificateOutlined } from "@ant-design/icons";
+import { Button, Card, Space, Typography } from "antd";
+import { DatabaseOutlined, ReloadOutlined, SafetyCertificateOutlined } from "@ant-design/icons";
 import { useApi } from "../hooks/useApi";
 import { useLiveRefresh } from "../hooks/useLiveRefresh";
 import { useTimeRange } from "../contexts/TimeRangeContext";
@@ -27,6 +27,7 @@ import { useTheme } from "../contexts/ThemeContext";
 import {
   getAlerts,
   getClusterHealth,
+  getClusterInfo,
   getClusterXIDAge,
   getLocks,
   getMetricsTrend,
@@ -172,6 +173,7 @@ export default function DashboardPage() {
   const rulesApi = useApi(() => getWorkloadRules(), []);
   const queuesApi = useApi(() => getWorkloadQueues(), []);
   const xidAgeApi = useApi(() => getClusterXIDAge(), []);
+  const infoApi = useApi(() => getClusterInfo(), []);
 
   const refreshAll = () => {
     healthApi.refresh();
@@ -182,6 +184,7 @@ export default function DashboardPage() {
     rulesApi.refresh();
     queuesApi.refresh();
     xidAgeApi.refresh();
+    infoApi.refresh();
   };
 
   useLiveRefresh(refreshAll);
@@ -238,13 +241,46 @@ export default function DashboardPage() {
       : issues.join(" · ");
   const tone = level === "healthy" ? colors.green : level === "warning" ? colors.yellow : level === "critical" ? colors.red : colors.textSecondary;
 
-  const initialLoading = [healthApi, trendsApi, sessionsApi, locksApi, alertsApi, rulesApi, queuesApi, xidAgeApi]
-    .some((api) => api.loading && !api.data);
-  const error = healthApi.error ?? trendsApi.error ?? sessionsApi.error ?? locksApi.error ?? alertsApi.error ?? rulesApi.error ?? queuesApi.error ?? xidAgeApi.error;
+  const dashboardApis = [healthApi, trendsApi, sessionsApi, locksApi, alertsApi, rulesApi, queuesApi, xidAgeApi, infoApi];
+  const initialLoading = dashboardApis.some((api) => api.loading && !api.data);
+  const refreshing = dashboardApis.some((api) => api.loading);
+  const error = healthApi.error ?? trendsApi.error ?? sessionsApi.error ?? locksApi.error ?? alertsApi.error ?? rulesApi.error ?? queuesApi.error ?? xidAgeApi.error ?? infoApi.error;
+  const databaseInfo = infoApi.data;
+  const databaseMeta = databaseInfo
+    ? [
+        databaseInfo.postgresVersion ? `PostgreSQL ${databaseInfo.postgresVersion}` : "",
+        databaseInfo.build ? `build ${databaseInfo.build}` : "",
+        databaseInfo.platform,
+      ].filter(Boolean).join(" · ")
+    : infoApi.loading
+      ? "Reading database version…"
+      : "Database version unavailable";
 
   return (
     <div>
-      <Title level={3} style={{ marginBottom: 12 }}>Dashboard</Title>
+      <div className="dashboard-title-row">
+        <Title level={3} style={{ margin: 0 }}>Dashboard</Title>
+        <Button icon={<ReloadOutlined />} onClick={refreshAll} loading={refreshing}>
+          Refresh
+        </Button>
+        <div
+          className="dashboard-database-info"
+          title={databaseInfo?.raw ?? "Database deployment information"}
+          aria-label="Database deployment"
+        >
+          <DatabaseOutlined style={{ color: colors.textSecondary }} />
+          <span className="dashboard-database-kicker">Database</span>
+          {databaseInfo ? (
+            <>
+              <span className="dashboard-database-name">{databaseInfo.system || "Database"}</span>
+              <span className="dashboard-database-version">{databaseInfo.version || "—"}</span>
+              <span className="dashboard-database-meta">{databaseMeta}</span>
+            </>
+          ) : (
+            <span className="dashboard-database-meta">{databaseMeta}</span>
+          )}
+        </div>
+      </div>
 
       <ErrorAlert error={error} />
 
@@ -266,7 +302,6 @@ export default function DashboardPage() {
         queueWaiters={queueWaiters}
         loading={initialLoading}
         error={null}
-        onRefresh={refreshAll}
       />
 
       <DashboardGuardrails alerts={alertsApi.data} rules={rulesApi.data} queues={queuesApi.data} xidAge={xidAgeApi.data} />

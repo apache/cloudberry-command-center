@@ -127,6 +127,7 @@ func (s *Server) RegisterRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("/api/events", s.handleProcfsEvents)
 	mux.HandleFunc("/api/procfs/pid-proc-info", s.handleGetPidProcInfo)
 	mux.HandleFunc("/api/cluster/health", s.handleGetClusterHealth)
+	mux.HandleFunc("/api/cluster/info", s.handleGetClusterInfo)
 	mux.HandleFunc("/api/cluster/xid-age", s.handleGetClusterXIDAge)
 	mux.HandleFunc("/api/cluster/replication", s.handleGetClusterReplication)
 	mux.HandleFunc("/api/cluster/vacuum", s.handleGetClusterVacuum)
