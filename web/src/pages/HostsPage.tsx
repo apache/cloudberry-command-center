@@ -16,24 +16,29 @@
  * permissions and limitations under the License.
  */
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { Table, Card, Typography, Button, Space, Tag, Tooltip } from "antd";
+import { Alert, Table, Card, Typography, Button, Space, Tag, Tooltip } from "antd";
 import { ReloadOutlined } from "@ant-design/icons";
 import { useApi } from "../hooks/useApi";
 import { useLiveRefresh } from "../hooks/useLiveRefresh";
 import {
+  getClusterHealth,
   getHostRunningQueries,
   getHostsRunningQueries,
   type DataQuality,
   type HostRunningQueriesResponse,
   type HostRunningQueryInfo,
-  type RunningHostInfo,
 } from "../api/client";
 import ErrorAlert from "../components/ErrorAlert";
 import { HostTrendsPanel } from "../components/MetricTrendCharts";
 import { useTheme } from "../contexts/ThemeContext";
 import { getColors, FONT_MONO } from "../theme";
+import {
+  mergeHostInventory,
+  type HostAvailability,
+  type HostTableRow,
+} from "../hostInventory";
 
 const { Title } = Typography;
 const HOST_DETAIL_PAGE_SIZE = 50;
@@ -285,7 +290,22 @@ export default function HostsPage() {
     () => getHostsRunningQueries(),
     [],
   );
-  useLiveRefresh(refresh);
+  const {
+    data: healthData,
+    loading: healthLoading,
+    error: healthError,
+    refresh: refreshHealth,
+  } = useApi(getClusterHealth, []);
+  useLiveRefresh(() => {
+    refresh();
+    refreshHealth();
+  });
+
+  const rows = useMemo(
+    () => mergeHostInventory(data?.hosts ?? [], healthData?.segments ?? []),
+    [data, healthData],
+  );
+  const downHosts = rows.filter((host) => host.availability === "down");
 
   const columns = [
     {
@@ -298,86 +318,125 @@ export default function HostsPage() {
           {v}
         </span>
       ),
-      sorter: (a: RunningHostInfo, b: RunningHostInfo) =>
+      sorter: (a: HostTableRow, b: HostTableRow) =>
         a.hostName.localeCompare(b.hostName),
+    },
+    {
+      title: "Status",
+      dataIndex: "availability",
+      width: 110,
+      render: (value: HostAvailability, host: HostTableRow) => {
+        const labels: Record<HostAvailability, string> = {
+          up: "Up",
+          degraded: "Degraded",
+          down: "Down",
+          unknown: host.hasTelemetry ? "Unknown" : "No telemetry",
+        };
+        const colors: Record<HostAvailability, string> = {
+          up: "green",
+          degraded: "orange",
+          down: "red",
+          unknown: "default",
+        };
+        const title =
+          host.configuredSegments > 0
+            ? `${host.downSegments} of ${host.configuredSegments} segment instances down`
+            : undefined;
+        return (
+          <Tooltip title={title}>
+            <Tag color={colors[value]}>{labels[value]}</Tag>
+          </Tooltip>
+        );
+      },
     },
     {
       title: "Segments",
       dataIndex: "segindex",
       width: 120,
-      render: (segs: number[]) => (
-        <Tag color="blue">{segs.length}</Tag>
-      ),
-      sorter: (a: RunningHostInfo, b: RunningHostInfo) =>
+      render: (segs: number[], host: HostTableRow) =>
+        host.hasTelemetry ? <Tag color="blue">{segs.length}</Tag> : "—",
+      sorter: (a: HostTableRow, b: HostTableRow) =>
         a.segindex.length - b.segindex.length,
     },
     {
       title: "CPU %",
       dataIndex: "cpuUsage",
       width: 100,
-      render: (v: number) => <CpuUsageBadge value={v} />,
-      sorter: (a: RunningHostInfo, b: RunningHostInfo) =>
+      render: (v: number, host: HostTableRow) =>
+        host.hasTelemetry ? <CpuUsageBadge value={v} /> : "—",
+      sorter: (a: HostTableRow, b: HostTableRow) =>
         a.cpuUsage - b.cpuUsage,
     },
     {
       title: "Load 5m",
       dataIndex: "avg5",
       width: 100,
-      render: (v: number) => v.toFixed(2),
-      sorter: (a: RunningHostInfo, b: RunningHostInfo) =>
+      render: (v: number, host: HostTableRow) =>
+        host.hasTelemetry ? v.toFixed(2) : "—",
+      sorter: (a: HostTableRow, b: HostTableRow) =>
         a.avg5 - b.avg5,
     },
     {
       title: "Total Sessions",
       dataIndex: "totalSessions",
       width: 130,
-      sorter: (a: RunningHostInfo, b: RunningHostInfo) =>
+      render: (v: number, host: HostTableRow) =>
+        host.hasTelemetry ? v : "—",
+      sorter: (a: HostTableRow, b: HostTableRow) =>
         a.totalSessions - b.totalSessions,
     },
     {
       title: "Active Queries",
       dataIndex: "activeQueries",
       width: 130,
-      sorter: (a: RunningHostInfo, b: RunningHostInfo) =>
+      render: (v: number, host: HostTableRow) =>
+        host.hasTelemetry ? v : "—",
+      sorter: (a: HostTableRow, b: HostTableRow) =>
         a.activeQueries - b.activeQueries,
     },
     {
       title: "Active Slices",
       dataIndex: "activeSlices",
       width: 130,
-      sorter: (a: RunningHostInfo, b: RunningHostInfo) =>
+      render: (v: number, host: HostTableRow) =>
+        host.hasTelemetry ? v : "—",
+      sorter: (a: HostTableRow, b: HostTableRow) =>
         a.activeSlices - b.activeSlices,
     },
     {
       title: "Memory RSS",
       dataIndex: "memoryUsage",
       width: 120,
-      render: (v: number) => formatBytes(v),
-      sorter: (a: RunningHostInfo, b: RunningHostInfo) =>
+      render: (v: number, host: HostTableRow) =>
+        host.hasTelemetry ? formatBytes(v) : "—",
+      sorter: (a: HostTableRow, b: HostTableRow) =>
         a.memoryUsage - b.memoryUsage,
     },
     {
       title: "Disk Reads",
       dataIndex: "diskReads",
       width: 120,
-      render: (v: number) => formatBytes(v),
-      sorter: (a: RunningHostInfo, b: RunningHostInfo) =>
+      render: (v: number, host: HostTableRow) =>
+        host.hasTelemetry ? formatBytes(v) : "—",
+      sorter: (a: HostTableRow, b: HostTableRow) =>
         a.diskReads - b.diskReads,
     },
     {
       title: "Disk Writes",
       dataIndex: "diskWrites",
       width: 120,
-      render: (v: number) => formatBytes(v),
-      sorter: (a: RunningHostInfo, b: RunningHostInfo) =>
+      render: (v: number, host: HostTableRow) =>
+        host.hasTelemetry ? formatBytes(v) : "—",
+      sorter: (a: HostTableRow, b: HostTableRow) =>
         a.diskWrites - b.diskWrites,
     },
     {
       title: "Spill",
       dataIndex: "spillBytes",
       width: 120,
-      render: (v: number) => formatBytes(v),
-      sorter: (a: RunningHostInfo, b: RunningHostInfo) =>
+      render: (v: number, host: HostTableRow) =>
+        host.hasTelemetry ? formatBytes(v) : "—",
+      sorter: (a: HostTableRow, b: HostTableRow) =>
         a.spillBytes - b.spillBytes,
     },
     {
@@ -385,7 +444,7 @@ export default function HostsPage() {
       dataIndex: ["skew", "skew"],
       width: 100,
       render: (v: number | undefined) => (v !== undefined ? v.toFixed(2) : "—"),
-      sorter: (a: RunningHostInfo, b: RunningHostInfo) =>
+      sorter: (a: HostTableRow, b: HostTableRow) =>
         (a.skew?.skew ?? 0) - (b.skew?.skew ?? 0),
     },
     {
@@ -400,12 +459,35 @@ export default function HostsPage() {
     <div>
       <Title level={3}>Hosts</Title>
       <ErrorAlert error={error} />
+      <ErrorAlert error={healthError} />
+
+      {downHosts.length > 0 && (
+        <Alert
+          type="error"
+          showIcon
+          style={{ marginBottom: 16 }}
+          message={`${downHosts.length} segment host${downHosts.length === 1 ? "" : "s"} down`}
+          description={
+            <>
+              {downHosts.map((host) => host.hostName).join(", ")} — no recent host
+              telemetry. <Link to="/cluster">View Cluster Health</Link> for segment
+              roles and sync status.
+            </>
+          }
+        />
+      )}
 
       <HostTrendsPanel />
 
       <Card style={{ marginBottom: 16 }}>
         <Space>
-          <Button icon={<ReloadOutlined />} onClick={refresh}>
+          <Button
+            icon={<ReloadOutlined />}
+            onClick={() => {
+              refresh();
+              refreshHealth();
+            }}
+          >
             Refresh
           </Button>
         </Space>
@@ -413,17 +495,18 @@ export default function HostsPage() {
 
       <Card>
         <Table
-          loading={loading}
-          dataSource={data?.hosts ?? []}
+          loading={loading || healthLoading}
+          dataSource={rows}
           columns={columns}
           rowKey="hostName"
           size="small"
           pagination={false}
           scroll={{ x: 2000 }}
           expandable={{
-            expandedRowRender: (record: RunningHostInfo) => (
+            expandedRowRender: (record: HostTableRow) => (
               <HostQueriesExpandedRow hostName={record.hostName} />
             ),
+            rowExpandable: (record: HostTableRow) => record.hasTelemetry,
           }}
         />
       </Card>
