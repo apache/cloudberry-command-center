@@ -62,6 +62,9 @@ type RecommendationSnapshot struct {
 	// DatabaseErrors lists databases that were skipped because they could
 	// not be read; recommendations for the other databases are still valid.
 	DatabaseErrors []DatabaseError `json:"databaseErrors,omitempty"`
+	// Warnings describes checks that were skipped, such as a failed skew
+	// analysis.
+	Warnings []string `json:"warnings,omitempty"`
 }
 
 type recTableStats struct {
@@ -84,11 +87,6 @@ type recSizeRow struct {
 	IndexBytes int64  `db:"index_bytes"`
 }
 
-type recSkewRow struct {
-	OID         uint32  `db:"oid"`
-	Coefficient float64 `db:"coefficient"`
-}
-
 type recBloatRow struct {
 	OID           uint32  `db:"oid"`
 	ActualPages   float64 `db:"actual_pages"`
@@ -106,6 +104,14 @@ type recAOHiddenRow struct {
 	TotalRows  int64  `db:"total_rows"`
 }
 
+// recTableStatsQ reads dead tuples and changes since the last analyze from
+// pg_stat_all_tables. TODO: on Cloudberry this view only has the
+// coordinator's counters; rows of distributed tables live on the segments,
+// so n_dead_tup and n_mod_since_analyze are mostly zero here and the VACUUM /
+// ANALYZE checks lean on bloat and never-analyzed signals. Switch to a
+// cluster-wide aggregate (for example gp_stat_all_tables_summary, if the
+// target Cloudberry 2.x release ships it) once its availability has been
+// checked on a real cluster.
 const recTableStatsQ = `
 SELECT c.oid AS oid,
        n.nspname AS schema_name,
@@ -132,10 +138,6 @@ SELECT sotaidoid AS oid,
        sotaididxsize::bigint AS index_bytes
 FROM gp_toolkit.gp_size_of_table_and_indexes_disk`
 
-const recSkewQ = `
-SELECT skcoid AS oid, skccoeff::double precision AS coefficient
-FROM gp_toolkit.gp_skew_coefficients`
-
 const recBloatQ = `
 SELECT btdrelid AS oid,
        COALESCE(btdrelpages, 0)::double precision AS actual_pages,
@@ -146,11 +148,20 @@ const recBloatDiagQ = `
 SELECT bdirelid AS oid, COALESCE(bdidiag, '') AS diagnosis
 FROM gp_toolkit.gp_bloat_diag`
 
+// recAOHiddenQ reads visibility-map counters for the $1 largest
+// append-optimized tables only. Calling __gp_aovisimap_hidden_info for every
+// AO table on every refresh was the slowest part of the snapshot.
 const recAOHiddenQ = `
 SELECT pa.relid AS oid,
        COALESCE(sum(h.hidden_tupcount), 0)::bigint AS hidden_rows,
        COALESCE(sum(h.total_tupcount), 0)::bigint AS total_rows
-FROM pg_appendonly pa
+FROM (
+  SELECT a.relid
+  FROM pg_appendonly a
+  JOIN gp_toolkit.gp_size_of_table_disk s ON s.sotdoid = a.relid
+  ORDER BY s.sotdsize DESC
+  LIMIT $1
+) pa
 JOIN LATERAL gp_toolkit.__gp_aovisimap_hidden_info(pa.relid::regclass) h ON true
 GROUP BY pa.relid`
 
@@ -163,8 +174,19 @@ func GetRecommendations(ctx context.Context, thresholds config.RecommendationsCo
 		Thresholds:      thresholds,
 		Recommendations: make([]Recommendation, 0),
 	}
+	// Skew comes from the shared, bounded skew analysis that also feeds the
+	// Storage page, so the expensive row counting runs once for both.
+	skew := make(map[string]map[uint32]float64)
+	if thresholds.SkewMinCoefficient > 0 && thresholds.SkewMaxTables > 0 {
+		analysis, err := GetSkewAnalysis(ctx, thresholds.SkewMaxTables)
+		if err != nil {
+			snapshot.Warnings = append(snapshot.Warnings, fmt.Sprintf("skew analysis unavailable: %v", err))
+		} else {
+			skew = skewByDatabase(analysis)
+		}
+	}
 	failures, err := forEachDatabase(ctx, func(ctx context.Context, database string, conn *Connection) error {
-		return collectDatabaseRecommendations(ctx, conn, database, thresholds, snapshot)
+		return collectDatabaseRecommendations(ctx, conn, database, thresholds, skew[database], snapshot)
 	}, skipFailedDatabases)
 	if err != nil {
 		return nil, fmt.Errorf("collect recommendations: %w", err)
@@ -200,7 +222,7 @@ func GetRecommendations(ctx context.Context, thresholds config.RecommendationsCo
 	return snapshot, nil
 }
 
-func collectDatabaseRecommendations(ctx context.Context, conn *Connection, database string, thresholds config.RecommendationsConfig, snapshot *RecommendationSnapshot) error {
+func collectDatabaseRecommendations(ctx context.Context, conn *Connection, database string, thresholds config.RecommendationsConfig, skewByOID map[uint32]float64, snapshot *RecommendationSnapshot) error {
 	stats := make([]recTableStats, 0)
 	if err := queryOnDB(ctx, conn, recTableStatsQ, &stats); err != nil {
 		return fmt.Errorf("query table statistics: %w", err)
@@ -208,10 +230,6 @@ func collectDatabaseRecommendations(ctx context.Context, conn *Connection, datab
 	sizes := make([]recSizeRow, 0)
 	if err := queryOnDB(ctx, conn, recSizesQ, &sizes); err != nil {
 		return fmt.Errorf("query table sizes: %w", err)
-	}
-	skews := make([]recSkewRow, 0)
-	if err := queryOnDB(ctx, conn, recSkewQ, &skews); err != nil {
-		return fmt.Errorf("query skew coefficients: %w", err)
 	}
 	bloats := make([]recBloatRow, 0)
 	if err := queryOnDB(ctx, conn, recBloatQ, &bloats); err != nil {
@@ -222,17 +240,15 @@ func collectDatabaseRecommendations(ctx context.Context, conn *Connection, datab
 		return fmt.Errorf("query bloat diagnostics: %w", err)
 	}
 	hiddenRows := make([]recAOHiddenRow, 0)
-	if err := queryOnDB(ctx, conn, recAOHiddenQ, &hiddenRows); err != nil {
-		return fmt.Errorf("query AO hidden rows: %w", err)
+	if thresholds.VacuumAOInvisiblePercent > 0 && thresholds.AOHiddenMaxTables > 0 {
+		if err := queryOnDB(ctx, conn, recAOHiddenQ, &hiddenRows, thresholds.AOHiddenMaxTables); err != nil {
+			return fmt.Errorf("query AO hidden rows: %w", err)
+		}
 	}
 
 	sizesByOID := make(map[uint32]recSizeRow, len(sizes))
 	for _, row := range sizes {
 		sizesByOID[row.OID] = row
-	}
-	skewByOID := make(map[uint32]float64, len(skews))
-	for _, row := range skews {
-		skewByOID[row.OID] = row.Coefficient
 	}
 	bloatByOID := make(map[uint32]recBloatRow, len(bloats))
 	for _, row := range bloats {

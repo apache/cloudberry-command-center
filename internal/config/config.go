@@ -108,6 +108,11 @@ type RecommendationsConfig struct {
 	AnalyzeNeverMinTableBytes int64         `config:"analyze_never_min_table_bytes" yaml:"analyze_never_min_table_bytes" json:"analyzeNeverMinTableBytes"`
 	SkewMinCoefficient        float64       `config:"skew_min_coefficient" yaml:"skew_min_coefficient" json:"skewMinCoefficient"`
 	SkewMinRows               int64         `config:"skew_min_rows" yaml:"skew_min_rows" json:"skewMinRows"`
+	// SkewMaxTables and AOHiddenMaxTables bound the costly checks to the
+	// largest tables of each database (0 turns the check off). Skew counts
+	// rows per segment, so it reads whole tables.
+	SkewMaxTables     int `config:"skew_max_tables" yaml:"skew_max_tables" json:"skewMaxTables"`
+	AOHiddenMaxTables int `config:"ao_hidden_max_tables" yaml:"ao_hidden_max_tables" json:"aoHiddenMaxTables"`
 }
 
 func DefaultRecommendationsConfig() RecommendationsConfig {
@@ -122,6 +127,8 @@ func DefaultRecommendationsConfig() RecommendationsConfig {
 		AnalyzeNeverMinTableBytes: 1024 * 1024,
 		SkewMinCoefficient:        50,
 		SkewMinRows:               1000,
+		SkewMaxTables:             50,
+		AOHiddenMaxTables:         50,
 	}
 }
 
@@ -508,7 +515,9 @@ func (cfg *Config) Validate() error {
 		cfg.Recommendations.AnalyzeModifiedPercent < 0 ||
 		cfg.Recommendations.AnalyzeNeverMinTableBytes < 0 ||
 		cfg.Recommendations.SkewMinCoefficient < 0 ||
-		cfg.Recommendations.SkewMinRows < 0 {
+		cfg.Recommendations.SkewMinRows < 0 ||
+		cfg.Recommendations.SkewMaxTables < 0 ||
+		cfg.Recommendations.AOHiddenMaxTables < 0 {
 		return fmt.Errorf("recommendations thresholds must be >= 0")
 	}
 	return nil

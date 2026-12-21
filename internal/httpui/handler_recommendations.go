@@ -18,6 +18,7 @@ package httpui
 
 import (
 	"context"
+	"errors"
 	"net/http"
 	"time"
 
@@ -45,6 +46,11 @@ func (s *Server) handleGetRecommendations(w http.ResponseWriter, r *http.Request
 	ctx, cancel := context.WithTimeout(r.Context(), 60*time.Second)
 	defer cancel()
 	snapshot, fromCache, err := s.recommendationService.Get(ctx, force)
+	if errors.Is(err, context.DeadlineExceeded) {
+		// The scan keeps running in the background; a retry picks it up.
+		writeJSONError(w, http.StatusServiceUnavailable, "recommendations are still being collected; retry in a moment")
+		return
+	}
 	if err != nil {
 		s.logger.Errorf("UI GetRecommendations error: %v", err)
 		writeJSONError(w, http.StatusInternalServerError, err.Error())
