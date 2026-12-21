@@ -22,13 +22,10 @@ import {
   Alert,
   Button,
   Card,
-  Col,
   Descriptions,
   Empty,
-  Row,
   Space,
   Spin,
-  Statistic,
   Tabs,
   Tag,
   Typography,
@@ -172,9 +169,9 @@ export default function RecommendationsPage() {
     [forceTick],
   );
   const items = data?.recommendations ?? [];
-  const vacuumItems = items.filter((item) => item.kind === "VACUUM");
-  const analyzeItems = items.filter((item) => item.kind === "ANALYZE");
-  const skewItems = items.filter((item) => item.kind === "SKEW");
+  const tuningItems = items.filter((item) => item.kind !== "VACUUM");
+  const analyzeItems = tuningItems.filter((item) => item.kind === "ANALYZE");
+  const skewItems = tuningItems.filter((item) => item.kind === "SKEW");
 
   return (
     <div>
@@ -199,43 +196,25 @@ export default function RecommendationsPage() {
         showIcon
         style={{ marginBottom: 16 }}
         message="Read-only maintenance suggestions"
-        description="These statements are suggestions only and are never executed automatically. Open a table to inspect it before running anything."
+        description={
+          <>
+            These statements are suggestions only and are never executed automatically. Open a
+            table to inspect it before running anything.{" "}
+            <Link to="/maintenance">VACUUM backlog is in Maintenance →</Link>
+          </>
+        }
       />
 
       <Spin spinning={loading && !data}>
         {data && (
           <>
-            <Row gutter={[16, 16]} style={{ marginBottom: 16 }}>
-              <Col xs={12} md={6}>
-                <Card>
-                  <Statistic title="All suggestions" value={items.length} />
-                </Card>
-              </Col>
-              <Col xs={12} md={6}>
-                <Card>
-                  <Statistic title="Data skew" value={data.counts.skew} />
-                </Card>
-              </Col>
-              <Col xs={12} md={6}>
-                <Card>
-                  <Statistic title="ANALYZE" value={data.counts.analyze} />
-                </Card>
-              </Col>
-              <Col xs={12} md={6}>
-                <Card>
-                  <Statistic title="VACUUM" value={data.counts.vacuum} />
-                </Card>
-              </Col>
-            </Row>
-
             <Tabs
               activeKey={tab}
               onChange={setTab}
               items={[
-                { key: "ALL", label: `All (${items.length})`, children: <RecommendationCards items={items} /> },
-                { key: "VACUUM", label: `VACUUM (${data.counts.vacuum})`, children: <RecommendationCards items={vacuumItems} /> },
-                { key: "ANALYZE", label: `ANALYZE (${data.counts.analyze})`, children: <RecommendationCards items={analyzeItems} /> },
-                { key: "SKEW", label: `Data Skew (${data.counts.skew})`, children: <RecommendationCards items={skewItems} /> },
+                { key: "ALL", label: `All (${tuningItems.length})`, children: <RecommendationCards items={tuningItems} /> },
+                { key: "ANALYZE", label: `ANALYZE (${analyzeItems.length})`, children: <RecommendationCards items={analyzeItems} /> },
+                { key: "SKEW", label: `Data Skew (${skewItems.length})`, children: <RecommendationCards items={skewItems} /> },
               ]}
             />
             <ThresholdCard thresholds={data.thresholds} />

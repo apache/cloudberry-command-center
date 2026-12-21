@@ -46,17 +46,6 @@ const { Title } = Typography;
 
 type StatusLevel = "healthy" | "warning" | "critical" | "unknown";
 
-function normalizeState(state: string): string {
-  return state
-    .toLowerCase()
-    .replace(/session_status_/i, "")
-    .replace(/_/g, " ");
-}
-
-function valueText(value: number | null | undefined): string {
-  return value === null || value === undefined ? "—" : value.toLocaleString();
-}
-
 function plural(count: number, singular: string): string {
   return `${count} ${singular}${count === 1 ? "" : "s"}`;
 }
@@ -199,16 +188,11 @@ export default function DashboardPage() {
 
   const segments = healthApi.data?.segments ?? [];
   const frames = trendsApi.data?.frames ?? [];
-  const latestFrame = frames[frames.length - 1];
   const sessionStats = sessionsApi.data?.stats ?? [];
-  const activeSessions = sessionStats.find((stat) => normalizeState(stat.state ?? "") === "active")?.count ?? null;
-  const activeQueries = latestFrame ? latestFrame.cluster.activeQueries : null;
   const locks = locksApi.data;
   const blockedSessions = locks?.summary.blockedSessions ?? null;
-  const waitingLocks = locks?.summary.waitingLocks ?? null;
   const blockingChains = locks?.summary.blockingChains ?? null;
   const alertsSummary = alertsApi.data?.summary;
-  const activeAlerts = alertsSummary?.active ?? null;
   const queueWaiters = queuesApi.data?.supported
     ? queuesApi.data.queues.reduce((total, queue) => total + (queue.usage?.waiters ?? 0), 0)
     : null;
@@ -254,14 +238,6 @@ export default function DashboardPage() {
       : issues.join(" · ");
   const tone = level === "healthy" ? colors.green : level === "warning" ? colors.yellow : level === "critical" ? colors.red : colors.textSecondary;
 
-  const facts = [
-    { to: "/queries", label: "Active queries", value: activeQueries },
-    { to: "/sessions", label: "Active sessions", value: activeSessions },
-    { to: "/locks", label: "Blocked sessions", value: blockedSessions },
-    { to: "/locks", label: "Waiting locks", value: waitingLocks },
-    { to: "/alerts", label: "Active alerts", value: activeAlerts },
-  ];
-
   const initialLoading = [healthApi, trendsApi, sessionsApi, locksApi, alertsApi, rulesApi, queuesApi, xidAgeApi]
     .some((api) => api.loading && !api.data);
   const error = healthApi.error ?? trendsApi.error ?? sessionsApi.error ?? locksApi.error ?? alertsApi.error ?? rulesApi.error ?? queuesApi.error ?? xidAgeApi.error;
@@ -279,14 +255,6 @@ export default function DashboardPage() {
             <div className="dashboard-status-title" style={{ color: level === "critical" ? colors.red : undefined }}>{statusLabel}</div>
             <div className="dashboard-status-detail">{statusDetail}</div>
           </div>
-        </div>
-        <div className="dashboard-status-facts">
-          {facts.map((fact) => (
-            <Link key={fact.label} to={fact.to} className="dashboard-status-fact">
-              <span className="dashboard-status-fact-value">{valueText(fact.value)}</span>
-              <span className="dashboard-status-fact-label">{fact.label}</span>
-            </Link>
-          ))}
         </div>
       </section>
 

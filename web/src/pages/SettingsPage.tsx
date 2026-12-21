@@ -22,7 +22,6 @@ import { Alert, Button, Card, Space, Spin, Typography } from "antd";
 import {
   CodeOutlined,
   InfoCircleOutlined,
-  LinkOutlined,
   MonitorOutlined,
   ReloadOutlined,
   SafetyOutlined,
@@ -118,15 +117,6 @@ function DefinitionList({ rows }: { rows: Array<{ label: string; value: ReactNod
         </div>
       ))}
     </div>
-  );
-}
-
-function RelatedLink({ to, title, description }: { to: string; title: string; description: string }) {
-  return (
-    <Link to={to} className="settings-link-card">
-      <div className="settings-link-title">{title} →</div>
-      <div className="settings-link-desc">{description}</div>
-    </Link>
   );
 }
 
@@ -260,15 +250,7 @@ function SettingsContent({ data }: { data: SettingsResponse }) {
             ]}
           />
         </Card>
-        <Card size="small" title={<Space size={8}><LinkOutlined />Related modules</Space>}>
-          <div className="settings-link-grid">
-            <RelatedLink to="/configuration" title="Configuration" description="Cloudberry database parameters (pg_settings)" />
-            <RelatedLink to="/users" title="Users & Roles" description="Database role to Command Center permission mapping" />
-            <RelatedLink to="/audit-log" title="Audit Log" description="Login and privileged action history" />
-            <RelatedLink to="/alerts" title="Alerts" description="Alert rules, active alerts and acknowledgement history" />
-            <RelatedLink to="/workload-rules" title="Workload Rules" description="Dry-run and enforcement rules with event history" />
-            <RelatedLink to="/resource-groups" title="Resource Groups" description="Resource queues, assigned roles and usage" />
-          </div>
+        <Card size="small" title={<Space size={8}><InfoCircleOutlined />About</Space>}>
           <div className="settings-about">
             <span>Apache Cloudberry Command Center</span>
             <a href="https://cloudberry.apache.org/" target="_blank" rel="noreferrer">Cloudberry website ↗</a>
@@ -287,7 +269,7 @@ export default function SettingsPage() {
   return (
     <div>
       <Space align="center" wrap style={{ marginBottom: 12 }}>
-        <Title level={3} style={{ margin: 0 }}>Settings</Title>
+        <Title level={3} style={{ margin: 0 }}>Command Center Settings</Title>
         <Button icon={<ReloadOutlined />} loading={loading} onClick={refresh}>Refresh</Button>
         <Text type="secondary">Admin-only · read-only</Text>
       </Space>

@@ -249,11 +249,9 @@ export default function AlertsPage() {
       )}
 
       <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(150px, 1fr))", gap: 12, marginBottom: 16 }}>
-        <Stat label="Active alerts" value={data?.summary.active ?? 0} />
         <Stat label="Critical" value={data?.summary.critical ?? 0} color="#cf6b6b" />
         <Stat label="Warning" value={data?.summary.warning ?? 0} color="#d4915a" />
         <Stat label="Acknowledged" value={data?.summary.acknowledged ?? 0} />
-        <Stat label="History" value={history.length} />
       </div>
 
       <Card>

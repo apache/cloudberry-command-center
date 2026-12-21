@@ -17,11 +17,22 @@
  */
 
 import {
+  ApartmentOutlined,
+  AppstoreAddOutlined,
+  BulbOutlined,
+  CloudDownloadOutlined,
+  ConsoleSqlOutlined,
+  ControlOutlined,
   DashboardOutlined,
+  DeploymentUnitOutlined,
+  DesktopOutlined,
+  ExperimentOutlined,
+  FileSearchOutlined,
+  HddOutlined,
+  SlidersOutlined,
+  TeamOutlined,
   UserOutlined,
   CodeOutlined,
-  ClusterOutlined,
-  AppstoreOutlined,
   UnlockOutlined,
   AlertOutlined,
   DatabaseOutlined,
@@ -85,7 +96,7 @@ export const navigationConfig: NavigationConfig = {
         {
           key: "hosts",
           label: "Hosts",
-          icon: <ClusterOutlined />,
+          icon: <DesktopOutlined />,
           path: "/hosts",
         },
         {
@@ -109,13 +120,13 @@ export const navigationConfig: NavigationConfig = {
         {
           key: "storage",
           label: "Storage",
-          icon: <DatabaseOutlined />,
+          icon: <HddOutlined />,
           path: "/storage",
         },
         {
           key: "sql-editor",
           label: "SQL Editor",
-          icon: <CodeOutlined />,
+          icon: <ConsoleSqlOutlined />,
           path: "/sql-editor",
         },
       ],
@@ -126,14 +137,14 @@ export const navigationConfig: NavigationConfig = {
       items: [
         {
           key: "resource-groups",
-          label: "Resource Groups",
-          icon: <AppstoreOutlined />,
+          label: "Resources",
+          icon: <ApartmentOutlined />,
           path: "/resource-groups",
         },
         {
           key: "workload-rules",
           label: "Workload Rules",
-          icon: <SettingOutlined />,
+          icon: <SlidersOutlined />,
           path: "/workload-rules",
         },
       ],
@@ -145,13 +156,13 @@ export const navigationConfig: NavigationConfig = {
         {
           key: "recommendations",
           label: "Recommendations",
-          icon: <AppstoreOutlined />,
+          icon: <BulbOutlined />,
           path: "/recommendations",
         },
         {
           key: "config-advisor",
           label: "Config Advisor",
-          icon: <SettingOutlined />,
+          icon: <ExperimentOutlined />,
           path: "/config-advisor",
         },
       ],
@@ -163,7 +174,7 @@ export const navigationConfig: NavigationConfig = {
         {
           key: "cluster",
           label: "Cluster",
-          icon: <ClusterOutlined />,
+          icon: <DeploymentUnitOutlined />,
           path: "/cluster",
         },
         {
@@ -174,21 +185,21 @@ export const navigationConfig: NavigationConfig = {
         },
         {
           key: "configuration",
-          label: "Configuration",
-          icon: <SettingOutlined />,
+          label: "Database Config",
+          icon: <ControlOutlined />,
           path: "/configuration",
         },
         {
           key: "backups",
           label: "Backups",
-          icon: <AppstoreOutlined />,
+          icon: <CloudDownloadOutlined />,
           path: "/backups",
         },
         {
           key: "components",
-          label: "Components",
-          icon: <AppstoreOutlined />,
-          path: "/components",
+          label: "Extensions",
+          icon: <AppstoreAddOutlined />,
+          path: "/extensions",
         },
       ],
     },
@@ -199,13 +210,13 @@ export const navigationConfig: NavigationConfig = {
         {
           key: "users",
           label: "Users & Roles",
-          icon: <UserOutlined />,
+          icon: <TeamOutlined />,
           path: "/users",
         },
         {
           key: "audit-log",
           label: "Audit Log",
-          icon: <AppstoreOutlined />,
+          icon: <FileSearchOutlined />,
           path: "/audit-log",
         },
         {

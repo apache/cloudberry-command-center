@@ -43,7 +43,7 @@ export default function LiveUpdatesControl() {
     <Space size={4} align="center">
       <Button
         size="small"
-        type={paused ? "default" : "primary"}
+        type="default"
         icon={paused ? <PlayCircleOutlined /> : <PauseCircleOutlined />}
         onClick={togglePaused}
         aria-label={paused ? "Resume live updates" : "Pause live updates"}
