@@ -121,43 +121,70 @@ func (c PGConfig) DSNWithAddr(addr string) string {
 	)
 }
 
-// ConnString constructs PostgreSQL connection string
+// ConnString constructs a libpq keyword/value connection string. Values are
+// quoted and escaped as libpq requires, so a password or path containing a
+// space, a quote or a backslash survives parsing unchanged.
 func ConnString(addr, dbname, user, password, sslMode, sslRootCert string, statementTimeout int) string {
 	var connParams []string
+	add := func(key, value string) {
+		connParams = append(connParams, key+"="+quoteConnValue(value))
+	}
 
 	host, port, err := net.SplitHostPort(addr)
 	if err == nil {
-		connParams = append(connParams, "host="+host)
-		connParams = append(connParams, "port="+port)
+		add("host", host)
+		add("port", port)
 	} else {
-		connParams = append(connParams, "host="+addr)
+		add("host", addr)
 	}
 
 	if dbname != "" {
-		connParams = append(connParams, "dbname="+dbname)
+		add("dbname", dbname)
 	}
 
 	if user != "" {
-		connParams = append(connParams, "user="+user)
+		add("user", user)
 	}
 
 	if password != "" {
-		connParams = append(connParams, "password="+password)
+		add("password", password)
 	}
 
 	if sslRootCert != "" {
-		connParams = append(connParams, "sslrootcert="+sslRootCert)
+		add("sslrootcert", sslRootCert)
 	}
 
 	if sslMode != "" {
-		connParams = append(connParams, "sslmode="+sslMode)
+		add("sslmode", sslMode)
 	} else {
-		connParams = append(connParams, "sslmode="+defaultSSLMode)
+		add("sslmode", defaultSSLMode)
 	}
 
 	if statementTimeout != 0 {
-		connParams = append(connParams, fmt.Sprintf("statement_timeout=%d", statementTimeout))
+		add("statement_timeout", fmt.Sprintf("%d", statementTimeout))
 	}
 
 	return strings.Join(connParams, " ")
+}
+
+// quoteConnValue quotes a keyword/value connection string value following the
+// libpq rules: values that are empty or contain whitespace, a single quote or a
+// backslash are wrapped in single quotes, with ' and \ escaped by a backslash.
+// Plain values are left as they are so existing connection strings keep their
+// familiar form.
+func quoteConnValue(value string) string {
+	if value != "" && !strings.ContainsAny(value, " \t\n\r\v\f'\\") {
+		return value
+	}
+	var b strings.Builder
+	b.Grow(len(value) + 2)
+	b.WriteByte('\'')
+	for _, r := range value {
+		if r == '\'' || r == '\\' {
+			b.WriteByte('\\')
+		}
+		b.WriteRune(r)
+	}
+	b.WriteByte('\'')
+	return b.String()
 }
