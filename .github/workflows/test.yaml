@@ -73,6 +73,24 @@ jobs:
       - name: Unit tests (all packages)
         run: make unittest
 
+  web-tests:
+    # Type-checks and unit-tests the web UI (web/). Fast and independent of Go.
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '22'
+      - name: Install dependencies
+        run: npm ci
+      - name: Type check
+        run: npx tsc --noEmit -p tsconfig.json
+      - name: Unit tests
+        run: npm test
+
   clickhouse-integration:
     # Heavier than the unit-test job: runs the JSON→column mapping and the
     # standalone production DDL against a real ClickHouse via the `integration`

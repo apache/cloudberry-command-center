@@ -24,6 +24,8 @@ import { NavigationItem } from "./types";
 const DETAIL_ROUTE_KEYS: Record<string, string> = {
   query: "queries",
   session: "sessions",
+  // Per-process details are opened from a host's running queries.
+  procfs: "hosts",
 };
 
 /**
