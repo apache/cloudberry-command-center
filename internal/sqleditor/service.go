@@ -26,21 +26,37 @@ import (
 	"strings"
 	"sync"
 	"time"
+	"unicode/utf8"
 
 	"github.com/jackc/pgx/v4"
 	"go.uber.org/zap"
 
+	authn "github.com/apache/cloudberry-command-center/internal/auth"
 	"github.com/apache/cloudberry-command-center/internal/config"
+)
+
+const (
+	// connectTimeout bounds opening the editor connection; the request
+	// context may have no deadline of its own.
+	connectTimeout = 10 * time.Second
+	// maxHistorySQLBytes caps the statement text kept per history entry.
+	maxHistorySQLBytes = 64 * 1024
 )
 
 var (
 	ErrEditorForbidden = errors.New("SQL editor is not allowed for this role")
 	ErrWriteForbidden  = errors.New("write access is not allowed for this role")
 	ErrInvalidRequest  = errors.New("invalid SQL editor request")
+	// ErrUnavailable wraps connection failures. Handlers return a generic
+	// message for it so host, port and user names do not reach the client.
+	ErrUnavailable = errors.New("database connection failed")
 )
 
 type Service struct {
-	mu        sync.Mutex
+	mu sync.Mutex
+	// saveMu serialises history writes so a newer snapshot is never
+	// overwritten by an older one that finishes renaming later.
+	saveMu    sync.Mutex
 	cfg       config.SQLEditorConfig
 	pg        config.PGConfig
 	logger    *zap.SugaredLogger
@@ -65,7 +81,25 @@ func NewService(cfg config.SQLEditorConfig, pg config.PGConfig, logger *zap.Suga
 	if err := s.loadHistory(); err != nil {
 		logger.Warnf("sql editor: could not load history file %s: %v", cfg.HistoryFile, err)
 	}
+	s.warnAboutConfig()
 	return s
+}
+
+// warnAboutConfig logs settings that are allowed but probably not intended.
+func (s *Service) warnAboutConfig() {
+	if !s.cfg.Enabled {
+		return
+	}
+	for _, role := range s.cfg.WriteRoles {
+		if !s.CanUse(role) {
+			s.logger.Warnf("sql editor: write_roles contains %q, which is not in allowed_roles; that role can never run writes", role)
+		}
+	}
+	for _, role := range s.cfg.AllowedRoles {
+		if role != "admin" {
+			s.logger.Warnf("sql editor: allowed_roles contains %q; statements run as the configured coordinator account %q, not as the logged-in user", role, s.pg.User)
+		}
+	}
 }
 
 func (s *Service) Config() config.SQLEditorConfig {
@@ -115,34 +149,32 @@ func (s *Service) Databases(ctx context.Context) ([]string, error) {
 	return databases, nil
 }
 
+// connect opens an editor connection to database on the first reachable
+// coordinator, with its own connect deadline. Failures wrap ErrUnavailable.
 func (s *Service) connect(ctx context.Context, database string) (*pgx.Conn, error) {
-	if len(s.pg.Addrs) == 0 {
-		return nil, fmt.Errorf("no coordinator address configured")
-	}
-	dsn := config.ConnString(s.pg.Addrs[0], s.pg.DB, s.pg.User, s.pg.Password, s.pg.SSLMode, s.pg.SSLRootCert, s.pg.StatementTimeout)
-	connConfig, err := pgx.ParseConfig(dsn)
+	connectCtx, cancel := context.WithTimeout(ctx, connectTimeout)
+	defer cancel()
+	conn, err := authn.ConnectCoordinator(connectCtx, s.pg, func(connConfig *pgx.ConnConfig) {
+		connConfig.Database = database
+		if connConfig.RuntimeParams == nil {
+			connConfig.RuntimeParams = make(map[string]string)
+		}
+		connConfig.RuntimeParams["application_name"] = "cloudberry-command-center-sql-editor"
+	})
 	if err != nil {
-		return nil, fmt.Errorf("parse database config: %w", err)
+		return nil, fmt.Errorf("%w: %w", ErrUnavailable, err)
 	}
-	connConfig.Database = database
-	if connConfig.RuntimeParams == nil {
-		connConfig.RuntimeParams = make(map[string]string)
-	}
-	connConfig.RuntimeParams["application_name"] = "cloudberry-command-center-sql-editor"
-	return pgx.ConnectConfig(ctx, connConfig)
+	return conn, nil
 }
 
-func (s *Service) databaseAllowed(ctx context.Context, database string) (bool, error) {
-	conn, err := s.connect(ctx, s.pg.DB)
-	if err != nil {
-		return false, err
-	}
-	defer func() { _ = conn.Close(context.Background()) }()
+// databaseAllowed checks, on the editor connection itself, that it points at
+// a normal user database (not a template).
+func databaseAllowed(ctx context.Context, conn *pgx.Conn) (bool, error) {
 	var allowed bool
-	err = conn.QueryRow(ctx, `SELECT EXISTS (
+	err := conn.QueryRow(ctx, `SELECT EXISTS (
 		SELECT 1 FROM pg_database
-		WHERE datname = $1 AND datallowconn AND NOT datistemplate
-	)`, database).Scan(&allowed)
+		WHERE datname = current_database() AND datallowconn AND NOT datistemplate
+	)`).Scan(&allowed)
 	if err != nil {
 		return false, err
 	}
@@ -189,14 +221,6 @@ func (s *Service) Execute(ctx context.Context, username, role string, request Ex
 	if request.AllowWrite && !s.CanWrite(role) {
 		return Result{}, ErrWriteForbidden
 	}
-	allowed, err := s.databaseAllowed(ctx, request.Database)
-	if err != nil {
-		return Result{}, fmt.Errorf("check database: %w", err)
-	}
-	if !allowed {
-		return Result{}, fmt.Errorf("%w: database %q is not available", ErrInvalidRequest, request.Database)
-	}
-
 	limit := s.cfg.MaxRows
 	if request.Limit > 0 && request.Limit < limit {
 		limit = request.Limit
@@ -210,9 +234,16 @@ func (s *Service) execute(ctx context.Context, request ExecuteRequest, limit int
 	started := time.Now()
 	conn, err := s.connect(ctx, request.Database)
 	if err != nil {
-		return Result{}, fmt.Errorf("connect to %s: %w", request.Database, err)
+		return Result{}, err
 	}
 	defer func() { _ = conn.Close(context.Background()) }()
+	allowed, err := databaseAllowed(ctx, conn)
+	if err != nil {
+		return Result{}, fmt.Errorf("%w: check database: %w", ErrUnavailable, err)
+	}
+	if !allowed {
+		return Result{}, fmt.Errorf("%w: database %q is not available", ErrInvalidRequest, request.Database)
+	}
 
 	query := request.SQL
 	switch request.Explain {
@@ -269,8 +300,16 @@ func (s *Service) execute(ctx context.Context, request ExecuteRequest, limit int
 		}
 		values = append(values, row)
 	}
+	// pgx drains the remaining rows on Close. For a truncated read-only
+	// result cancel first, so the server stops instead of streaming the rest;
+	// the connection is closed afterwards anyway. Writes keep draining so the
+	// transaction can still commit.
+	stoppedEarly := truncated && !request.AllowWrite
+	if stoppedEarly {
+		cancel()
+	}
 	rows.Close()
-	if err := rows.Err(); err != nil {
+	if err := rows.Err(); err != nil && !stoppedEarly {
 		return Result{}, fmt.Errorf("read result: %w", err)
 	}
 	commandTag := rows.CommandTag().String()
@@ -279,6 +318,10 @@ func (s *Service) execute(ctx context.Context, request ExecuteRequest, limit int
 		if err := tx.Commit(ctx); err != nil {
 			return Result{}, fmt.Errorf("commit transaction: %w", err)
 		}
+		committed = true
+	} else if stoppedEarly {
+		// The cancelled connection cannot roll back; closing it ends the
+		// read-only transaction.
 		committed = true
 	} else {
 		if err := tx.Rollback(ctx); err != nil && !errors.Is(err, pgx.ErrTxClosed) {
@@ -334,7 +377,7 @@ func (s *Service) addHistory(username string, request ExecuteRequest, result Res
 	entry := HistoryEntry{
 		ID:         fmt.Sprintf("sql-%d", time.Now().UnixNano()),
 		Database:   request.Database,
-		SQL:        request.SQL,
+		SQL:        truncateUTF8(request.SQL, maxHistorySQLBytes),
 		Explain:    request.Explain,
 		ReadOnly:   !request.AllowWrite,
 		Success:    execErr == nil,
@@ -383,13 +426,15 @@ func (s *Service) saveHistory() error {
 	if s.cfg.HistoryFile == "" {
 		return nil
 	}
+	s.saveMu.Lock()
+	defer s.saveMu.Unlock()
 	s.mu.Lock()
 	state := historyState{Version: 1, Entries: make(map[string][]HistoryEntry, len(s.histories))}
 	for user, entries := range s.histories {
 		state.Entries[user] = append([]HistoryEntry{}, entries...)
 	}
 	s.mu.Unlock()
-	data, err := json.MarshalIndent(state, "", "  ")
+	data, err := json.Marshal(state)
 	if err != nil {
 		return err
 	}
@@ -415,4 +460,16 @@ func (s *Service) saveHistory() error {
 		return err
 	}
 	return os.Rename(tmpName, s.cfg.HistoryFile)
+}
+
+// truncateUTF8 cuts s to at most maxBytes without splitting a character.
+func truncateUTF8(s string, maxBytes int) string {
+	if len(s) <= maxBytes {
+		return s
+	}
+	cut := maxBytes
+	for cut > 0 && !utf8.RuneStart(s[cut]) {
+		cut--
+	}
+	return s[:cut]
 }

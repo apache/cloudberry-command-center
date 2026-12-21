@@ -170,6 +170,9 @@ a random per-process secret is used, so sessions do not survive a restart.
 
 Login hardening:
 
+- With database login enabled, user passwords travel from Command Center to the
+  coordinator. Set `coordinator_connection.sslmode` to `require` or `verify-full`
+  (the example config uses `allow`, which does not force TLS).
 - Empty passwords are rejected before any database connection is opened. Make
   sure Command Center reaches the coordinator through an `md5`/`scram-sha-256`
   pg_hba rule, not `trust`: with `trust`, any non-empty password is accepted for

@@ -19,9 +19,13 @@ package sqleditor
 import (
 	"context"
 	"errors"
+	"fmt"
 	"path/filepath"
+	"strings"
+	"sync"
 	"testing"
 	"time"
+	"unicode/utf8"
 
 	"go.uber.org/zap"
 
@@ -90,5 +94,53 @@ func TestNormalizeExplainAndJSONValue(t *testing.T) {
 	value := jsonValue([]byte("abc"))
 	if value != "abc" {
 		t.Fatalf("jsonValue([]byte) = %#v", value)
+	}
+}
+
+func TestTruncateUTF8KeepsWholeCharacters(t *testing.T) {
+	text := "select '数据库'"
+	for limit := 0; limit <= len(text); limit++ {
+		got := truncateUTF8(text, limit)
+		if len(got) > limit || !utf8.ValidString(got) || !strings.HasPrefix(text, got) {
+			t.Fatalf("truncateUTF8(%d) = %q", limit, got)
+		}
+	}
+	if got := truncateUTF8(text, len(text)); got != text {
+		t.Fatalf("no truncation expected, got %q", got)
+	}
+}
+
+func TestHistoryCapsStoredSQL(t *testing.T) {
+	cfg := config.DefaultSQLEditorConfig()
+	cfg.HistoryFile = filepath.Join(t.TempDir(), "history.json")
+	service := NewService(cfg, config.PGConfig{}, zap.NewNop().Sugar())
+	long := strings.Repeat("x", maxHistorySQLBytes+100)
+	service.addHistory("alice", ExecuteRequest{Database: "db", SQL: long}, Result{}, nil)
+	entries := service.History("alice")
+	if len(entries) != 1 || len(entries[0].SQL) != maxHistorySQLBytes {
+		t.Fatalf("history SQL not capped: %d entries", len(entries))
+	}
+	reloaded := NewService(cfg, config.PGConfig{}, zap.NewNop().Sugar())
+	if got := reloaded.History("alice"); len(got) != 1 {
+		t.Fatalf("history not persisted: %+v", got)
+	}
+}
+
+func TestConcurrentHistorySavesKeepNewestEntries(t *testing.T) {
+	cfg := config.DefaultSQLEditorConfig()
+	cfg.HistoryFile = filepath.Join(t.TempDir(), "history.json")
+	service := NewService(cfg, config.PGConfig{}, zap.NewNop().Sugar())
+	var wg sync.WaitGroup
+	for i := 0; i < 20; i++ {
+		wg.Add(1)
+		go func(i int) {
+			defer wg.Done()
+			service.addHistory("alice", ExecuteRequest{Database: "db", SQL: fmt.Sprintf("select %d", i)}, Result{}, nil)
+		}(i)
+	}
+	wg.Wait()
+	reloaded := NewService(cfg, config.PGConfig{}, zap.NewNop().Sugar())
+	if got := len(reloaded.History("alice")); got != 20 {
+		t.Fatalf("persisted %d entries, want 20", got)
 	}
 }
