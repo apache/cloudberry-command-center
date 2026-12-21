@@ -38,6 +38,9 @@ func TestEvaluateSnapshotBuiltInRules(t *testing.T) {
 			{Hostname: "sdw1", CPUPercent: 95, MemoryPercent: 92},
 			{Hostname: "sdw2", CPUPercent: 10, MemoryPercent: 20},
 		},
+		XIDAge: []XIDAgeSample{{Database: "postgres", XIDAge: 1200000000, WraparoundPercent: 55.9}},
+		Replication: []ReplicationSample{{Content: 2, PrimaryHost: "sdw3", MirrorHost: "sdw4",
+			State: "streaming", SyncState: "sync", LagSeconds: 90, HasLag: true}},
 	}
 	findings := EvaluateSnapshot(snapshot, cfg)
 	got := make(map[string]int)
@@ -45,14 +48,39 @@ func TestEvaluateSnapshotBuiltInRules(t *testing.T) {
 		got[finding.RuleID]++
 	}
 	for _, ruleID := range []string{
-		"segment_down", "mirror_not_in_sync", "query_long_running", "query_spill_large",
+		"segment_down", "mirror_not_in_sync", "xid_age_high", "replication_lag", "query_long_running", "query_spill_large",
 		"blocked_session", "host_cpu_high", "host_memory_high",
 	} {
 		if got[ruleID] == 0 {
 			t.Errorf("expected finding for %s, got %v", ruleID, got)
 		}
 	}
-	if len(findings) != 7 {
-		t.Errorf("findings = %d, want 7: %+v", len(findings), findings)
+	if len(findings) != 9 {
+		t.Errorf("findings = %d, want 9: %+v", len(findings), findings)
+	}
+}
+
+func TestEvaluateXIDAndReplicationLagThresholds(t *testing.T) {
+	cfg := config.DefaultAlertsConfig()
+	cfg.XIDAgeHigh.Threshold = 50
+	cfg.ReplicationLag.Threshold = 60
+
+	snapshot := Snapshot{
+		XIDAge: []XIDAgeSample{
+			{Database: "postgres", XIDAge: 1100000000, WraparoundPercent: 51.2},
+			{Database: "gpadmin", XIDAge: 100, WraparoundPercent: 0.01},
+		},
+		Replication: []ReplicationSample{
+			{Content: 2, PrimaryHost: "sdw03", MirrorHost: "sdw04", State: "streaming", SyncState: "sync", LagSeconds: 61, HasLag: true},
+			{Content: 3, PrimaryHost: "sdw05", MirrorHost: "sdw06", State: "streaming", SyncState: "sync", LagSeconds: 999, HasLag: false},
+		},
+	}
+	findings := EvaluateSnapshot(snapshot, cfg)
+	got := make(map[string]int)
+	for _, finding := range findings {
+		got[finding.RuleID]++
+	}
+	if got["xid_age_high"] != 1 || got["replication_lag"] != 1 {
+		t.Fatalf("unexpected findings: %+v", findings)
 	}
 }

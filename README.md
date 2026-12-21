@@ -274,17 +274,22 @@ alerts:
     threshold: 10737418240  # bytes (10 GiB)
   blocked_session:
     threshold: 300      # seconds
+  xid_age_high:
+    threshold: 50       # percent of XID wraparound limit
+  replication_lag:
+    threshold: 60       # seconds
 ```
 
 Every built-in rule accepts `enabled`, `severity` (`warning` or `critical`),
 `threshold`, and `for` (how long the condition must persist before firing).
-Rule IDs are `segment_down`, `mirror_not_in_sync`, `cluster_unbalanced`,
-`query_long_running`, `query_spill_large`, `blocked_session`, `host_cpu_high`
-and `host_memory_high`. Defaults: segment/mirror/unbalance rules are critical or
-warning without a numeric threshold; query long-running 3600s, spill 10 GiB,
-blocked 300s, host CPU/memory 90% for 60s. Numeric thresholds `<= 0` skip that
-rule. Alert evaluation is read-only; notifications (webhook/email) are not
-implemented yet.
+Rule IDs are `segment_down`, `mirror_not_in_sync`, `xid_age_high`,
+`replication_lag`, `cluster_unbalanced`, `query_long_running`, `query_spill_large`,
+`blocked_session`, `host_cpu_high`, and `host_memory_high`. Defaults:
+segment/mirror/unbalance rules are critical or warning without a numeric
+threshold; query long-running 3600s, spill 10 GiB, blocked 300s, XID age 50%
+of the wraparound limit, replication lag 60s, host CPU/memory 90% for 60s.
+Numeric thresholds `<= 0` skip that rule. Alert evaluation is read-only;
+notifications (webhook/email) are not implemented yet.
 
 ### SQL Editor
 

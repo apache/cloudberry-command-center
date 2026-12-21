@@ -19,10 +19,12 @@ package alerts
 import "time"
 
 type Snapshot struct {
-	Time     time.Time
-	Segments []SegmentSample
-	Queries  []QuerySample
-	Hosts    []HostSample
+	Time        time.Time
+	Segments    []SegmentSample
+	Queries     []QuerySample
+	Hosts       []HostSample
+	XIDAge      []XIDAgeSample
+	Replication []ReplicationSample
 }
 
 type SegmentSample struct {
@@ -55,6 +57,26 @@ type HostSample struct {
 	Hostname      string
 	CPUPercent    float64
 	MemoryPercent float64
+}
+
+// XIDAgeSample is the worst XID age for one database across the cluster.
+type XIDAgeSample struct {
+	Database          string
+	XIDAge            int64
+	WraparoundPercent float64
+}
+
+// ReplicationSample is one primary/mirror WAL stream. LagSeconds is the
+// maximum of the available write/flush/replay lag values; HasLag is false
+// when all lag values are NULL (an idle stream).
+type ReplicationSample struct {
+	Content     int32
+	PrimaryHost string
+	MirrorHost  string
+	State       string
+	SyncState   string
+	LagSeconds  float64
+	HasLag      bool
 }
 
 type Finding struct {

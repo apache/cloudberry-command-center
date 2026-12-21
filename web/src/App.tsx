@@ -39,6 +39,7 @@ import ExtensionsPage from "./pages/ExtensionsPage";
 import HostsPage from "./pages/HostsPage";
 import PidProcInfoPage from "./pages/PidProcInfoPage";
 import ClusterPage from "./pages/ClusterPage";
+import MaintenancePage from "./pages/MaintenancePage";
 import ConfigurationPage from "./pages/ConfigurationPage";
 import StoragePage from "./pages/StoragePage";
 import DatabasesPage from "./pages/DatabasesPage";
@@ -69,6 +70,7 @@ export default function App() {
         <Route path="/queries" element={<QueriesPage />} />
         <Route path="/query/:ssid/:ccnt" element={<QueryDetailPage />} />
         <Route path="/cluster" element={<ClusterPage />} />
+        <Route path="/maintenance" element={<MaintenancePage />} />
         <Route path="/configuration" element={<ConfigurationPage />} />
         <Route path="/storage" element={<StoragePage />} />
         <Route path="/databases" element={<DatabasesPage />} />

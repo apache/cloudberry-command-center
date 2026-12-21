@@ -38,6 +38,8 @@ type AlertsConfig struct {
 	StateFile          string          `config:"state_file" yaml:"state_file" json:"stateFile"`
 	SegmentDown        AlertRuleConfig `config:"segment_down" yaml:"segment_down" json:"segmentDown"`
 	MirrorNotInSync    AlertRuleConfig `config:"mirror_not_in_sync" yaml:"mirror_not_in_sync" json:"mirrorNotInSync"`
+	XIDAgeHigh         AlertRuleConfig `config:"xid_age_high" yaml:"xid_age_high" json:"xidAgeHigh"`
+	ReplicationLag     AlertRuleConfig `config:"replication_lag" yaml:"replication_lag" json:"replicationLag"`
 	ClusterUnbalanced  AlertRuleConfig `config:"cluster_unbalanced" yaml:"cluster_unbalanced" json:"clusterUnbalanced"`
 	QueryLongRunning   AlertRuleConfig `config:"query_long_running" yaml:"query_long_running" json:"queryLongRunning"`
 	QuerySpillLarge    AlertRuleConfig `config:"query_spill_large" yaml:"query_spill_large" json:"querySpillLarge"`
@@ -53,6 +55,8 @@ func DefaultAlertsConfig() AlertsConfig {
 		HistoryLimit:       500,
 		SegmentDown:        AlertRuleConfig{Enabled: true, Severity: "critical"},
 		MirrorNotInSync:    AlertRuleConfig{Enabled: true, Severity: "warning"},
+		XIDAgeHigh:         AlertRuleConfig{Enabled: true, Severity: "warning", Threshold: 50},
+		ReplicationLag:     AlertRuleConfig{Enabled: true, Severity: "warning", Threshold: 60},
 		ClusterUnbalanced:  AlertRuleConfig{Enabled: true, Severity: "warning"},
 		QueryLongRunning:   AlertRuleConfig{Enabled: true, Severity: "warning", Threshold: 3600},
 		QuerySpillLarge:    AlertRuleConfig{Enabled: true, Severity: "warning", Threshold: 10 * 1024 * 1024 * 1024},
@@ -72,6 +76,8 @@ func (cfg AlertsConfig) Validate() error {
 	for name, rule := range map[string]AlertRuleConfig{
 		"segment_down":       cfg.SegmentDown,
 		"mirror_not_in_sync": cfg.MirrorNotInSync,
+		"xid_age_high":       cfg.XIDAgeHigh,
+		"replication_lag":    cfg.ReplicationLag,
 		"cluster_unbalanced": cfg.ClusterUnbalanced,
 		"query_long_running": cfg.QueryLongRunning,
 		"query_spill_large":  cfg.QuerySpillLarge,

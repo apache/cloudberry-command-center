@@ -78,6 +78,9 @@ func TestGETEndpointsRejectPOST(t *testing.T) {
 		"/api/hosts/running-queries",
 		"/api/hosts/host-a/running-queries",
 		"/api/procfs/pid-proc-info",
+		"/api/cluster/xid-age",
+		"/api/cluster/replication",
+		"/api/cluster/vacuum",
 	}
 
 	for _, endpoint := range getEndpoints {

@@ -16,16 +16,81 @@
  * permissions and limitations under the License.
  */
 
-import { Table, Card, Typography, Button, Space, Tag } from "antd";
+import { useState, type ReactNode } from "react";
+import { Table, Card, Typography, Button, Space, Tag, Tabs } from "antd";
 import { ReloadOutlined } from "@ant-design/icons";
 import { useApi } from "../hooks/useApi";
-import { getClusterHealth, type SegmentInfo } from "../api/client";
+import { useLiveRefresh } from "../hooks/useLiveRefresh";
+import {
+  getClusterHealth,
+  getClusterReplication,
+  getClusterXIDAge,
+  type SegmentInfo,
+  type ReplicationStream,
+  type XIDAgeDatabase,
+} from "../api/client";
 import ErrorAlert from "../components/ErrorAlert";
 
-const { Title } = Typography;
+const { Title, Text } = Typography;
+
+function formatNumber(value: number | null | undefined): string {
+  return value === null || value === undefined ? "—" : value.toLocaleString();
+}
+
+function formatPercent(value: number | null | undefined): string {
+  if (value === null || value === undefined) return "—";
+  if (value === 0) return "0%";
+  if (value < 0.001) return `${value.toFixed(6)}%`;
+  if (value < 1) return `${value.toFixed(4)}%`;
+  return `${value.toFixed(2)}%`;
+}
+
+function formatLag(seconds: number | null | undefined): string {
+  if (seconds === null || seconds === undefined) return "—";
+  if (seconds < 1) return `${(seconds * 1000).toFixed(2)} ms`;
+  if (seconds < 60) return `${seconds.toFixed(2)} s`;
+  return `${(seconds / 60).toFixed(1)} min`;
+}
+
+function xidTone(percent: number | null | undefined): string {
+  if (percent === null || percent === undefined) return "#8c8c8c";
+  if (percent >= 50) return "#ff4d4f";
+  if (percent >= 25) return "#faad14";
+  return "#52c41a";
+}
+
+function SummaryItem({
+  label,
+  value,
+  color,
+}: {
+  label: string;
+  value: ReactNode;
+  color?: string;
+}) {
+  return (
+    <div>
+      <div style={{ fontSize: 12, color: "#666" }}>{label}</div>
+      <div style={{ fontSize: 24, fontWeight: "bold", color }}>{value}</div>
+    </div>
+  );
+}
 
 export default function ClusterPage() {
+  const [activeTab, setActiveTab] = useState(() => {
+    const tab = new URLSearchParams(window.location.search).get("tab");
+    return tab === "replication" || tab === "xid" ? tab : "topology";
+  });
   const clusterHealth = useApi(() => getClusterHealth(), []);
+  const xidAge = useApi(() => getClusterXIDAge(), []);
+  const replication = useApi(() => getClusterReplication(), []);
+
+  const refreshAll = () => {
+    clusterHealth.refresh();
+    xidAge.refresh();
+    replication.refresh();
+  };
+  useLiveRefresh(refreshAll);
 
   const statusColor = (status: string) => {
     return status === "u" ? "green" : "red";
@@ -139,58 +204,155 @@ export default function ClusterPage() {
     (s) => s.role !== s.preferredRole
   ).length;
 
-  return (
-    <div>
-      <Title level={3}>Cluster Health</Title>
-      <ErrorAlert error={clusterHealth.error} />
+  const replicationColumns = [
+    {
+      title: "Content",
+      dataIndex: "content",
+      key: "content",
+      width: 120,
+      render: (content: number) => (content < 0 ? "Coordinator" : content),
+      sorter: (a: ReplicationStream, b: ReplicationStream) => a.content - b.content,
+    },
+    {
+      title: "Primary",
+      dataIndex: "primaryHost",
+      key: "primaryHost",
+      width: 130,
+    },
+    {
+      title: "Mirror",
+      dataIndex: "mirrorHost",
+      key: "mirrorHost",
+      width: 130,
+    },
+    {
+      title: "State",
+      dataIndex: "state",
+      key: "state",
+      width: 120,
+      render: (state: string) => (
+        <Tag color={state === "streaming" ? "green" : "orange"}>{state || "—"}</Tag>
+      ),
+    },
+    {
+      title: "Sync State",
+      dataIndex: "syncState",
+      key: "syncState",
+      width: 110,
+      render: (syncState: string) => (
+        <Tag color={syncState === "sync" ? "blue" : "orange"}>{syncState || "—"}</Tag>
+      ),
+    },
+    {
+      title: "Sync Error",
+      dataIndex: "syncError",
+      key: "syncError",
+      width: 150,
+      render: (error: string) => error || "—",
+    },
+    {
+      title: "Write Lag",
+      dataIndex: "writeLagSeconds",
+      key: "writeLagSeconds",
+      width: 110,
+      render: (value: number | null) => formatLag(value),
+      sorter: (a: ReplicationStream, b: ReplicationStream) =>
+        (a.writeLagSeconds ?? -1) - (b.writeLagSeconds ?? -1),
+    },
+    {
+      title: "Flush Lag",
+      dataIndex: "flushLagSeconds",
+      key: "flushLagSeconds",
+      width: 110,
+      render: (value: number | null) => formatLag(value),
+      sorter: (a: ReplicationStream, b: ReplicationStream) =>
+        (a.flushLagSeconds ?? -1) - (b.flushLagSeconds ?? -1),
+    },
+    {
+      title: "Replay Lag",
+      dataIndex: "replayLagSeconds",
+      key: "replayLagSeconds",
+      width: 110,
+      render: (value: number | null) => formatLag(value),
+      sorter: (a: ReplicationStream, b: ReplicationStream) =>
+        (a.replayLagSeconds ?? -1) - (b.replayLagSeconds ?? -1),
+    },
+    {
+      title: "Sent LSN",
+      dataIndex: "sentLsn",
+      key: "sentLsn",
+      width: 120,
+    },
+    {
+      title: "Replay LSN",
+      dataIndex: "replayLsn",
+      key: "replayLsn",
+      width: 120,
+    },
+  ];
 
+  const xidColumns = [
+    {
+      title: "Database",
+      dataIndex: "database",
+      key: "database",
+      render: (database: string) => <code>{database}</code>,
+    },
+    {
+      title: "XID Age",
+      dataIndex: "xidAge",
+      key: "xidAge",
+      render: (value: number) => formatNumber(value),
+      sorter: (a: XIDAgeDatabase, b: XIDAgeDatabase) => a.xidAge - b.xidAge,
+    },
+    {
+      title: "MXID Age",
+      dataIndex: "mxidAge",
+      key: "mxidAge",
+      render: (value: number) => formatNumber(value),
+      sorter: (a: XIDAgeDatabase, b: XIDAgeDatabase) => a.mxidAge - b.mxidAge,
+    },
+    {
+      title: "Wraparound",
+      dataIndex: "wraparoundPercent",
+      key: "wraparoundPercent",
+      render: (value: number) => (
+        <span style={{ color: xidTone(value), fontWeight: 600 }}>{formatPercent(value)}</span>
+      ),
+      sorter: (a: XIDAgeDatabase, b: XIDAgeDatabase) =>
+        a.wraparoundPercent - b.wraparoundPercent,
+    },
+    {
+      title: "Remaining Transactions",
+      dataIndex: "remaining",
+      key: "remaining",
+      render: (value: number) => formatNumber(value),
+      sorter: (a: XIDAgeDatabase, b: XIDAgeDatabase) => a.remaining - b.remaining,
+    },
+  ];
+
+  const topologyTab = (
+    <>
+      <ErrorAlert error={clusterHealth.error} />
       <Card style={{ marginBottom: 16 }}>
         <Space direction="vertical" style={{ width: "100%" }}>
           <div style={{ display: "flex", gap: 32 }}>
-            <div>
-              <div style={{ fontSize: 12, color: "#666" }}>Total Segments</div>
-              <div style={{ fontSize: 24, fontWeight: "bold" }}>
-                {totalSegments}
-              </div>
-            </div>
-            <div>
-              <div style={{ fontSize: 12, color: "#666" }}>Down Segments</div>
-              <div
-                style={{
-                  fontSize: 24,
-                  fontWeight: "bold",
-                  color: downSegments > 0 ? "#ff4d4f" : "#52c41a",
-                }}
-              >
-                {downSegments}
-              </div>
-            </div>
-            <div>
-              <div style={{ fontSize: 12, color: "#666" }}>
-                Not In Sync
-              </div>
-              <div
-                style={{
-                  fontSize: 24,
-                  fontWeight: "bold",
-                  color: notInSyncSegments > 0 ? "#faad14" : "#52c41a",
-                }}
-              >
-                {notInSyncSegments}
-              </div>
-            </div>
-            <div>
-              <div style={{ fontSize: 12, color: "#666" }}>Unbalanced</div>
-              <div
-                style={{
-                  fontSize: 24,
-                  fontWeight: "bold",
-                  color: unbalanced > 0 ? "#faad14" : "#52c41a",
-                }}
-              >
-                {unbalanced}
-              </div>
-            </div>
+            <SummaryItem label="Total Segments" value={totalSegments} />
+            <SummaryItem
+              label="Down Segments"
+              value={downSegments}
+              color={downSegments > 0 ? "#ff4d4f" : "#52c41a"}
+            />
+            <SummaryItem
+              label="Not In Sync"
+              value={notInSyncSegments}
+              color={notInSyncSegments > 0 ? "#faad14" : "#52c41a"}
+            />
+            <SummaryItem
+              label="Unbalanced"
+              value={unbalanced}
+              color={unbalanced > 0 ? "#faad14" : "#52c41a"}
+            />
           </div>
           <Button
             icon={<ReloadOutlined />}
@@ -213,6 +375,132 @@ export default function ClusterPage() {
           size="small"
         />
       </Card>
+    </>
+  );
+
+  const replicationSummary = replication.data?.summary;
+  const hasReplayLagSample = (replication.data?.streams ?? []).some(
+    (stream) => stream.replayLagSeconds !== null
+  );
+  const replicationTab = (
+    <>
+      <ErrorAlert error={replication.error} />
+      <Card style={{ marginBottom: 16 }}>
+        <Space direction="vertical" style={{ width: "100%" }}>
+          <div style={{ display: "flex", flexWrap: "wrap", gap: 32 }}>
+            <SummaryItem label="WAL Streams" value={replicationSummary?.streams ?? "—"} />
+            <SummaryItem
+              label="Streaming"
+              value={replicationSummary?.streaming ?? "—"}
+              color={(replicationSummary?.streaming ?? 0) === (replicationSummary?.streams ?? 0) ? "#52c41a" : "#faad14"}
+            />
+            <SummaryItem
+              label="Synchronized"
+              value={replicationSummary?.synchronized ?? "—"}
+              color={(replicationSummary?.notSynchronized ?? 0) > 0 ? "#faad14" : "#52c41a"}
+            />
+            <SummaryItem
+              label="Not Synchronized"
+              value={replicationSummary?.notSynchronized ?? "—"}
+              color={(replicationSummary?.notSynchronized ?? 0) > 0 ? "#faad14" : "#52c41a"}
+            />
+            <SummaryItem
+              label="Max Replay Lag"
+              value={hasReplayLagSample ? formatLag(replicationSummary?.maxReplayLagSeconds) : "—"}
+              color={(replicationSummary?.maxReplayLagSeconds ?? 0) > 60 ? "#faad14" : undefined}
+            />
+          </div>
+          <Text type="secondary">
+            Lag is measured from the latest WAL position acknowledged by each primary or coordinator.
+            A dash means no lag sample is available yet.
+          </Text>
+          <Button
+            icon={<ReloadOutlined />}
+            onClick={replication.refresh}
+            loading={replication.loading}
+          >
+            Refresh
+          </Button>
+        </Space>
+      </Card>
+
+      <Card>
+        <Table
+          columns={replicationColumns}
+          dataSource={replication.data?.streams || []}
+          loading={replication.loading}
+          rowKey={(record) => record.content}
+          pagination={{ pageSize: 20, showSizeChanger: true }}
+          scroll={{ x: 1420 }}
+          size="small"
+        />
+      </Card>
+    </>
+  );
+
+  const xidTab = (
+    <>
+      <ErrorAlert error={xidAge.error} />
+      <Card style={{ marginBottom: 16 }}>
+        <Space direction="vertical" style={{ width: "100%" }}>
+          <div style={{ display: "flex", flexWrap: "wrap", gap: 32 }}>
+            <SummaryItem
+              label="Max XID Age"
+              value={formatNumber(xidAge.data?.maxXidAge)}
+              color={xidTone(xidAge.data?.maxWraparoundPercent)}
+            />
+            <SummaryItem
+              label="Wraparound Budget Used"
+              value={formatPercent(xidAge.data?.maxWraparoundPercent)}
+              color={xidTone(xidAge.data?.maxWraparoundPercent)}
+            />
+            <SummaryItem label="Databases" value={xidAge.data?.databases?.length ?? "—"} />
+            <SummaryItem
+              label="Wraparound Limit"
+              value={formatNumber(xidAge.data?.wraparoundLimit)}
+            />
+          </div>
+          <Text type="secondary">
+            Worst age per database across the coordinator and all segment hosts. All databases are
+            included, including template databases; age is cumulative, not a time-window metric.
+            Alerts start at 50% of the wraparound limit unless configured otherwise.
+          </Text>
+          <Button
+            icon={<ReloadOutlined />}
+            onClick={xidAge.refresh}
+            loading={xidAge.loading}
+          >
+            Refresh
+          </Button>
+        </Space>
+      </Card>
+
+      <Card>
+        <Table
+          columns={xidColumns}
+          dataSource={xidAge.data?.databases || []}
+          loading={xidAge.loading}
+          rowKey={(record) => record.database}
+          pagination={{ pageSize: 20, showSizeChanger: true }}
+          size="small"
+        />
+      </Card>
+    </>
+  );
+
+  return (
+    <div>
+      <Title level={3}>Cluster Health</Title>
+
+      <Tabs
+        activeKey={activeTab}
+        onChange={setActiveTab}
+        items={[
+          { key: "topology", label: "Topology", children: topologyTab },
+          { key: "replication", label: "Replication", children: replicationTab },
+          { key: "xid", label: "XID Age", children: xidTab },
+        ]}
+      />
     </div>
   );
 }

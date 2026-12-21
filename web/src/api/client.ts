@@ -1679,6 +1679,91 @@ export function getClusterHealth() {
   return get<ClusterHealthResponse>("/api/cluster/health");
 }
 
+export interface XIDAgeDatabase {
+  database: string;
+  xidAge: number;
+  mxidAge: number;
+  wraparoundPercent: number;
+  remaining: number;
+}
+
+export interface XIDAgeResponse {
+  generatedAt: string;
+  wraparoundLimit: number;
+  maxXidAge: number;
+  maxWraparoundPercent: number;
+  databases: XIDAgeDatabase[];
+}
+
+export function getClusterXIDAge() {
+  return get<XIDAgeResponse>("/api/cluster/xid-age");
+}
+
+export interface ReplicationStream {
+  content: number;
+  primaryHost: string;
+  mirrorHost: string;
+  state: string;
+  syncState: string;
+  syncError: string;
+  writeLagSeconds: number | null;
+  flushLagSeconds: number | null;
+  replayLagSeconds: number | null;
+  sentLsn: string;
+  writeLsn: string;
+  flushLsn: string;
+  replayLsn: string;
+}
+
+export interface ReplicationSummary {
+  streams: number;
+  streaming: number;
+  synchronized: number;
+  notSynchronized: number;
+  maxReplayLagSeconds: number;
+}
+
+export interface ReplicationResponse {
+  generatedAt: string;
+  summary: ReplicationSummary;
+  streams: ReplicationStream[];
+}
+
+export function getClusterReplication() {
+  return get<ReplicationResponse>("/api/cluster/replication");
+}
+
+export interface VacuumProgressInfo {
+  segmentId: number;
+  pid: number;
+  database: string;
+  relation: string;
+  phase: string;
+  heapBlocksTotal: number;
+  heapBlocksScanned: number;
+  heapBlocksVacuumed: number;
+  indexVacuumCount: number;
+  maxDeadTuples: number;
+  numDeadTuples: number;
+}
+
+export interface ClusterVacuumResponse {
+  generatedAt: string;
+  inProgress: number;
+  autovacuumWorkers: number;
+  progress: VacuumProgressInfo[];
+  backlog: RecommendationItem[];
+  backlogTotal: number;
+  backlogFromCache: boolean;
+  backlogError?: string;
+}
+
+export function getClusterVacuum(refresh = false) {
+  return get<ClusterVacuumResponse>(
+    `/api/cluster/vacuum${refresh ? "?refresh=true" : ""}`,
+  );
+}
+
 // ---------------------------------------------------------------------------
 // Configuration (pg_settings)
 // ---------------------------------------------------------------------------
