@@ -1,244 +1,117 @@
-/*
- * Licensed to the Apache Software Foundation (ASF) under one or more
- * contributor license agreements. See the NOTICE file distributed
- * with this work for additional information regarding copyright
- * ownership. The ASF licenses this file to You under the Apache
- * License, Version 2.0 (the "License"); you may not use this file
- * except in compliance with the License. You may obtain a copy of the
- * License at
- *
- *    http://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or
- * implied. See the License for the specific language governing
- * permissions and limitations under the License.
- */
+// Licensed to the Apache Software Foundation (ASF) under one or more
+// contributor license agreements. See the NOTICE file distributed
+// with this work for additional information regarding copyright
+// ownership. The ASF licenses this file to You under the Apache
+// License, Version 2.0 (the "License"); you may not use this file
+// except in compliance with the License. You may obtain a copy of the
+// License at
+//
+//    http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or
+// implied. See the License for the specific language governing
+// permissions and limitations under the License.
 
-/**
- * Navigation utility functions tests
- * 
- * This file contains tests for the navigation system introduced in Issue #86.
- * Currently implemented as documentation; convert to actual test framework as needed.
- */
 
+import { describe, expect, it } from "vitest";
 import {
-  getAllNavigationItems,
-  findNavItemByPath,
+  convertToAntMenuItems,
   findNavItemByKey,
+  findNavItemByPath,
   getActiveNavItem,
+  getAllNavigationItems,
   getNavGroupForItem,
 } from "./utils";
 
-/**
- * Test planned navigation items
- *
- * Expected behavior:
- * - Planned entries are still present in the navigation
- * - Implemented pages are not marked as planned
- */
-export function testPlannedNavigationItems() {
-  const items = getAllNavigationItems();
-  const planned = items.filter((item) => item.planned);
-
-  if (planned.length === 0) {
-    throw new Error("Expected some navigation items to be marked as planned");
-  }
-
-  for (const key of ["alerts"]) {
-    const item = items.find((candidate) => candidate.key === key);
-    if (!item || !item.planned) {
-      throw new Error(`Expected navigation item ${key} to be planned`);
+describe("navigation config", () => {
+  it("lists every implemented page as available", () => {
+    const items = getAllNavigationItems();
+    const keys = items.map((item) => item.key);
+    for (const key of [
+      "dashboard",
+      "queries",
+      "sessions",
+      "locks",
+      "hosts",
+      "alerts",
+      "storage",
+      "databases",
+      "sql-editor",
+      "resource-groups",
+      "workload-rules",
+      "recommendations",
+      "config-advisor",
+      "cluster",
+      "maintenance",
+      "configuration",
+      "backups",
+      "pxf",
+      "components",
+      "users",
+      "audit-log",
+      "settings",
+    ]) {
+      expect(keys).toContain(key);
+      expect(findNavItemByKey(key)?.planned).toBeFalsy();
     }
-  }
+  });
 
-  for (const key of ["dashboard", "queries", "sessions", "locks", "alerts", "storage", "databases", "recommendations", "config-advisor", "audit-log", "users", "sql-editor", "resource-groups", "workload-rules", "backups", "cluster", "configuration", "pxf", "components"]) {
-    const item = items.find((candidate) => candidate.key === key);
-    if (!item || item.planned) {
-      throw new Error(`Expected navigation item ${key} to be available`);
-    }
-  }
+  it("uses unique keys and paths", () => {
+    const items = getAllNavigationItems();
+    expect(new Set(items.map((item) => item.key)).size).toBe(items.length);
+    expect(new Set(items.map((item) => item.path)).size).toBe(items.length);
+  });
 
-  console.log("✓ planned navigation items test passed");
-}
+  it("builds one antd menu group per navigation group", () => {
+    const menu = convertToAntMenuItems();
+    expect(menu.length).toBeGreaterThan(0);
+    expect(menu.every((group) => group.type === "group" && group.children.length > 0)).toBe(true);
+  });
+});
 
-/**
- * Test getAllNavigationItems
- * 
- * Expected behavior:
- * - Returns all navigation items from all groups in a flat list
- * - Should include dashboard, sessions, queries, hosts, locks, alerts, etc.
- */
-export function testGetAllNavigationItems() {
-  const items = getAllNavigationItems();
-  
-  // Should have at least 10 items (dashboard + items from other groups)
-  if (items.length < 10) {
-    throw new Error(`Expected at least 10 navigation items, got ${items.length}`);
-  }
+describe("findNavItemByPath / findNavItemByKey", () => {
+  it("finds items by path", () => {
+    expect(findNavItemByPath("/")?.key).toBe("dashboard");
+    expect(findNavItemByPath("/queries")?.key).toBe("queries");
+    expect(findNavItemByPath("/nonexistent")).toBeUndefined();
+  });
 
-  // Should include key items
-  const keys = items.map((item) => item.key);
-  const requiredKeys = ["dashboard", "queries", "sessions", "hosts"];
-  
-  for (const key of requiredKeys) {
-    if (!keys.includes(key)) {
-      throw new Error(`Missing required navigation item: ${key}`);
-    }
-  }
+  it("finds items by key", () => {
+    expect(findNavItemByKey("sessions")?.path).toBe("/sessions");
+    expect(findNavItemByKey("nonexistent")).toBeUndefined();
+  });
+});
 
-  console.log("✓ getAllNavigationItems test passed");
-}
+describe("getActiveNavItem", () => {
+  it("matches exact paths and ignores trailing slashes and query strings", () => {
+    expect(getActiveNavItem("/")?.key).toBe("dashboard");
+    expect(getActiveNavItem("/queries")?.key).toBe("queries");
+    expect(getActiveNavItem("/queries/")?.key).toBe("queries");
+    expect(getActiveNavItem("/queries?tab=history")?.key).toBe("queries");
+  });
 
-/**
- * Test findNavItemByPath
- * 
- * Expected behavior:
- * - Finds navigation items by their path
- * - Returns undefined for paths not in navigation
- */
-export function testFindNavItemByPath() {
-  const dashboard = findNavItemByPath("/");
-  if (!dashboard || dashboard.key !== "dashboard") {
-    throw new Error("Failed to find dashboard by path /");
-  }
+  it("maps detail pages to their list item", () => {
+    expect(getActiveNavItem("/query/123/456")?.key).toBe("queries");
+    expect(getActiveNavItem("/session/789")?.key).toBe("sessions");
+    expect(getActiveNavItem("/procfs/pid-proc-info")?.key).toBe("hosts");
+  });
 
-  const queries = findNavItemByPath("/queries");
-  if (!queries || queries.key !== "queries") {
-    throw new Error("Failed to find queries by path /queries");
-  }
+  it("only prefix-matches on a path segment boundary", () => {
+    expect(getActiveNavItem("/queries-extra")?.key).toBe("dashboard");
+  });
 
-  const notFound = findNavItemByPath("/nonexistent");
-  if (notFound !== undefined) {
-    throw new Error("Should return undefined for non-existent paths");
-  }
+  it("falls back to the dashboard for unknown paths", () => {
+    expect(getActiveNavItem("/unknown")?.key).toBe("dashboard");
+  });
+});
 
-  console.log("✓ findNavItemByPath test passed");
-}
-
-/**
- * Test findNavItemByKey
- * 
- * Expected behavior:
- * - Finds navigation items by their key
- * - Returns undefined for keys not in navigation
- */
-export function testFindNavItemByKey() {
-  const dashboard = findNavItemByKey("dashboard");
-  if (!dashboard || dashboard.key !== "dashboard") {
-    throw new Error("Failed to find dashboard by key");
-  }
-
-  const sessions = findNavItemByKey("sessions");
-  if (!sessions || sessions.key !== "sessions") {
-    throw new Error("Failed to find sessions by key");
-  }
-
-  const notFound = findNavItemByKey("nonexistent");
-  if (notFound !== undefined) {
-    throw new Error("Should return undefined for non-existent keys");
-  }
-
-  console.log("✓ findNavItemByKey test passed");
-}
-
-/**
- * Test getActiveNavItem
- * 
- * Expected behavior:
- * - Returns active item based on pathname
- * - Handles exact matches
- * - Handles partial matches for detail pages
- * - Defaults to dashboard for root
- */
-export function testGetActiveNavItem() {
-  // Exact match
-  const dashboard = getActiveNavItem("/");
-  if (!dashboard || dashboard.key !== "dashboard") {
-    throw new Error("Failed to find active item for /");
-  }
-
-  const queries = getActiveNavItem("/queries");
-  if (!queries || queries.key !== "queries") {
-    throw new Error("Failed to find active item for /queries");
-  }
-
-  // Detail page (partial match)
-  const queryDetail = getActiveNavItem("/query/123/456");
-  if (!queryDetail || queryDetail.key !== "queries") {
-    throw new Error("Failed to find active item for query detail page");
-  }
-
-  const sessionDetail = getActiveNavItem("/session/789");
-  if (!sessionDetail || sessionDetail.key !== "sessions") {
-    throw new Error("Failed to find active item for session detail page");
-  }
-
-  // Only a path boundary may trigger a prefix match (not /queries-extra).
-  const queryLike = getActiveNavItem("/queries-extra");
-  if (!queryLike || queryLike.key !== "dashboard") {
-    throw new Error("Prefix match should respect path segment boundaries");
-  }
-
-  // Unknown path defaults to dashboard
-  const unknown = getActiveNavItem("/unknown");
-  if (!unknown || unknown.key !== "dashboard") {
-    throw new Error("Should default to dashboard for unknown paths");
-  }
-
-  console.log("✓ getActiveNavItem test passed");
-}
-
-/**
- * Test getNavGroupForItem
- * 
- * Expected behavior:
- * - Finds the group containing an item
- * - Returns the full group object
- */
-export function testGetNavGroupForItem() {
-  const queriesGroup = getNavGroupForItem("queries");
-  if (!queriesGroup || queriesGroup.key !== "monitoring") {
-    throw new Error("Failed to find monitoring group for queries item");
-  }
-
-  const sessionsGroup = getNavGroupForItem("sessions");
-  if (!sessionsGroup || sessionsGroup.key !== "monitoring") {
-    throw new Error("Failed to find monitoring group for sessions item");
-  }
-
-  const dashboardGroup = getNavGroupForItem("dashboard");
-  if (!dashboardGroup || dashboardGroup.key !== "overview") {
-    throw new Error("Failed to find overview group for dashboard item");
-  }
-
-  const notFound = getNavGroupForItem("nonexistent");
-  if (notFound !== null) {
-    throw new Error("Should return null for non-existent items");
-  }
-
-  console.log("✓ getNavGroupForItem test passed");
-}
-
-/**
- * Run all navigation utility tests
- */
-export function runAllNavigationTests() {
-  console.log("Running navigation utility tests...\n");
-  
-  try {
-    testGetAllNavigationItems();
-    testFindNavItemByPath();
-    testFindNavItemByKey();
-    testGetActiveNavItem();
-    testGetNavGroupForItem();
-    testPlannedNavigationItems();
-    
-    console.log("\n✓ All navigation tests passed!");
-    return true;
-  } catch (error) {
-    console.error("\n✗ Navigation test failed:", error);
-    return false;
-  }
-}
+describe("getNavGroupForItem", () => {
+  it("returns the group that holds an item", () => {
+    expect(getNavGroupForItem("queries")?.key).toBe("monitoring");
+    expect(getNavGroupForItem("dashboard")?.key).toBe("overview");
+    expect(getNavGroupForItem("settings")?.key).toBe("admin");
+    expect(getNavGroupForItem("nonexistent")).toBeNull();
+  });
+});
