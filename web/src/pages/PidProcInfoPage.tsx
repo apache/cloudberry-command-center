@@ -82,7 +82,7 @@ export default function PidProcInfoPage() {
     });
   }, [page, pageTokens, params]);
 
-  const { data, loading, error, refresh } = useApi<PidProcInfoResponse>(load, [load]);
+  const { data, loading, refreshing, error, refresh } = useApi<PidProcInfoResponse>(load, [load]);
   const rows = data?.pidProcData ?? [];
   const hasNext = Boolean(data?.nextPageToken);
 
@@ -165,7 +165,7 @@ export default function PidProcInfoPage() {
         <Button icon={<ArrowLeftOutlined />} onClick={() => navigate(-1)}>
           Back
         </Button>
-        <Button icon={<ReloadOutlined />} onClick={refresh} loading={loading}>
+        <Button icon={<ReloadOutlined />} onClick={refresh} loading={loading || refreshing}>
           Refresh
         </Button>
       </Space>

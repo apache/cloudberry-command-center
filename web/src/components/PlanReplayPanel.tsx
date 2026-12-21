@@ -55,8 +55,8 @@ export default function PlanReplayPanel({
   ccnt: number;
   completed?: boolean;
 }) {
-  const { data, loading, error, refresh } = useApi(
-    () => getQueryRuntimeReplay(ssid, ccnt),
+  const { data, loading, refreshing, error, refresh } = useApi(
+    (signal) => getQueryRuntimeReplay(ssid, ccnt, undefined, { signal }),
     [ssid, ccnt],
     completed ? 0 : 5000,
   );
@@ -171,7 +171,7 @@ export default function PlanReplayPanel({
               {frames.length} snapshots · {frameSpan}
             </Text>
           )}
-          <Button size="small" icon={<ReloadOutlined />} onClick={refresh} loading={loading}>
+          <Button size="small" icon={<ReloadOutlined />} onClick={refresh} loading={loading || refreshing}>
             Refresh
           </Button>
         </Space>

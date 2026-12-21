@@ -26,7 +26,7 @@ import ErrorAlert from "../components/ErrorAlert";
 const { Title } = Typography;
 
 export default function ConfigurationPage() {
-  const config = useApi(() => getConfiguration(), []);
+  const config = useApi((signal) => getConfiguration({ signal }), []);
   const [searchText, setSearchText] = useState("");
   const [categoryFilter, setCategoryFilter] = useState<string | undefined>(
     undefined

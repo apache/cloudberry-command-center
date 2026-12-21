@@ -91,8 +91,8 @@ function downloadCsv(result: SqlExecuteResult) {
 export default function SqlEditorPage() {
   const { mode } = useTheme();
   const colors = getColors(mode);
-  const metaApi = useApi(() => getSqlMeta(), []);
-  const historyApi = useApi(() => getSqlHistory(), []);
+  const metaApi = useApi((signal) => getSqlMeta({ signal }), []);
+  const historyApi = useApi((signal) => getSqlHistory({ signal }), []);
   const meta = metaApi.data;
   const [sql, setSql] = useState("SELECT current_database(), current_user, now();\n");
   const [database, setDatabase] = useState("");
@@ -341,7 +341,7 @@ export default function SqlEditorPage() {
 
       <Card
         title={`Your query history (${history.length})`}
-        extra={<Button size="small" icon={<ReloadOutlined />} loading={historyApi.loading} onClick={historyApi.refresh}>Refresh</Button>}
+        extra={<Button size="small" icon={<ReloadOutlined />} loading={historyApi.loading || historyApi.refreshing} onClick={historyApi.refresh}>Refresh</Button>}
       >
         <ErrorAlert error={historyApi.error} />
         <Table<SqlHistoryEntry>

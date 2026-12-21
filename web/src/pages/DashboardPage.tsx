@@ -225,15 +225,15 @@ export default function DashboardPage() {
   const { mode } = useTheme();
   const colors = getColors(mode);
   const { range } = useTimeRange();
-  const healthApi = useApi(() => getClusterHealth(), []);
+  const healthApi = useApi((signal) => getClusterHealth({ signal }), []);
   const trendsApi = useApi(() => getMetricsTrend({ from: range.from, to: range.to }), [range.from, range.to]);
-  const sessionsApi = useApi(() => getSessionStats(), []);
-  const locksApi = useApi(() => getLocks(), []);
-  const alertsApi = useApi(() => getAlerts(), []);
-  const rulesApi = useApi(() => getWorkloadRules(), []);
-  const queuesApi = useApi(() => getWorkloadQueues(), []);
-  const xidAgeApi = useApi(() => getClusterXIDAge(), []);
-  const infoApi = useApi(() => getClusterInfo(), []);
+  const sessionsApi = useApi((signal) => getSessionStats({ signal }), []);
+  const locksApi = useApi((signal) => getLocks({ signal }), []);
+  const alertsApi = useApi((signal) => getAlerts({ signal }), []);
+  const rulesApi = useApi((signal) => getWorkloadRules({ signal }), []);
+  const queuesApi = useApi((signal) => getWorkloadQueues({ signal }), []);
+  const xidAgeApi = useApi((signal) => getClusterXIDAge({ signal }), []);
+  const infoApi = useApi((signal) => getClusterInfo({ signal }), []);
 
   const refreshAll = () => {
     healthApi.refresh();

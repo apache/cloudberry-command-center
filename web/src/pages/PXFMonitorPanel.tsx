@@ -40,7 +40,7 @@ function statusColor(status?: string): string {
 }
 
 export default function PXFMonitorPanel() {
-  const { data, loading, error, refresh } = useApi(() => getPXFOverview(), []);
+  const { data, loading, refreshing, error, refresh } = useApi((signal) => getPXFOverview({ signal }), []);
   const hosts: HostPXFStatus[] = data?.hosts ?? [];
   const activity = data?.activity;
   const activities = activity?.activities ?? [];
@@ -54,7 +54,7 @@ export default function PXFMonitorPanel() {
         <Title level={4} style={{ margin: 0 }}>
           PXF service and activity
         </Title>
-        <Button icon={<ReloadOutlined />} onClick={refresh} loading={loading}>
+        <Button icon={<ReloadOutlined />} onClick={refresh} loading={loading || refreshing}>
           Refresh
         </Button>
         {data && (

@@ -35,7 +35,7 @@ import {
   Empty,
 } from "antd";
 import { ArrowLeftOutlined, StopOutlined, SwapOutlined } from "@ant-design/icons";
-import { Fragment, useEffect, useState } from "react";
+import { Fragment, useState } from "react";
 import { useApi } from "../hooks/useApi";
 import {
   getQuery,
@@ -84,7 +84,7 @@ function RuntimeMetricsMatrix({ ssid, ccnt, completed }: { ssid: number; ccnt: n
   const colors = getColors(mode);
   const [selectedCellKey, setSelectedCell] = useState<{ sliceId: number; segindex: number } | null>(null);
   const { data, loading, error } = useApi(
-    () => getQueryRunningMetrics(ssid, ccnt),
+    (signal) => getQueryRunningMetrics(ssid, ccnt, { signal }),
     [ssid, ccnt, completed],
     completed ? 0 : 5000,
   );
@@ -257,17 +257,13 @@ export default function QueryDetailPage() {
   const [rsgName, setRsgName] = useState("");
 
   const { data, loading, error, refresh } = useApi(
-    () => getQuery(Number(ssid), Number(ccnt)),
+    (signal) => getQuery(Number(ssid), Number(ccnt), { signal }),
     [ssid, ccnt],
+    // Poll only while the query is still running.
+    (current) => (current?.query && !current.query.completed ? 5000 : 0),
   );
 
   const query = data?.query;
-
-  useEffect(() => {
-    if (!query || query.completed || loading) return;
-    const timer = window.setTimeout(refresh, 5000);
-    return () => window.clearTimeout(timer);
-  }, [query, loading, refresh]);
 
   const handleTerminate = () => {
     Modal.confirm({

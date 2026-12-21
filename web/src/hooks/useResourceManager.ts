@@ -20,7 +20,7 @@ import { getResourceManager } from "../api/client";
 import { useApi } from "./useApi";
 
 export function useResourceManager() {
-  const result = useApi(getResourceManager, []);
+  const result = useApi((signal) => getResourceManager({ signal }), []);
   const mode = result.data?.resourceManager;
   return {
     ...result,

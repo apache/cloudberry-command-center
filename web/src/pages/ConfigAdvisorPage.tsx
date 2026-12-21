@@ -134,7 +134,7 @@ function MemoryBasisTable({ rows }: { rows: ConfigAdvisorMemoryBasis[] }) {
 }
 
 function DatabaseConfigAdvisorPanel() {
-  const { data, loading, error, refresh } = useApi(() => getConfigAdvisor(), []);
+  const { data, loading, refreshing, error, refresh } = useApi((signal) => getConfigAdvisor({ signal }), []);
   const [severityFilter, setSeverityFilter] = useState("all");
 
   const checks = data?.checks ?? [];
@@ -183,7 +183,7 @@ function DatabaseConfigAdvisorPanel() {
         <Title level={4} style={{ margin: 0 }}>
           Database settings
         </Title>
-        <Button icon={<ReloadOutlined />} onClick={refresh} loading={loading}>
+        <Button icon={<ReloadOutlined />} onClick={refresh} loading={loading || refreshing}>
           Refresh
         </Button>
         {data && (

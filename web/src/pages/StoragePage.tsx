@@ -39,7 +39,7 @@ function tableTotal(table: StorageTable): number {
 
 export default function StoragePage() {
   const navigate = useNavigate();
-  const { data, loading, error, refresh } = useApi(() => getStorage(), []);
+  const { data, loading, refreshing, error, refresh } = useApi((signal) => getStorage({ signal }), []);
 
   const databases = data?.databases ?? [];
   const schemas = data?.schemas ?? [];
@@ -282,7 +282,7 @@ export default function StoragePage() {
         <Title level={3} style={{ margin: 0 }}>
           Storage
         </Title>
-        <Button icon={<ReloadOutlined />} onClick={refresh} loading={loading}>
+        <Button icon={<ReloadOutlined />} onClick={refresh} loading={loading || refreshing}>
           Refresh
         </Button>
         {data?.collectedAt && (

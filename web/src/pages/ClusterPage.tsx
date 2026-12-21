@@ -81,9 +81,9 @@ export default function ClusterPage() {
     const tab = new URLSearchParams(window.location.search).get("tab");
     return tab === "replication" || tab === "xid" ? tab : "topology";
   });
-  const clusterHealth = useApi(() => getClusterHealth(), []);
-  const xidAge = useApi(() => getClusterXIDAge(), []);
-  const replication = useApi(() => getClusterReplication(), []);
+  const clusterHealth = useApi((signal) => getClusterHealth({ signal }), []);
+  const xidAge = useApi((signal) => getClusterXIDAge({ signal }), []);
+  const replication = useApi((signal) => getClusterReplication({ signal }), []);
 
   const refreshAll = () => {
     clusterHealth.refresh();
