@@ -321,7 +321,7 @@ Per-user query history is not a replacement for database logging or the admin Au
 
 ### Resource queues
 
-For clusters with `gp_resource_manager = queue`, the **Workload → Resource Groups**
+For clusters with `gp_resource_manager = queue`, the **Workload → Resources**
 page shows a read-only **Resource Queues** view from `pg_resqueue`,
 `gp_toolkit.gp_resqueue_status`, `pg_resqueue_attributes` and
 `pg_roles.rolresqueue`: limits, live holders/waiters/cost/memory, assigned roles

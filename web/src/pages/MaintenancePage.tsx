@@ -16,7 +16,7 @@
  * permissions and limitations under the License.
  */
 
-import { Alert, Button, Card, Progress, Space, Table, Tabs, Tag, Typography } from "antd";
+import { Alert, Button, Card, Progress, Space, Table, Tag, Typography } from "antd";
 import { ReloadOutlined } from "@ant-design/icons";
 import { useApi } from "../hooks/useApi";
 import { useLiveRefresh } from "../hooks/useLiveRefresh";
@@ -186,13 +186,13 @@ export default function MaintenancePage() {
     },
   ];
 
-  const vacuumTab = (
+  const vacuumContent = (
     <>
       <ErrorAlert error={vacuum.error} />
       <Alert
         type="info"
         showIcon
-        message="Vacuum backlog is based on the same snapshot as Advisor → Recommendations"
+        message="Vacuum backlog is from the latest maintenance snapshot"
         description="This page is read-only. VACUUM/ANALYZE actions are not included yet; a backlog item is not an automatic command."
         style={{ marginBottom: 16 }}
       />
@@ -264,7 +264,7 @@ export default function MaintenancePage() {
   return (
     <div>
       <Title level={3}>Maintenance</Title>
-      <Tabs items={[{ key: "vacuum", label: "Vacuum", children: vacuumTab }]} />
+      {vacuumContent}
     </div>
   );
 }

@@ -16,7 +16,7 @@
  * permissions and limitations under the License.
  */
 
-import { Routes, Route } from "react-router-dom";
+import { Navigate, Routes, Route } from "react-router-dom";
 import { Spin } from "antd";
 import Layout from "./components/Layout";
 import { useAuth } from "./contexts/AuthContext";
@@ -86,7 +86,7 @@ export default function App() {
         <Route path="/workload-rules" element={<WorkloadRulesPage />} />
         <Route path="/hosts" element={<HostsPage />} />
         <Route path="/procfs/pid-proc-info" element={<PidProcInfoPage />} />
-        <Route path="/components" element={<ExtensionsPage />} />
+        <Route path="/components" element={<Navigate to="/extensions" replace />} />
         <Route path="/extensions" element={<ExtensionsPage />} />
         </Route>
       </Routes>

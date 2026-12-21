@@ -46,6 +46,11 @@ export default function Layout() {
   // Get active navigation item based on current path
   const activeNavItem = getActiveNavItem(location.pathname);
   const selectedKey = activeNavItem?.key ?? "dashboard";
+  const showTimeRange =
+    location.pathname === "/" ||
+    location.pathname === "/hosts" ||
+    (location.pathname === "/queries" &&
+      new URLSearchParams(location.search).get("tab") === "history");
 
   const plannedBadgeStyle: CSSProperties = {
     flexShrink: 0,
@@ -279,7 +284,7 @@ export default function Layout() {
             >
               <Space size={16} wrap>
                 <LiveUpdatesControl />
-                <TimeRangeSelector />
+                {showTimeRange && <TimeRangeSelector />}
                 <UserMenu />
               </Space>
             </div>

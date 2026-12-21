@@ -42,7 +42,7 @@ Data
   └ SQL Editor
 
 Workload
-  ├ Resource Groups
+  ├ Resources
   └ Workload Rules
 
 Advisor
@@ -51,9 +51,10 @@ Advisor
 
 Operations
   ├ Cluster
-  ├ Configuration
+  ├ Maintenance
+  ├ Database Config
   ├ Backups
-  └ Components
+  └ Extensions
 
 Admin
   ├ Users & Roles
@@ -122,7 +123,8 @@ The navigation system is designed to support future features outlined in Issue #
 - **Global Time Range** (#59) — implemented UI slice in the top bar. Presets are
   Live (15 min), 1h, 6h, 24h, 3d, 7d, and a custom range. The selection is stored
   in `timeRange` (custom ranges also use `from`/`to`) and restored from the URL.
-  It currently drives Query History's `from`/`to` query parameters.
+  It is shown only where it applies: Dashboard, Hosts trends, and Queries →
+  History (where it drives the `from`/`to` query parameters).
 - **Cluster Switcher** (#84) — not yet implemented
 - **Alerts Bell** (#60) — not yet implemented
 - **AI Assistant** (#85) — not yet implemented
