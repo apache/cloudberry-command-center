@@ -36,6 +36,7 @@ import LocksPage from "./pages/LocksPage";
 import QueriesPage from "./pages/QueriesPage";
 import QueryDetailPage from "./pages/QueryDetailPage";
 import ExtensionsPage from "./pages/ExtensionsPage";
+import PXFPage from "./pages/PXFPage";
 import HostsPage from "./pages/HostsPage";
 import PidProcInfoPage from "./pages/PidProcInfoPage";
 import ClusterPage from "./pages/ClusterPage";
@@ -88,6 +89,7 @@ export default function App() {
         <Route path="/procfs/pid-proc-info" element={<PidProcInfoPage />} />
         <Route path="/components" element={<Navigate to="/extensions" replace />} />
         <Route path="/extensions" element={<ExtensionsPage />} />
+        <Route path="/pxf" element={<PXFPage />} />
         </Route>
       </Routes>
     </LiveUpdatesProvider>
