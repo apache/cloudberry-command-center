@@ -48,6 +48,7 @@ import {
 } from "../api/client";
 import ErrorAlert from "../components/ErrorAlert";
 import SessionStateBadge from "../components/SessionStateBadge";
+import { useCan } from "../hooks/useCan";
 
 // Locks that are not tied to a database (transaction IDs, virtual XIDs and
 // shared catalogs) come back with an empty database name.
@@ -80,6 +81,7 @@ function relationLabel(lock: LockDetail): string {
 export default function LocksPage() {
   const navigate = useNavigate();
   const { data, loading, refreshing, error, refresh } = useApi((signal) => getLocks({ signal }), []);
+  const canOperate = useCan("operate");
   const [expandedKeys, setExpandedKeys] = useState<string[]>([]);
   const [databaseFilter, setDatabaseFilter] = useState<string | undefined>();
   const [modeFilter, setModeFilter] = useState<string | undefined>();
@@ -216,20 +218,22 @@ export default function LocksPage() {
         <Button size="small" type="link" onClick={() => navigate(`/session/${node.sessionId}`)}>
           Session detail
         </Button>
-        {node.queryKey && node.queryKey.ssid > 0 && (
+        {canOperate && node.queryKey && node.queryKey.ssid > 0 && (
           <Button size="small" type="link" onClick={() => handleCancelQuery(node)}>
             Cancel query
           </Button>
         )}
-        <Button
-          size="small"
-          type="link"
-          danger
-          icon={<StopOutlined />}
-          onClick={() => handleTerminate(node)}
-        >
-          Terminate
-        </Button>
+        {canOperate && (
+          <Button
+            size="small"
+            type="link"
+            danger
+            icon={<StopOutlined />}
+            onClick={() => handleTerminate(node)}
+          >
+            Terminate
+          </Button>
+        )}
       </Space>
       {node.queryText && (
         <Text type="secondary" className="mono" ellipsis={{ tooltip: node.queryText }}>

@@ -17,11 +17,10 @@
  */
 
 import { useMemo, useState } from "react";
-import { Alert, Button, Card, Input, Result, Space, Table, Tag, Typography } from "antd";
+import { Alert, Button, Card, Input, Space, Table, Tag, Typography } from "antd";
 import { ReloadOutlined, SearchOutlined } from "@ant-design/icons";
 import { getRoles, type DatabaseRoleInfo } from "../api/client";
 import { useApi } from "../hooks/useApi";
-import { useAuth } from "../contexts/AuthContext";
 import ErrorAlert from "../components/ErrorAlert";
 
 const { Title, Text, Paragraph } = Typography;
@@ -208,9 +207,5 @@ function UsersRolesContent() {
 }
 
 export default function UsersRolesPage() {
-  const { user } = useAuth();
-  if (user?.role !== "admin") {
-    return <Result status="403" title="Admin only" subTitle="Users & Roles is available to admin users only." />;
-  }
   return <UsersRolesContent />;
 }

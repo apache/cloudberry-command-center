@@ -20,7 +20,7 @@ import { useResourceManager } from "../hooks/useResourceManager";
 import ResourceManagerNotice from "../components/ResourceManagerNotice";
 import { useState, useCallback, useEffect } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
-import { Table, Card, Typography, Button, Space, Input, Modal, message, Tabs } from "antd";
+import { Table, Card, Typography, Button, Space, Input, Modal, message, Tabs, Tooltip } from "antd";
 import { ReloadOutlined, StopOutlined } from "@ant-design/icons";
 import { useApi } from "../hooks/useApi";
 import {
@@ -32,6 +32,7 @@ import {
 import ErrorAlert from "../components/ErrorAlert";
 import QueryStatusBadge from "../components/QueryStatusBadge";
 import QueryHistoryTab from "./QueryHistoryTab";
+import { useCan } from "../hooks/useCan";
 
 const { Title, Text } = Typography;
 const { Search } = Input;
@@ -66,8 +67,9 @@ function RunningQueriesPage() {
     return { ...params, pageToken: pageTokens[page] ?? "", filters };
   }, [params, filterUser, filterDatabase, page, pageTokens]);
 
+  const canOperate = useCan("operate");
   const { data, loading, error, refresh } = useApi(
-    () => getQueries(buildParams()),
+    (signal) => getQueries(buildParams(), { signal }),
     [params, filterUser, filterDatabase, page, pageTokens],
   );
 
@@ -82,14 +84,15 @@ function RunningQueriesPage() {
 
   const handleTerminate = (ssid: number, ccnt: number) => {
     Modal.confirm({
-      title: "Terminate Query",
-      content: `Terminate query ${ssid}/${ccnt}?`,
-      okText: "Terminate",
+      title: "Cancel query",
+      content: `Cancel query ${ssid}/${ccnt}? The query stops; the session stays connected.`,
+      okText: "Cancel query",
+      cancelText: "Keep running",
       okType: "danger",
       onOk: async () => {
         try {
           await terminateQuery(ssid, ccnt);
-          message.success("Query terminated");
+          message.success("Cancel request sent");
           refresh();
         } catch (err) {
           message.error(`Failed: ${err instanceof Error ? err.message : String(err)}`);
@@ -174,14 +177,19 @@ function RunningQueriesPage() {
       width: 80,
       render: (_: unknown, r: QueryInfo) =>
         isRunningQuery(r.status) ? (
-          <Button
-            danger
-            size="small"
-            icon={<StopOutlined />}
-            onClick={() => handleTerminate(r.queryKey?.ssid ?? 0, r.queryKey?.ccnt ?? 0)}
-          >
-            Kill
-          </Button>
+          <Tooltip title={r.queryKey ? undefined : "Query key not reported yet"}>
+            <Button
+              danger
+              size="small"
+              icon={<StopOutlined />}
+              disabled={!r.queryKey}
+              onClick={() => {
+                if (r.queryKey) handleTerminate(r.queryKey.ssid, r.queryKey.ccnt);
+              }}
+            >
+              Cancel
+            </Button>
+          </Tooltip>
         ) : (
           <Text type="secondary">—</Text>
         ),
@@ -223,7 +231,7 @@ function RunningQueriesPage() {
         <Table
           loading={loading}
           dataSource={data?.queries ?? []}
-          columns={columns}
+          columns={canOperate ? columns : columns.filter((column) => column.key !== "actions")}
           rowKey={(r) => `${r.queryKey?.ssid ?? 0}-${r.queryKey?.ccnt ?? 0}`}
           size="small"
           pagination={{

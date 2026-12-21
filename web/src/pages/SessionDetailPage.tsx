@@ -44,6 +44,7 @@ import QueryStatusBadge from "../components/QueryStatusBadge";
 import { GPMetricsCard, AggregatedMetricsCard } from "../components/MetricsDisplay";
 import { useTheme } from "../contexts/ThemeContext";
 import { getCodeBlockStyle } from "../theme";
+import { useCan } from "../hooks/useCan";
 
 const { Title } = Typography;
 
@@ -51,6 +52,7 @@ export default function SessionDetailPage() {
   const resourceManager = useResourceManager();
   const { usesResourceGroups } = resourceManager;
   const { sessId } = useParams<{ sessId: string }>();
+  const canOperate = useCan("operate");
   const { mode } = useTheme();
   const cbStyle = getCodeBlockStyle(mode);
   const navigate = useNavigate();
@@ -82,14 +84,15 @@ export default function SessionDetailPage() {
 
   const handleTerminateQuery = (ssid: number, ccnt: number) => {
     Modal.confirm({
-      title: "Terminate Query",
-      content: `Terminate query ${ssid}/${ccnt}?`,
-      okText: "Terminate",
+      title: "Cancel query",
+      content: `Cancel query ${ssid}/${ccnt}? The query stops; the session stays connected.`,
+      okText: "Cancel query",
+      cancelText: "Keep running",
       okType: "danger",
       onOk: async () => {
         try {
           await terminateQuery(ssid, ccnt);
-          message.success("Query terminated");
+          message.success("Cancel request sent");
           refresh();
         } catch (err) {
           message.error(`Failed: ${err instanceof Error ? err.message : String(err)}`);
@@ -116,9 +119,11 @@ export default function SessionDetailPage() {
             <Card
               title="Session Info"
               extra={
-                <Button danger icon={<StopOutlined />} onClick={handleTerminateSession}>
-                  Terminate Session
-                </Button>
+                canOperate ? (
+                  <Button danger icon={<StopOutlined />} onClick={handleTerminateSession}>
+                    Terminate Session
+                  </Button>
+                ) : null
               }
               style={{ marginBottom: 16 }}
             >
@@ -350,18 +355,22 @@ export default function SessionDetailPage() {
                   {
                     title: "Actions",
                     key: "actions",
-                    render: (_: unknown, r: QueryDesc) => (
-                      <Button
-                        danger
-                        size="small"
-                        icon={<StopOutlined />}
-                        onClick={() =>
-                          handleTerminateQuery(r.queryKey?.ssid ?? 0, r.queryKey?.ccnt ?? 0)
-                        }
-                      >
-                        Kill
-                      </Button>
-                    ),
+                    render: (_: unknown, r: QueryDesc) =>
+                      canOperate ? (
+                        <Button
+                          danger
+                          size="small"
+                          icon={<StopOutlined />}
+                          disabled={!r.queryKey}
+                          onClick={() => {
+                            if (r.queryKey) handleTerminateQuery(r.queryKey.ssid, r.queryKey.ccnt);
+                          }}
+                        >
+                          Cancel
+                        </Button>
+                      ) : (
+                        <Typography.Text type="secondary">—</Typography.Text>
+                      ),
                   },
                 ]}
               />

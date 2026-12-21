@@ -48,6 +48,7 @@ import ErrorAlert from "../components/ErrorAlert";
 import SessionStateBadge from "../components/SessionStateBadge";
 import { useTheme } from "../contexts/ThemeContext";
 import { getColors } from "../theme";
+import { useCan } from "../hooks/useCan";
 
 const { Title } = Typography;
 const { Search } = Input;
@@ -63,6 +64,7 @@ export default function SessionsPage() {
     showSystem: false,
     sort: ["TOTAL_RUNNINGTIMESECONDS:DESC"],
   });
+  const canOperate = useCan("operate");
   const [filterUser, setFilterUser] = useState("");
   const [filterDatabase, setFilterDatabase] = useState("");
   const [filterState, setFilterState] = useState("");
@@ -349,13 +351,15 @@ export default function SessionsPage() {
           <Button icon={<ReloadOutlined />} onClick={refresh}>
             Refresh
           </Button>
-          <Button
-            danger
-            icon={<DeleteOutlined />}
-            onClick={() => setTerminateModalVisible(true)}
-          >
-            Terminate Sessions
-          </Button>
+          {canOperate && (
+            <Button
+              danger
+              icon={<DeleteOutlined />}
+              onClick={() => setTerminateModalVisible(true)}
+            >
+              Terminate Sessions
+            </Button>
+          )}
         </Space>
       </Card>
 
@@ -363,7 +367,7 @@ export default function SessionsPage() {
         <Table
           loading={loading}
           dataSource={data?.sessions ?? []}
-          columns={columns}
+          columns={canOperate ? columns : columns.filter((column) => column.key !== "actions")}
           rowKey={(r) => `${r.sessionKey?.sessId ?? ""}-${r.sessionKey?.tmId ?? ""}`}
           size="small"
           pagination={{
