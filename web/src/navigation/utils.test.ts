@@ -175,6 +175,12 @@ export function testGetActiveNavItem() {
     throw new Error("Failed to find active item for session detail page");
   }
 
+  // Only a path boundary may trigger a prefix match (not /queries-extra).
+  const queryLike = getActiveNavItem("/queries-extra");
+  if (!queryLike || queryLike.key !== "dashboard") {
+    throw new Error("Prefix match should respect path segment boundaries");
+  }
+
   // Unknown path defaults to dashboard
   const unknown = getActiveNavItem("/unknown");
   if (!unknown || unknown.key !== "dashboard") {
