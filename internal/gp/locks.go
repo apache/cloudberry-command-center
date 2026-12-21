@@ -26,7 +26,7 @@ import (
 // single logical lock can produce several rows with different SegmentID
 // values.
 type LockDetail struct {
-	Database           string `json:"database"`
+	Database           string `json:"database" db:"database"`
 	SegmentID          int    `json:"segmentId" db:"segment_id"`
 	SessionID          int64  `json:"sessionId" db:"session_id"`
 	PID                int    `json:"pid" db:"pid"`
@@ -41,6 +41,10 @@ type LockDetail struct {
 	VirtualTransaction string `json:"virtualTransaction" db:"virtual_transaction"`
 }
 
+// lockDatabasesPredicate matches the databases that GetLockDetails visits one by
+// one. It must stay in step with DatabaseListQ.
+const lockDatabasesPredicate = `datallowconn = true AND (datistemplate = false OR datname = 'postgres')`
+
 // lockDetailsSelect reads pg_locks rows from all segments (pg_locks already
 // contains the segment rows when queried from the coordinator). Relation OIDs
 // are resolved against the database the query runs in, and the currently
@@ -52,6 +56,7 @@ type LockDetail struct {
 // wrong pg_class.
 const lockDetailsSelect = `
 SELECT
+  COALESCE(d.datname, '') AS database,
   l.gp_segment_id AS segment_id,
   l.mppsessionid AS session_id,
   l.pid,
@@ -65,7 +70,9 @@ SELECT
   COALESCE(l.virtualxid::text, '') AS virtual_xid,
   COALESCE(l.virtualtransaction, '') AS virtual_transaction
 FROM pg_locks l
+LEFT JOIN pg_database d ON d.oid = l.database
 LEFT JOIN pg_class c ON c.oid = l.relation
+  AND (l.database = 0 OR l.database = (SELECT oid FROM pg_database WHERE datname = current_database()))
 LEFT JOIN pg_namespace n ON n.oid = c.relnamespace
 WHERE l.pid <> pg_backend_pid()
 `
@@ -80,11 +87,16 @@ const LockDetailsQ = lockDetailsSelect + `
   AND l.database = (SELECT oid FROM pg_database WHERE datname = current_database())
 ` + lockDetailsOrder
 
-// SharedLockDetailsQ returns the locks that are not tied to a database:
-// transaction IDs, virtual XIDs and shared catalogs (database 0). They are read
-// once; shared catalogs exist in every pg_class, so their names still resolve.
+// SharedLockDetailsQ returns, in one pass, every lock the per-database pass
+// does not visit: locks not tied to a database (transaction IDs, virtual XIDs,
+// shared catalogs with database 0) and locks in databases outside the visited
+// list, such as template1. Shared catalogs exist in every pg_class, so their
+// names resolve; relation names in unvisited databases stay empty (the OID is
+// still reported) because Command Center does not connect to template
+// databases: an open connection to template1 makes CREATE DATABASE fail.
 const SharedLockDetailsQ = lockDetailsSelect + `
-  AND (l.database IS NULL OR l.database = 0)
+  AND (l.database IS NULL OR l.database = 0
+       OR l.database NOT IN (SELECT oid FROM pg_database WHERE ` + lockDatabasesPredicate + `))
 ` + lockDetailsOrder
 
 // GetLockDetails returns current lock rows from all user databases.
