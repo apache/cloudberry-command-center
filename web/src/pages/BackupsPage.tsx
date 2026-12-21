@@ -22,6 +22,7 @@ import { ReloadOutlined } from "@ant-design/icons";
 import { useApi } from "../hooks/useApi";
 import { getBackupHistory, type BackupRecord } from "../api/client";
 import ErrorAlert from "../components/ErrorAlert";
+import { formatDuration } from "../format";
 
 const { Title, Text } = Typography;
 
@@ -35,14 +36,6 @@ function formatTimestamp(value: string): string {
   return value.length === 14
     ? `${value.slice(0, 4)}-${value.slice(4, 6)}-${value.slice(6, 8)} ${value.slice(8, 10)}:${value.slice(10, 12)}:${value.slice(12, 14)}`
     : value;
-}
-
-function formatDuration(seconds?: number): string {
-  if (seconds === undefined || seconds === null) return "—";
-  if (seconds < 60) return `${seconds.toFixed(1)}s`;
-  const minutes = Math.floor(seconds / 60);
-  const rest = Math.round(seconds % 60);
-  return `${minutes}m ${rest}s`;
 }
 
 function statusColor(status: string): string {

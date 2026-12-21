@@ -28,16 +28,9 @@ import {
 import { useApi } from "../hooks/useApi";
 import { getQueryRuntimeReplay, type RuntimeMetricsCell } from "../api/client";
 import ErrorAlert from "./ErrorAlert";
+import { formatBytes } from "../format";
 
 const { Text } = Typography;
-
-function formatBytes(value?: number | null): string {
-  if (!value) return "0 B";
-  if (value >= 1073741824) return `${(value / 1073741824).toFixed(2)} GB`;
-  if (value >= 1048576) return `${(value / 1048576).toFixed(2)} MB`;
-  if (value >= 1024) return `${(value / 1024).toFixed(2)} KB`;
-  return `${value} B`;
-}
 
 function formatTime(value?: string): string {
   if (!value) return "—";

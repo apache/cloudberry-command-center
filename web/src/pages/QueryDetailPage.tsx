@@ -56,16 +56,9 @@ import QueryDiagnosisPanel from "../components/QueryDiagnosisPanel";
 import { diagnosisSourceFromQuery } from "../diagnosis";
 import { useTheme } from "../contexts/ThemeContext";
 import { FONT_MONO, getCodeBlockStyle, getColors, type ThemeColors } from "../theme";
+import { formatBytes } from "../format";
 
 const { Title, Paragraph, Text } = Typography;
-
-function formatBytes(value?: number | null): string {
-  if (!value) return "0 B";
-  if (value >= 1073741824) return `${(value / 1073741824).toFixed(2)} GB`;
-  if (value >= 1048576) return `${(value / 1048576).toFixed(2)} MB`;
-  if (value >= 1024) return `${(value / 1024).toFixed(2)} KB`;
-  return `${value} B`;
-}
 
 function runtimeCPU(metrics?: RuntimeMetrics | null): number {
   return (metrics?.utime ?? 0) + (metrics?.stime ?? 0);

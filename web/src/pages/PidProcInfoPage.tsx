@@ -28,6 +28,7 @@ import {
 } from "../api/client";
 import ErrorAlert from "../components/ErrorAlert";
 import { FONT_MONO } from "../theme";
+import { formatBytes } from "../format";
 
 const { Title, Text } = Typography;
 const PAGE_SIZE = 50;
@@ -40,14 +41,6 @@ function numberValue(value?: string | number | null): number {
 
 function cpu(row: GpPidProcInfo): number {
   return (row.procStat?.utime ?? 0) + (row.procStat?.stime ?? 0);
-}
-
-function formatBytes(value?: number | null): string {
-  if (!value) return "0 B";
-  if (value >= 1073741824) return `${(value / 1073741824).toFixed(2)} GB`;
-  if (value >= 1048576) return `${(value / 1048576).toFixed(2)} MB`;
-  if (value >= 1024) return `${(value / 1024).toFixed(2)} KB`;
-  return `${value} B`;
 }
 
 export default function PidProcInfoPage() {

@@ -21,6 +21,9 @@ import { Empty } from "antd";
 import type { MetricsTrendFrame } from "../api/client";
 import { useTheme } from "../contexts/ThemeContext";
 import { getColors } from "../theme";
+import { formatBytes as formatBytesShared, formatPercent } from "../format";
+
+const formatBytes = (value: number | null) => formatBytesShared(value, { decimals: 1 });
 
 interface SegmentTrendPoint {
   time: string;
@@ -48,10 +51,6 @@ function sum(values: number[]): number {
   return values.reduce((total, value) => total + value, 0);
 }
 
-function formatPercent(value: number | null): string {
-  return value === null ? "—" : `${value.toFixed(1)}%`;
-}
-
 function formatCount(value: number | null): string {
   return value === null ? "—" : Math.round(value).toLocaleString();
 }
@@ -61,14 +60,6 @@ function formatAxisBytes(value: number): string {
   if (value >= 1048576) return `${Number((value / 1048576).toFixed(1))}MB`;
   if (value >= 1024) return `${Number((value / 1024).toFixed(1))}KB`;
   return `${Math.round(value)}B`;
-}
-
-function formatBytes(value: number | null): string {
-  if (value === null) return "—";
-  if (value >= 1073741824) return `${(value / 1073741824).toFixed(1)} GB`;
-  if (value >= 1048576) return `${(value / 1048576).toFixed(1)} MB`;
-  if (value >= 1024) return `${(value / 1024).toFixed(1)} KB`;
-  return `${Math.round(value)} B`;
 }
 
 function formatCountTick(value: number): string {

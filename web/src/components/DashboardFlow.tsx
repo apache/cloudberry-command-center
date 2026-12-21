@@ -34,6 +34,7 @@ import ErrorAlert from "./ErrorAlert";
 import SegmentHostTrends from "./SegmentHostTrends";
 import { useTheme } from "../contexts/ThemeContext";
 import { getColors } from "../theme";
+import { formatPercent } from "../format";
 
 const { Text } = Typography;
 const SMALL_CLUSTER_HOST_LIMIT = 8;
@@ -66,10 +67,6 @@ function roleLabel(role: string): string {
 
 function statusLabel(status: string): string {
   return status === "u" ? "Up" : "Down";
-}
-
-function formatPercent(value: number): string {
-  return `${value.toFixed(1)}%`;
 }
 
 function normalizeState(state: string): string {

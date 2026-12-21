@@ -22,26 +22,9 @@ import { Link } from "react-router-dom";
 import { useApi } from "../hooks/useApi";
 import { getPXFOverview, type HostPXFStatus, type PXFActivity } from "../api/client";
 import ErrorAlert from "../components/ErrorAlert";
+import { formatBytes, formatDuration } from "../format";
 
 const { Title, Text } = Typography;
-
-function formatBytes(value?: number | null): string {
-  if (!value) return "0 B";
-  const units = ["B", "KB", "MB", "GB", "TB"];
-  const index = Math.min(Math.floor(Math.log(value) / Math.log(1024)), units.length - 1);
-  return `${(value / Math.pow(1024, index)).toFixed(2)} ${units[index]}`;
-}
-
-function formatDuration(seconds?: number): string {
-  if (!seconds || seconds < 0) return "—";
-  const days = Math.floor(seconds / 86400);
-  const hours = Math.floor((seconds % 86400) / 3600);
-  const minutes = Math.floor((seconds % 3600) / 60);
-  if (days > 0) return `${days}d ${hours}h`;
-  if (hours > 0) return `${hours}h ${minutes}m`;
-  if (minutes > 0) return `${minutes}m ${Math.floor(seconds % 60)}s`;
-  return `${Math.floor(seconds)}s`;
-}
 
 function formatTime(value?: string | null): string {
   if (!value) return "—";

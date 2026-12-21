@@ -23,6 +23,7 @@ import { useLiveRefresh } from "../hooks/useLiveRefresh";
 import { useTimeRange } from "../contexts/TimeRangeContext";
 import { getMetricsTrend, type MetricsTrendFrame } from "../api/client";
 import ErrorAlert from "./ErrorAlert";
+import { formatBytes, formatPercent } from "../format";
 
 const { Text } = Typography;
 
@@ -32,17 +33,6 @@ interface ChartSeries {
   name: string;
   color: string;
   values: Array<number | null>;
-}
-
-function formatBytes(value: number): string {
-  if (value >= 1073741824) return `${(value / 1073741824).toFixed(2)} GB`;
-  if (value >= 1048576) return `${(value / 1048576).toFixed(2)} MB`;
-  if (value >= 1024) return `${(value / 1024).toFixed(2)} KB`;
-  return `${value.toFixed(0)} B`;
-}
-
-function formatPercent(value: number): string {
-  return `${value.toFixed(1)}%`;
 }
 
 function formatCount(value: number): string {

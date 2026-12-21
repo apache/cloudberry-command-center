@@ -53,6 +53,7 @@ import QueryStatusBadge from "../components/QueryStatusBadge";
 import { useTheme } from "../contexts/ThemeContext";
 import { useTimeRange } from "../contexts/TimeRangeContext";
 import { getCodeBlockStyle } from "../theme";
+import { formatBytes, formatDurationNs } from "../format";
 
 const { Text } = Typography;
 const { RangePicker } = DatePicker;
@@ -74,24 +75,6 @@ function formatTime(value?: string): string {
   if (!value) return "—";
   const parsed = dayjs(value);
   return parsed.isValid() ? parsed.format("YYYY-MM-DD HH:mm:ss") : value;
-}
-
-function formatBytes(value?: number | null): string {
-  if (!value) return "0 B";
-  const units = ["B", "KB", "MB", "GB", "TB"];
-  const index = Math.min(Math.floor(Math.log(value) / Math.log(1024)), units.length - 1);
-  return `${(value / Math.pow(1024, index)).toFixed(2)} ${units[index]}`;
-}
-
-// AggregatedMetrics timing values are time.Duration nanoseconds in the
-// archive; format them at a useful granularity instead of calling the raw
-// number seconds.
-function formatDurationNs(value?: number | null): string {
-  if (!value) return "0 ms";
-  if (value >= 1e9) return `${(value / 1e9).toFixed(2)} s`;
-  if (value >= 1e6) return `${(value / 1e6).toFixed(2)} ms`;
-  if (value >= 1e3) return `${(value / 1e3).toFixed(2)} µs`;
-  return `${value.toFixed(0)} ns`;
 }
 
 function statKindLabel(kind: string): string {

@@ -32,21 +32,11 @@ import { useTheme } from "../contexts/ThemeContext";
 import { useApi } from "../hooks/useApi";
 import { useLiveRefresh } from "../hooks/useLiveRefresh";
 import { getColors } from "../theme";
+import { formatDuration as formatDurationShared } from "../format";
+
+const formatDuration = (seconds: number) => formatDurationShared(seconds, { decimals: 2 });
 
 const { Title, Text } = Typography;
-
-function formatDuration(seconds: number): string {
-  if (!Number.isFinite(seconds) || seconds < 0) return "—";
-  if (seconds === 0) return "0s";
-  if (seconds % 86400 === 0) return `${seconds / 86400}d`;
-  if (seconds % 3600 === 0) return `${seconds / 3600}h`;
-  if (seconds >= 60) {
-    const minutes = Math.floor(seconds / 60);
-    const remainder = Number((seconds % 60).toFixed(2));
-    return remainder > 0 ? `${minutes}m ${remainder}s` : `${minutes}m`;
-  }
-  return `${Number(seconds.toFixed(2))}s`;
-}
 
 function formatUptime(seconds: number): string {
   if (!Number.isFinite(seconds) || seconds < 0) return "—";

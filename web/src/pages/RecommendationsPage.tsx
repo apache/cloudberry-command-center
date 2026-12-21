@@ -41,15 +41,9 @@ import ErrorAlert from "../components/ErrorAlert";
 import { useTheme } from "../contexts/ThemeContext";
 import { getCodeBlockStyle } from "../theme";
 import { tableBrowserPath } from "../tableLinks";
+import { formatBytes } from "../format";
 
 const { Title, Text } = Typography;
-
-function formatBytes(value?: number | null): string {
-  if (!value) return "0 B";
-  const units = ["B", "KB", "MB", "GB", "TB"];
-  const index = Math.min(Math.floor(Math.log(value) / Math.log(1024)), units.length - 1);
-  return `${(value / Math.pow(1024, index)).toFixed(2)} ${units[index]}`;
-}
 
 function formatCacheTTL(nanoseconds: number): string {
   const seconds = Math.round(nanoseconds / 1e9);

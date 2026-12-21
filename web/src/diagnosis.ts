@@ -23,6 +23,7 @@ import type {
   SegmentMetricsInfo,
 } from "./api/client";
 import { tableBrowserPath } from "./tableLinks";
+import { formatBytes, formatFractionAsPercent } from "./format";
 
 export type DiagnosisSeverity = "critical" | "warning" | "info";
 
@@ -148,17 +149,6 @@ export function diagnosisSourceFromHistory(detail: QueryHistoryDetail): QueryDia
     rsgName: detail.rsgName ?? "",
     segmentMetrics: [],
   };
-}
-
-function formatBytes(value: number): string {
-  if (value >= 1073741824) return `${(value / 1073741824).toFixed(2)} GB`;
-  if (value >= 1048576) return `${(value / 1048576).toFixed(2)} MB`;
-  if (value >= 1024) return `${(value / 1024).toFixed(2)} KB`;
-  return `${value} B`;
-}
-
-function formatPercent(value: number): string {
-  return `${(value * 100).toFixed(1)}%`;
 }
 
 function cellCPU(cell: { runtimeMetrics: { utime: number; stime: number } | null }): number {
@@ -330,7 +320,7 @@ function replayCPUSkewFinding(
     category: "skew",
     severity: "warning",
     title: "CPU skew across segments",
-    summary: `Segment ${segindex} handled ${formatPercent(cpuTicks / total)} of worker CPU (${ratio.toFixed(1)}× the ${targetSegments}-segment average).`,
+    summary: `Segment ${segindex} handled ${formatFractionAsPercent(cpuTicks / total)} of worker CPU (${ratio.toFixed(1)}× the ${targetSegments}-segment average).`,
     evidence: [
       `Observed ${bySegment.size} of ${targetSegments} expected segment${targetSegments === 1 ? "" : "s"} in the latest replay frame.`,
       `segment ${segindex}: ${cpuTicks} CPU ticks; worker total ${total} ticks.`,
@@ -381,7 +371,7 @@ function lowCPUFinding(source: QueryDiagnosisSource): DiagnosisFinding | null {
     category: "cpu",
     severity: "info",
     title: "Most elapsed time was not CPU",
-    summary: `CPU time was ${cpuSeconds.toFixed(2)}s over ${source.durationSeconds.toFixed(1)}s elapsed (${formatPercent(ratio)}).`,
+    summary: `CPU time was ${cpuSeconds.toFixed(2)}s over ${source.durationSeconds.toFixed(1)}s elapsed (${formatFractionAsPercent(ratio)}).`,
     evidence: [
       `user=${source.userSeconds.toFixed(2)}s, kernel=${source.kernelSeconds.toFixed(2)}s, elapsed=${source.durationSeconds.toFixed(1)}s.`,
       "A large non-CPU share can come from locks, resource group queueing, network/client waits or intentional sleeps.",
