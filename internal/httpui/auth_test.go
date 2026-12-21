@@ -17,6 +17,7 @@
 package httpui
 
 import (
+	"crypto/tls"
 	"net/http"
 	"net/http/httptest"
 	"testing"
@@ -55,4 +56,47 @@ func TestAuthMiddlewareRequiresCookie(t *testing.T) {
 	handler.ServeHTTP(rec, req)
 	assert.Equal(t, http.StatusOK, rec.Code)
 	assert.Equal(t, "alice", rec.Body.String())
+}
+
+func authTestServer(t *testing.T, cookieSecure string) *Server {
+	t.Helper()
+	server := newTestServer()
+	server.ConfigureAuth(config.AuthConfig{
+		Enabled:      true,
+		SessionTTL:   time.Hour,
+		CookieName:   "cc_session",
+		CookieSecure: cookieSecure,
+	}, config.PGConfig{})
+	return server
+}
+
+func TestSessionCookieSecureModes(t *testing.T) {
+	tests := []struct {
+		mode    string
+		tls     bool
+		wantSec bool
+	}{
+		{mode: "", tls: false, wantSec: false},
+		{mode: "auto", tls: true, wantSec: true},
+		{mode: "always", tls: false, wantSec: true},
+		{mode: "never", tls: true, wantSec: false},
+		{mode: "bogus", tls: false, wantSec: false},
+	}
+	for _, test := range tests {
+		t.Run(test.mode+"/"+map[bool]string{true: "tls", false: "plain"}[test.tls], func(t *testing.T) {
+			server := authTestServer(t, test.mode)
+			req := httptest.NewRequest(http.MethodPost, "/api/auth/logout", nil)
+			if test.tls {
+				req.TLS = &tls.ConnectionState{}
+			}
+			rec := httptest.NewRecorder()
+			server.setSessionCookie(rec, req, "token", time.Hour)
+			server.handleAuthLogout(rec, req)
+			cookies := rec.Result().Cookies()
+			require.Len(t, cookies, 2)
+			for _, cookie := range cookies {
+				assert.Equal(t, test.wantSec, cookie.Secure, cookie.String())
+			}
+		})
+	}
 }
