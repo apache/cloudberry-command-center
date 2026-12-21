@@ -18,6 +18,7 @@ package httpui
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"net/http"
 	"time"
@@ -32,7 +33,8 @@ type storageResponse struct {
 	HostDisksError string                        `json:"hostDisksError,omitempty"`
 }
 
-// handleGetStorage handles GET /api/storage.
+// handleGetStorage handles GET /api/storage. Add ?refresh=true to reload
+// the catalog snapshot and start a new background skew run.
 func (s *Server) handleGetStorage(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodGet {
 		writeJSONError(w, http.StatusMethodNotAllowed, "method not allowed")
@@ -45,7 +47,19 @@ func (s *Server) handleGetStorage(w http.ResponseWriter, r *http.Request) {
 	ctx, cancel := context.WithTimeout(r.Context(), 30*time.Second)
 	defer cancel()
 
-	overview, err := gp.GetStorageOverview(ctx)
+	opts := gp.StorageOptions{
+		SkewMaxTables: gp.DefaultSkewMaxTables,
+		Refresh:       r.URL.Query().Get("refresh") == "true" || r.URL.Query().Get("refresh") == "1",
+	}
+	if s.recommendationService != nil {
+		opts.SkewMaxTables = s.recommendationService.Config().SkewMaxTables
+	}
+	overview, err := gp.GetStorageOverview(ctx, opts)
+	if errors.Is(err, context.DeadlineExceeded) {
+		// The snapshot keeps loading in the background; a retry picks it up.
+		writeJSONError(w, http.StatusServiceUnavailable, "storage overview is still being collected; retry in a moment")
+		return
+	}
 	if err != nil {
 		s.logger.Errorf("UI GetStorageOverview error: %v", err)
 		writeJSONError(w, http.StatusInternalServerError, fmt.Sprintf("error: %v", err))

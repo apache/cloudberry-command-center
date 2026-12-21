@@ -18,7 +18,6 @@ package recommendations
 
 import (
 	"context"
-	"sync"
 	"time"
 
 	"github.com/apache/cloudberry-command-center/internal/config"
@@ -26,37 +25,51 @@ import (
 	"go.uber.org/zap"
 )
 
-// Service caches the last recommendation snapshot. The expensive catalog
-// scan runs on demand and is not repeated until the configured TTL expires or
-// the caller asks for a forced refresh.
+// loadTimeout bounds one background snapshot run. It is longer than any
+// HTTP request timeout on purpose: a slow scan keeps going after the request
+// that started it gives up, and the next request gets the result.
+const loadTimeout = 10 * time.Minute
+
+// Service caches the last recommendation snapshot. The catalog scan runs at
+// most once at a time; while a snapshot is older than the TTL, callers get
+// the old one at once and a refresh runs in the background. Only the first
+// call (or a forced refresh) waits for the scan.
 type Service struct {
-	cfg      config.RecommendationsConfig
-	log      *zap.SugaredLogger
-	mu       sync.Mutex
-	snapshot *gp.RecommendationSnapshot
-	expires  time.Time
+	cfg   config.RecommendationsConfig
+	log   *zap.SugaredLogger
+	cache *gp.SnapshotCache[*gp.RecommendationSnapshot]
 }
 
 func NewService(cfg config.RecommendationsConfig, log *zap.SugaredLogger) *Service {
-	return &Service{cfg: cfg, log: log}
+	return newService(cfg, log, gp.GetRecommendations)
 }
 
-// Get returns a cached snapshot when one is still valid. The second return
-// value reports whether the result came from the cache.
-func (s *Service) Get(ctx context.Context, force bool) (*gp.RecommendationSnapshot, bool, error) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
+func newService(cfg config.RecommendationsConfig, log *zap.SugaredLogger, load func(context.Context, config.RecommendationsConfig) (*gp.RecommendationSnapshot, error)) *Service {
+	s := &Service{cfg: cfg, log: log}
+	s.cache = gp.NewSnapshotCache(cfg.CacheTTL, loadTimeout, func(ctx context.Context) (*gp.RecommendationSnapshot, error) {
+		snapshot, err := load(ctx, cfg)
+		if err != nil {
+			s.log.Warnf("recommendations snapshot failed: %v", err)
+			return nil, err
+		}
+		s.log.Debugf("recommendations snapshot generated in %dms with %d items", snapshot.DurationMs, len(snapshot.Recommendations))
+		return snapshot, nil
+	})
+	return s
+}
 
-	now := time.Now()
-	if !force && s.snapshot != nil && now.Before(s.expires) {
-		return s.snapshot, true, nil
-	}
-	snapshot, err := gp.GetRecommendations(ctx, s.cfg)
+// Config returns the thresholds the service was created with.
+func (s *Service) Config() config.RecommendationsConfig {
+	return s.cfg
+}
+
+// Get returns the cached snapshot, or waits for the first one. force waits
+// for a new snapshot. The second return value reports whether the result
+// came from the cache.
+func (s *Service) Get(ctx context.Context, force bool) (*gp.RecommendationSnapshot, bool, error) {
+	result, err := s.cache.Get(ctx, force)
 	if err != nil {
 		return nil, false, err
 	}
-	s.snapshot = snapshot
-	s.expires = time.Now().Add(s.cfg.CacheTTL)
-	s.log.Debugf("recommendations snapshot generated in %dms with %d items", snapshot.DurationMs, len(snapshot.Recommendations))
-	return snapshot, false, nil
+	return result.Value, result.FromCache, nil
 }
