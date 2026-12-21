@@ -201,14 +201,30 @@ type (
 		hostStat       HostStatMap
 		hostsExpected  int64
 		hostsResponded int64
+
+		// compact is set once the snapshot leaves the detail window. A compact
+		// snapshot has no per-process rows: pidProcData only holds one marker
+		// row per active query, and trends and replay read the summaries below.
+		compact bool
+		// hostStatSlim is set once the heavy host fields (filesystems, OS
+		// config, PXF) were dropped. Only the latest snapshot keeps them.
+		hostStatSlim bool
+		// summary is computed at registration when compaction is enabled.
+		summary *procfsSnapshotSummary
 	}
 
 	ProcfsStorage struct {
 		mx                  *sync.RWMutex
 		procfsStat          []ProcfsStatType
 		maximumStoredPoints int
-		eventsMx            sync.Mutex
-		subscribers         map[chan time.Time]struct{}
+		// detailPoints is how many of the newest snapshots keep full
+		// per-process rows. Zero means "all of them" (no compaction).
+		detailPoints int
+		// retentionInterval is the refresh interval given to
+		// WithRetentionWindow; it sizes the default detail window.
+		retentionInterval time.Duration
+		eventsMx          sync.Mutex
+		subscribers       map[chan time.Time]struct{}
 	}
 )
 
@@ -223,7 +239,10 @@ const (
 
 	// DefaultProcfsRetention is the in-memory history window used by trend
 	// charts and plan replay.
-	DefaultProcfsRetention        = 30 * time.Minute
+	DefaultProcfsRetention = 30 * time.Minute
+	// DefaultProcfsDetailWindow is how long full per-process rows are kept.
+	// Older snapshots keep only per-host and per-query summaries.
+	DefaultProcfsDetailWindow     = 5 * time.Minute
 	procfsQueryCoordinatorSliceID = int64(0)
 	procfsQuerySegmentSliceID     = utils.ProcfsQuerySegmentSliceID
 )
@@ -236,8 +255,23 @@ func NewProcfsStorage(opts ...ProcfsOption) *ProcfsStorage {
 	for _, opt := range opts {
 		opt(p)
 	}
+	if p.detailPoints == 0 && p.retentionInterval > 0 {
+		p.detailPoints = pointsForWindow(DefaultProcfsDetailWindow, p.retentionInterval)
+	}
+	if p.detailPoints <= 0 || p.detailPoints > p.maximumStoredPoints {
+		p.detailPoints = p.maximumStoredPoints
+	}
 	p.procfsStat = make([]ProcfsStatType, 0, p.maximumStoredPoints)
 	return p
+}
+
+func pointsForWindow(window, refreshInterval time.Duration) int {
+	return int((window+refreshInterval-1)/refreshInterval) + 1
+}
+
+// compactionEnabled reports whether old snapshots are reduced to summaries.
+func (p *ProcfsStorage) compactionEnabled() bool {
+	return p.detailPoints < p.maximumStoredPoints
 }
 
 func WithMaximumStoredPoints(maximumStoredPoints int) ProcfsOption {
@@ -255,8 +289,26 @@ func WithRetentionWindow(window, refreshInterval time.Duration) ProcfsOption {
 	if window <= 0 || refreshInterval <= 0 {
 		return func(*ProcfsStorage) {}
 	}
-	points := int((window+refreshInterval-1)/refreshInterval) + 1
-	return WithMaximumStoredPoints(points)
+	points := pointsForWindow(window, refreshInterval)
+	return func(p *ProcfsStorage) {
+		WithMaximumStoredPoints(points)(p)
+		p.retentionInterval = refreshInterval
+	}
+}
+
+// WithDetailWindow sets how long full per-process rows are kept. Older
+// snapshots inside the retention window keep only compact per-host and
+// per-query summaries. A window at or above the retention window turns
+// compaction off. Without this option, WithRetentionWindow uses
+// DefaultProcfsDetailWindow.
+func WithDetailWindow(window, refreshInterval time.Duration) ProcfsOption {
+	if window <= 0 || refreshInterval <= 0 {
+		return func(*ProcfsStorage) {}
+	}
+	points := pointsForWindow(window, refreshInterval)
+	return func(p *ProcfsStorage) {
+		p.detailPoints = points
+	}
 }
 
 func (p *ProcfsStorage) TidyUpProcfsStat() {
@@ -330,13 +382,26 @@ func (p *ProcfsStorage) RegisterProcfsStatWithHostStat(statTime time.Time, procf
 		stat.pidProcIndex[key] = sessIDData
 	}
 
+	if p.compactionEnabled() {
+		// Summaries are built outside the write lock. The previous snapshot is
+		// copied by value; its maps are never changed after registration.
+		var previous *ProcfsStatType
+		p.mx.RLock()
+		if len(p.procfsStat) > 0 {
+			prevCopy := p.procfsStat[len(p.procfsStat)-1]
+			previous = &prevCopy
+		}
+		p.mx.RUnlock()
+		stat.summary = p.buildSnapshotSummary(previous, &stat)
+	}
+
 	// store new map
 	var refreshInterval float64
 	p.mx.Lock()
 	if len(p.procfsStat) > 0 {
 		refreshInterval = statTime.Sub(p.procfsStat[len(p.procfsStat)-1].statTime).Seconds()
 	}
-	p.procfsStat = append(p.procfsStat, stat)
+	p.procfsStat = p.nextRingUnlocked(stat)
 	p.mx.Unlock()
 
 	// delete old data
@@ -406,6 +471,10 @@ func (p *ProcfsStorage) getNearestNTimeUnlocked(d time.Duration) (*ProcfsStatTyp
 
 	for i := range p.procfsStat {
 		idx := lastIdx - i
+		if p.procfsStat[idx].compact {
+			// Callers diff per-process rows; compact snapshots have none.
+			break
+		}
 		currentDiff := currentTime.Sub(p.procfsStat[idx].statTime)
 		absDiff := absDuration(d - currentDiff)
 		if absDiff <= minAbsDiff {
@@ -942,6 +1011,11 @@ func (p *ProcfsStorage) GetHostsRunningQueries() ([]*HostRunningQueriesInfo, err
 }
 
 func (p *ProcfsStorage) getHostsRunningQueriesBetween(first, last *ProcfsStatType) ([]*HostRunningQueriesInfo, error) {
+	if (first.compact || last.compact) && last.summary != nil {
+		// Per-process rows are gone; use the host points computed against
+		// the previous snapshot when this one was registered.
+		return cloneHostTrend(last.summary.hostTrend), nil
+	}
 	hostSegments := configuredHostSegmentsWithFallback(last)
 	hostnames := make([]string, 0, len(hostSegments))
 	for hostname := range hostSegments {
