@@ -70,16 +70,6 @@ export function TimeRangeProvider({ children }: { children: ReactNode }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [searchKey]);
 
-  useEffect(() => {
-    if (selection.preset !== "live") {
-      return;
-    }
-    // The live UI slice uses a 15-minute window that advances while selected.
-    // A future SSE/WebSocket chart can use the same context without a new control.
-    const timer = window.setInterval(() => setAnchor(Date.now()), 30_000);
-    return () => window.clearInterval(timer);
-  }, [selection.preset]);
-
   const value = useMemo<TimeRangeContextValue>(
     () => ({
       range: resolveTimeRange(selection, anchor),

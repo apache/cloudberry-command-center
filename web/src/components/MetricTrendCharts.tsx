@@ -19,7 +19,6 @@
 import { useEffect, useState } from "react";
 import { Card, Empty, Select, Space, Spin, Typography } from "antd";
 import { useApi } from "../hooks/useApi";
-import { useLiveRefresh } from "../hooks/useLiveRefresh";
 import { useTimeRange } from "../contexts/TimeRangeContext";
 import { getMetricsTrend, type MetricsTrendFrame } from "../api/client";
 import ErrorAlert from "./ErrorAlert";
@@ -309,11 +308,12 @@ function HostTrendsContent({ frames, hostName }: { frames: MetricsTrendFrame[]; 
 
 export function ClusterTrendsPanel() {
   const { range } = useTimeRange();
-  const { data, loading, error, refresh } = useApi(
-    () => getMetricsTrend({ from: range.from, to: range.to }),
+  // Live updates move the time window, which changes the deps and refetches;
+  // no extra live refresh here, or every event would fetch twice.
+  const { data, loading, error } = useApi(
+    (signal) => getMetricsTrend({ from: range.from, to: range.to }, { signal }),
     [range.from, range.to],
   );
-  useLiveRefresh(refresh);
   const frames = data?.frames ?? [];
 
   return (
@@ -336,11 +336,12 @@ export function ClusterTrendsPanel() {
 
 export function HostTrendsPanel() {
   const { range } = useTimeRange();
-  const { data, loading, error, refresh } = useApi(
-    () => getMetricsTrend({ from: range.from, to: range.to }),
+  // Live updates move the time window, which changes the deps and refetches;
+  // no extra live refresh here, or every event would fetch twice.
+  const { data, loading, error } = useApi(
+    (signal) => getMetricsTrend({ from: range.from, to: range.to }, { signal }),
     [range.from, range.to],
   );
-  useLiveRefresh(refresh);
   const frames = data?.frames ?? [];
   const hostNames = data?.hostNames ?? [];
   const [hostName, setHostName] = useState<string | undefined>();
