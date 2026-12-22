@@ -214,7 +214,7 @@ func (l *Lister) List(context.Context) ([]*gp.GpStatActivity, error) {
 		return nil, fmt.Errorf("background collection was not started")
 	}
 
-	sessions, err := l.backgroundSessions.ReadStale()
+	sessions, listedAt, err := l.backgroundSessions.ReadStaleWithTime()
 	if err != nil {
 		return nil, fmt.Errorf("error reading sessions: %w", err)
 	}
@@ -222,10 +222,14 @@ func (l *Lister) List(context.Context) ([]*gp.GpStatActivity, error) {
 	locks, err := l.backgroundLocks.ReadStale()
 	if err != nil {
 		l.log.Warnf("returning stat activity data without locks info due to error: %s", err.Error())
-		return l.leftJoin(sessions, nil), nil
+		locks = nil
 	}
 
-	return l.leftJoin(sessions, locks), nil
+	activities := l.leftJoin(sessions, locks)
+	for _, activity := range activities {
+		activity.ListedAt = listedAt
+	}
+	return activities, nil
 }
 
 func (l *Lister) ListAllSessions(context.Context) ([]SessionPid, error) {

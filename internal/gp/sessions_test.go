@@ -204,6 +204,26 @@ func TestRefreshSessionList(t *testing.T) {
 	assert.Equal(t, valS.SessionData.GpStatInfo.Pid, 12)
 }
 
+// A session registered by a query event after the cached list was read is not
+// in that list. It must stay: a queued query sends no further events, so its
+// session would not come back.
+func TestRefreshSessionListKeepsSessionNewerThanList(t *testing.T) {
+	s := NewSessionsStorage(zap.NewNop().Sugar(), nil, nil)
+	listAt := func(at time.Time) []*GpStatActivity {
+		return []*GpStatActivity{{SessID: 1, Pid: 12, ListedAt: at}}
+	}
+	before := time.Now().Add(-time.Second)
+	s.RegisterNewSessionQuery(nil, false, &pbc.QueryKey{Ssid: 2, Ccnt: 1}, nil, 0)
+
+	require.NoError(t, s.RefreshSessionList(listAt(before), true))
+	_, ok := s.GetSession(SessionKey{SessID: 2})
+	assert.True(t, ok, "the list is older than the session")
+
+	require.NoError(t, s.RefreshSessionList(listAt(time.Now().Add(time.Second)), true))
+	_, ok = s.GetSession(SessionKey{SessID: 2})
+	assert.False(t, ok, "the session ended before the list was read")
+}
+
 // TestRefreshSessionListNegativeSessID verifies that in cloudberry, where multiple
 // system background processes share sess_id == -1, each backend gets its own
 // session entry keyed by -pid instead of all collapsing onto a single SessID=-1
