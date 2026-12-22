@@ -53,6 +53,10 @@ type (
 	segmentMap map[string]*segmentAddr
 
 	BackgroundStorage struct {
+		clusterID string
+		// metricsArchivers is set before the collection loops start.
+		metricsArchivers []*metricsArchiver
+
 		l                  *zap.SugaredLogger
 		SessionStorage     *gp.SessionsStorage
 		AggStorage         *storage.AggregatedStorage
@@ -323,6 +327,7 @@ func (bs *BackgroundStorage) launchArchiveWriters(ctx context.Context,
 		segTargets[i] = make(chan *pbm.SegmentMetricsWrite, fanoutBufferSize(cap(segChan)))
 		bs.startBatchProcessors(ctx, batchConfig, w, queryTargets[i], sessTargets[i], segTargets[i])
 	}
+	bs.launchMetricsArchivers(ctx, writers, writerConfig.WriteTimeout)
 	go fanOut(ctx, sessChan, sessTargets, "sessions", names, stampSessionTmID)
 	go fanOut(ctx, queryChan, queryTargets, "queries", names, stampQueryTmID)
 	go fanOut(ctx, segChan, segTargets, "segments", names, stampSegmentTmID)
@@ -924,6 +929,28 @@ func enrichWithWorkfileUsage(procInfos []*pbc.GpPidProcInfo, usageEntries []work
 	}
 }
 
+const clusterCountsTimeout = 2 * time.Second
+
+func (bs *BackgroundStorage) clusterCounts(ctx context.Context) storage.MetricValues {
+	if bs.statActivityLister == nil {
+		return nil
+	}
+	ctxT, cancel := context.WithTimeout(ctx, clusterCountsTimeout)
+	defer cancel()
+	list, err := bs.statActivityLister.List(ctxT)
+	if err != nil {
+		bs.l.Warnf("cannot count sessions: %v", err)
+		return nil
+	}
+	counts := gp.ClusterCounts(list)
+	if limit, limitErr := gp.GetMaxConnections(ctxT); limitErr != nil {
+		bs.l.Debugf("cannot read max_connections: %v", limitErr)
+	} else {
+		counts[storage.MetricMaxSessions] = float64(limit)
+	}
+	return counts
+}
+
 func (bs *BackgroundStorage) RefreshProcfs(ctx context.Context, procfsRefreshInterval time.Duration, nPullers int, portn uint32, msgSize int, extendedProcfsStat bool) error {
 	if procfsRefreshInterval <= 0 {
 		return fmt.Errorf("procfsRefreshInterval must be > 0, got %v", procfsRefreshInterval)
@@ -932,6 +959,8 @@ func (bs *BackgroundStorage) RefreshProcfs(ctx context.Context, procfsRefreshInt
 	defer ticker.Stop()
 
 	procfsGatherer := NewProcfsGatherStorage(bs.l, bs.statActivityLister)
+	hostRates := storage.NewHostRateTracker(procfsRefreshInterval)
+	var lastFilesystems time.Time
 
 	for {
 		select {
@@ -948,6 +977,7 @@ func (bs *BackgroundStorage) RefreshProcfs(ctx context.Context, procfsRefreshInt
 			identityBefore := snapshotCoordinatorProcfsIdentity(bs.SessionStorage)
 			result, err := procfsGatherer.GatherProcfsStat(ctx, nPullers, portn, procfsRefreshInterval, msgSize, !extendedProcfsStat)
 			hostStats := <-hostStatsCh
+			hostRates.Update(hostStats)
 			if err != nil {
 				// just log error, do not fail the whole service
 				bs.l.Errorf("fail to get procfs data %v", err)
@@ -967,7 +997,8 @@ func (bs *BackgroundStorage) RefreshProcfs(ctx context.Context, procfsRefreshInt
 			}
 
 			correlateCoordinatorProcfs(result, bs.SessionStorage, identityBefore)
-			bs.procfsStorage.RegisterProcfsStatWithHostStat(currTime, result, hostStats, procfsGatherer.LastHostsExpected(), procfsGatherer.LastHostsResponded())
+			bs.procfsStorage.RegisterSnapshot(currTime, result, hostStats, bs.clusterCounts(ctx), procfsGatherer.LastHostsExpected(), procfsGatherer.LastHostsResponded())
+			lastFilesystems = bs.archiveSnapshot(currTime, lastFilesystems)
 			// measure only successful latencies
 			if metrics.AgentMetrics != nil {
 				metrics.AgentMetrics.HandleLatencies.With(map[string]string{"method": "RefreshProcfs"}).Observe(time.Since(currTime).Seconds())
@@ -1051,6 +1082,7 @@ func InitBG(
 	)
 	backgroundStorage.launchSegmentPullers(ctxI, cfg.SegmentPullThreads, cfg.SegmentConnectTimeoutSec, cfg.SegmentGetTimeoutSec, int(cfg.MaxMessageSize))
 	backgroundStorage.launchArchivers(ctxI, cfg.MinimumQueryDurationSec, cfg.ArchiverConfig.ArciverProcesses, cfg.ClusterID, archChan, queryChan, segMetricsChan, hostname)
+	backgroundStorage.clusterID = cfg.ClusterID
 	err = backgroundStorage.launchArchiveWriters(ctxI, cfg.Writers, queryChan, sessChan, segMetricsChan)
 	if err != nil {
 		return err
