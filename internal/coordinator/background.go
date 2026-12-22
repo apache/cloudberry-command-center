@@ -924,6 +924,23 @@ func enrichWithWorkfileUsage(procInfos []*pbc.GpPidProcInfo, usageEntries []work
 	}
 }
 
+const maxConnectionsTimeout = 2 * time.Second
+
+func (bs *BackgroundStorage) clusterCounts(ctx context.Context) storage.MetricValues {
+	if bs.SessionStorage == nil {
+		return nil
+	}
+	counts := bs.SessionStorage.ClusterCounts()
+	ctxT, cancel := context.WithTimeout(ctx, maxConnectionsTimeout)
+	defer cancel()
+	if limit, err := gp.GetMaxConnections(ctxT); err != nil {
+		bs.l.Debugf("cannot read max_connections: %v", err)
+	} else {
+		counts[storage.MetricMaxSessions] = float64(limit)
+	}
+	return counts
+}
+
 func (bs *BackgroundStorage) RefreshProcfs(ctx context.Context, procfsRefreshInterval time.Duration, nPullers int, portn uint32, msgSize int, extendedProcfsStat bool) error {
 	if procfsRefreshInterval <= 0 {
 		return fmt.Errorf("procfsRefreshInterval must be > 0, got %v", procfsRefreshInterval)
@@ -932,6 +949,7 @@ func (bs *BackgroundStorage) RefreshProcfs(ctx context.Context, procfsRefreshInt
 	defer ticker.Stop()
 
 	procfsGatherer := NewProcfsGatherStorage(bs.l, bs.statActivityLister)
+	hostRates := storage.NewHostRateTracker(procfsRefreshInterval)
 
 	for {
 		select {
@@ -948,6 +966,7 @@ func (bs *BackgroundStorage) RefreshProcfs(ctx context.Context, procfsRefreshInt
 			identityBefore := snapshotCoordinatorProcfsIdentity(bs.SessionStorage)
 			result, err := procfsGatherer.GatherProcfsStat(ctx, nPullers, portn, procfsRefreshInterval, msgSize, !extendedProcfsStat)
 			hostStats := <-hostStatsCh
+			hostRates.Update(hostStats)
 			if err != nil {
 				// just log error, do not fail the whole service
 				bs.l.Errorf("fail to get procfs data %v", err)
@@ -967,7 +986,7 @@ func (bs *BackgroundStorage) RefreshProcfs(ctx context.Context, procfsRefreshInt
 			}
 
 			correlateCoordinatorProcfs(result, bs.SessionStorage, identityBefore)
-			bs.procfsStorage.RegisterProcfsStatWithHostStat(currTime, result, hostStats, procfsGatherer.LastHostsExpected(), procfsGatherer.LastHostsResponded())
+			bs.procfsStorage.RegisterSnapshot(currTime, result, hostStats, bs.clusterCounts(ctx), procfsGatherer.LastHostsExpected(), procfsGatherer.LastHostsResponded())
 			// measure only successful latencies
 			if metrics.AgentMetrics != nil {
 				metrics.AgentMetrics.HandleLatencies.With(map[string]string{"method": "RefreshProcfs"}).Observe(time.Since(currTime).Seconds())
