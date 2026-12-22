@@ -72,3 +72,19 @@ func TestBuildWhereIncludesFilters(t *testing.T) {
 	where, _ = buildWhere(SearchParams{ShowSystem: true})
 	assert.Empty(t, where)
 }
+
+func TestNormalizeSearchParams(t *testing.T) {
+	now := time.Date(2026, 12, 22, 12, 0, 0, 0, time.UTC)
+
+	p := normalizeSearchParams(SearchParams{PageSize: 1000}, now)
+	assert.Equal(t, 1, p.Page)
+	assert.Equal(t, maxPageSize, p.PageSize)
+	assert.Equal(t, now.Add(-defaultSearchWindow), p.From)
+	assert.True(t, p.To.IsZero())
+
+	to := now.Add(-time.Hour)
+	p = normalizeSearchParams(SearchParams{To: to}, now)
+	assert.True(t, p.From.IsZero(), "an explicit bound turns off the default window")
+	assert.Equal(t, to, p.To)
+	assert.Equal(t, defaultPageSize, p.PageSize)
+}

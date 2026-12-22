@@ -23,6 +23,7 @@ import (
 	"errors"
 	"fmt"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/ClickHouse/clickhouse-go/v2/lib/driver"
@@ -37,6 +38,10 @@ const (
 	defaultPageSize = 50
 	maxPageSize     = 200
 
+	// defaultSearchWindow bounds a search that gives no time range, so an API
+	// call without from/to does not scan the whole archive (180 days by TTL).
+	defaultSearchWindow = 24 * time.Hour
+
 	durationExpression = "dateDiff('millisecond', ifNull(start_time, collect_time), ifNull(end_time, collect_time)) / 1000.0"
 
 	// A system user query is hidden from history by default, matching the
@@ -49,7 +54,18 @@ const (
 // is configured.
 type Service struct {
 	cfg config.ClickhouseConfig
+
+	// mu guards conn and table. The ClickHouse driver keeps its own pool and
+	// is safe for concurrent use, so one client serves all requests.
+	mu        sync.Mutex
+	conn      driver.Conn
+	table     string
+	tableTime time.Time
 }
+
+// tableRecheckInterval is how often a standalone statements table is checked
+// again, in case the clustered schema is deployed later.
+const tableRecheckInterval = 5 * time.Minute
 
 // NewService returns a history reader for the first enabled ClickHouse writer
 // target, or nil when no such target is configured.
@@ -233,9 +249,47 @@ const detailSelectColumns = `
   ifNull(total_startup_time, 0) AS total_startup_time,
   ifNull(total_totalcost, 0) AS total_totalcost`
 
-func (s *Service) connect(ctx context.Context) (driver.Conn, error) {
-	cfg := s.cfg
-	return clickhouse.NewClient(ctx, &cfg)
+// connect returns the shared ClickHouse client and the statements table,
+// opening the client on first use. A failed open is not cached, so the next
+// request tries again.
+func (s *Service) connect(ctx context.Context) (driver.Conn, string, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.conn == nil {
+		cfg := s.cfg
+		conn, err := clickhouse.NewClient(ctx, &cfg)
+		if err != nil {
+			return nil, "", fmt.Errorf("open clickhouse: %w", err)
+		}
+		s.conn = conn
+	}
+	final := s.table == s.cfg.Database+".statements"
+	if s.table == "" || (!final && time.Since(s.tableTime) > tableRecheckInterval) {
+		table, err := s.statementsTable(ctx, s.conn)
+		if err != nil {
+			return nil, "", fmt.Errorf("resolve statements table: %w", err)
+		}
+		s.table = table
+		s.tableTime = time.Now()
+	}
+	return s.conn, s.table, nil
+}
+
+// Close releases the shared ClickHouse client.
+func (s *Service) Close() error {
+	if s == nil {
+		return nil
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.conn == nil {
+		return nil
+	}
+	err := s.conn.Close()
+	s.conn = nil
+	s.table = ""
+	s.tableTime = time.Time{}
+	return err
 }
 
 // statementsTable returns the distributed statements table when the archive was
@@ -305,31 +359,32 @@ func buildWhere(p SearchParams) (string, []any) {
 	return "WHERE " + strings.Join(clauses, " AND "), args
 }
 
+// normalizeSearchParams clamps the page values and applies the default time
+// window when p gives neither bound.
+func normalizeSearchParams(p SearchParams, now time.Time) SearchParams {
+	if p.Page < 1 {
+		p.Page = 1
+	}
+	if p.PageSize <= 0 {
+		p.PageSize = defaultPageSize
+	}
+	if p.PageSize > maxPageSize {
+		p.PageSize = maxPageSize
+	}
+	if p.From.IsZero() && p.To.IsZero() {
+		p.From = now.Add(-defaultSearchWindow)
+	}
+	return p
+}
+
 // Search returns a page of archived queries matching p.
 func (s *Service) Search(ctx context.Context, p SearchParams) (*SearchResult, error) {
-	page := p.Page
-	if page < 1 {
-		page = 1
-	}
-	pageSize := p.PageSize
-	if pageSize <= 0 {
-		pageSize = defaultPageSize
-	}
-	if pageSize > maxPageSize {
-		pageSize = maxPageSize
-	}
-	p.Page = page
-	p.PageSize = pageSize
+	p = normalizeSearchParams(p, time.Now())
+	page, pageSize := p.Page, p.PageSize
 
-	conn, err := s.connect(ctx)
+	conn, table, err := s.connect(ctx)
 	if err != nil {
-		return nil, fmt.Errorf("open clickhouse: %w", err)
-	}
-	defer func() { _ = conn.Close() }()
-
-	table, err := s.statementsTable(ctx, conn)
-	if err != nil {
-		return nil, fmt.Errorf("resolve statements table: %w", err)
+		return nil, err
 	}
 	where, args := buildWhere(p)
 
@@ -363,15 +418,9 @@ func (s *Service) Search(ctx context.Context, p SearchParams) (*SearchResult, er
 // Detail returns one archived query identified by its session/query identity
 // and archive collection timestamp.
 func (s *Service) Detail(ctx context.Context, p DetailParams) (*QueryDetail, error) {
-	conn, err := s.connect(ctx)
+	conn, table, err := s.connect(ctx)
 	if err != nil {
-		return nil, fmt.Errorf("open clickhouse: %w", err)
-	}
-	defer func() { _ = conn.Close() }()
-
-	table, err := s.statementsTable(ctx, conn)
-	if err != nil {
-		return nil, fmt.Errorf("resolve statements table: %w", err)
+		return nil, err
 	}
 
 	where := `WHERE sess_id = ? AND tm_id = ? AND ccnt = ? AND collect_time = ? AND toString(query_id) = ? AND toString(plan_id) = ?`
