@@ -387,8 +387,8 @@ func execQueries(log []execCall) []string {
 	return out
 }
 
-func TestApplyMigrations_UpgradeFromV1AppliesOnly0002(t *testing.T) {
-	// A v1 database gets only the 0002 ALTERs and one new meta row with version 2.
+func TestApplyMigrations_UpgradeFromV1SkipsAppliedMigrations(t *testing.T) {
+	// A v1 database gets the later migrations, each with its own meta row.
 	conn := &fakeConn{
 		selectResponses: []selectResponse{
 			metaExistsResp(true),
@@ -431,8 +431,8 @@ func TestApplyMigrations_UpgradeFromV1AppliesOnly0002(t *testing.T) {
 	}
 
 	inserts := findAllExec(conn.execLog, "INSERT INTO cloudberry_command_center._schema_meta")
-	if len(inserts) != 1 {
-		t.Fatalf("got %d meta INSERTs, want 1", len(inserts))
+	if len(inserts) != ExpectedSchemaVersion-1 {
+		t.Fatalf("got %d meta INSERTs, want %d", len(inserts), ExpectedSchemaVersion-1)
 	}
 	if v, ok := conn.execLog[inserts[0]].args[0].(int32); !ok || v != 2 {
 		t.Errorf("meta INSERT version arg = %v, want 2", conn.execLog[inserts[0]].args[0])

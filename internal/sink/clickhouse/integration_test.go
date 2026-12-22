@@ -238,7 +238,7 @@ func TestClickHouseIntegration(t *testing.T) {
 		).Scan(&version); err != nil {
 			t.Fatalf("scan meta version: %v", err)
 		}
-		if version != 2 {
+		if int(version) != ExpectedSchemaVersion {
 			t.Errorf("_schema_meta version = %d, want 2", version)
 		}
 	})
@@ -458,7 +458,7 @@ func countPlanJSONColumns(ctx context.Context, t *testing.T, conn driver.Conn) u
 			"AND name IN ('plan_json', 'analyze_json')")
 }
 
-// TestClickHouseIntegrationSchemaUpgrade upgrades a v1 database to v2 via ApplyMigrations
+// TestClickHouseIntegrationSchemaUpgrade upgrades a v1 database via ApplyMigrations
 // (the --migrate-only path); shares cloudberry_command_center with TestClickHouseIntegration, so no t.Parallel.
 func TestClickHouseIntegrationSchemaUpgrade(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Minute)
@@ -499,10 +499,10 @@ func TestClickHouseIntegrationSchemaUpgrade(t *testing.T) {
 	}
 
 	if err := ApplyMigrations(ctx, conn, MigrateOptions{Retention: Retention{RetentionDays: 60}, AgentVersion: "integration"}); err != nil {
-		t.Fatalf("upgrade to v2: %v", err)
+		t.Fatalf("upgrade: %v", err)
 	}
 
-	t.Run("version advances to 2", func(t *testing.T) {
+	t.Run("version advances", func(t *testing.T) {
 		if v, err := GetCurrentVersion(ctx, conn); err != nil || v != ExpectedSchemaVersion {
 			t.Fatalf("version after upgrade = %d, err = %v, want %d", v, err, ExpectedSchemaVersion)
 		}

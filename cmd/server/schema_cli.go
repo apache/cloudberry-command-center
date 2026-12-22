@@ -175,7 +175,11 @@ func retentionFor(f schemaFlags, deps schemaCLIDeps) clickhouse.Retention {
 }
 
 func retentionFromConfig(cfg *config.ClickhouseConfig) clickhouse.Retention {
-	return clickhouse.Retention{RetentionDays: cfg.RetentionDays}
+	return clickhouse.Retention{
+		RetentionDays:           cfg.RetentionDays,
+		MetricsRetentionDays:    cfg.MetricsRetentionDays,
+		FilesystemRetentionDays: cfg.FilesystemRetentionDays,
+	}
 }
 
 func runDumpSchema(f schemaFlags, deps schemaCLIDeps) int {

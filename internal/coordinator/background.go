@@ -53,6 +53,10 @@ type (
 	segmentMap map[string]*segmentAddr
 
 	BackgroundStorage struct {
+		clusterID string
+		// metricsArchivers is set before the collection loops start.
+		metricsArchivers []*metricsArchiver
+
 		l                  *zap.SugaredLogger
 		SessionStorage     *gp.SessionsStorage
 		AggStorage         *storage.AggregatedStorage
@@ -323,6 +327,7 @@ func (bs *BackgroundStorage) launchArchiveWriters(ctx context.Context,
 		segTargets[i] = make(chan *pbm.SegmentMetricsWrite, fanoutBufferSize(cap(segChan)))
 		bs.startBatchProcessors(ctx, batchConfig, w, queryTargets[i], sessTargets[i], segTargets[i])
 	}
+	bs.launchMetricsArchivers(ctx, writers, writerConfig.WriteTimeout)
 	go fanOut(ctx, sessChan, sessTargets, "sessions", names, stampSessionTmID)
 	go fanOut(ctx, queryChan, queryTargets, "queries", names, stampQueryTmID)
 	go fanOut(ctx, segChan, segTargets, "segments", names, stampSegmentTmID)
@@ -950,6 +955,7 @@ func (bs *BackgroundStorage) RefreshProcfs(ctx context.Context, procfsRefreshInt
 
 	procfsGatherer := NewProcfsGatherStorage(bs.l, bs.statActivityLister)
 	hostRates := storage.NewHostRateTracker(procfsRefreshInterval)
+	var lastFilesystems time.Time
 
 	for {
 		select {
@@ -987,6 +993,7 @@ func (bs *BackgroundStorage) RefreshProcfs(ctx context.Context, procfsRefreshInt
 
 			correlateCoordinatorProcfs(result, bs.SessionStorage, identityBefore)
 			bs.procfsStorage.RegisterSnapshot(currTime, result, hostStats, bs.clusterCounts(ctx), procfsGatherer.LastHostsExpected(), procfsGatherer.LastHostsResponded())
+			lastFilesystems = bs.archiveSnapshot(currTime, lastFilesystems)
 			// measure only successful latencies
 			if metrics.AgentMetrics != nil {
 				metrics.AgentMetrics.HandleLatencies.With(map[string]string{"method": "RefreshProcfs"}).Observe(time.Since(currTime).Seconds())
@@ -1070,6 +1077,7 @@ func InitBG(
 	)
 	backgroundStorage.launchSegmentPullers(ctxI, cfg.SegmentPullThreads, cfg.SegmentConnectTimeoutSec, cfg.SegmentGetTimeoutSec, int(cfg.MaxMessageSize))
 	backgroundStorage.launchArchivers(ctxI, cfg.MinimumQueryDurationSec, cfg.ArchiverConfig.ArciverProcesses, cfg.ClusterID, archChan, queryChan, segMetricsChan, hostname)
+	backgroundStorage.clusterID = cfg.ClusterID
 	err = backgroundStorage.launchArchiveWriters(ctxI, cfg.Writers, queryChan, sessChan, segMetricsChan)
 	if err != nil {
 		return err

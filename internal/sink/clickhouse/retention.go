@@ -29,6 +29,10 @@ import (
 type Retention struct {
 	// RetentionDays covers the sessions, statements and segments tables.
 	RetentionDays int
+	// MetricsRetentionDays covers the host, cluster and resource group metric
+	// tables, FilesystemRetentionDays the filesystem usage table.
+	MetricsRetentionDays    int
+	FilesystemRetentionDays int
 }
 
 func (r Retention) validate() error {
@@ -50,15 +54,29 @@ func (r Retention) tables() []tableRetention {
 		{"sessions_part", r.RetentionDays},
 		{"statements_part", r.RetentionDays},
 		{"segments_part", r.RetentionDays},
+		{TableHostMetrics, r.MetricsRetentionDays},
+		{TableClusterMetrics, r.MetricsRetentionDays},
+		{TableResgroupMetrics, r.MetricsRetentionDays},
+		{TableHostFilesystem, r.FilesystemRetentionDays},
 	}
 }
 
 func (r Retention) templateParams(replicated bool) map[string]any {
 	return map[string]any{
-		"RetentionDays": r.RetentionDays,
-		"Replicated":    replicated,
+		"RetentionDays":           r.RetentionDays,
+		"MetricsRetentionDays":    r.MetricsRetentionDays,
+		"FilesystemRetentionDays": r.FilesystemRetentionDays,
+		"Replicated":              replicated,
 	}
 }
+
+// Tables of the metric history (migration 0003).
+const (
+	TableHostMetrics     = "host_metrics_part"
+	TableClusterMetrics  = "cluster_metrics_part"
+	TableHostFilesystem  = "host_filesystem_part"
+	TableResgroupMetrics = "resgroup_metrics_part"
+)
 
 const (
 	schemaDatabase = "cloudberry_command_center"

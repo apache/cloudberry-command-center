@@ -22,6 +22,8 @@ import (
 	"reflect"
 	"strings"
 	"testing"
+
+	"github.com/apache/cloudberry-command-center/internal/storage"
 )
 
 func TestVerifySchema_Match(t *testing.T) {
@@ -158,6 +160,8 @@ func TestDumpSchema_Replicated(t *testing.T) {
 		"Distributed('{cluster}', cloudberry_command_center, sessions_part",
 		"Distributed('{cluster}', cloudberry_command_center, statements_part",
 		"Distributed('{cluster}', cloudberry_command_center, segments_part",
+		"Distributed('{cluster}', cloudberry_command_center, host_metrics_part",
+		"/clickhouse/tables/{shard}/resgroup_metrics_cdc1",
 	} {
 		if !strings.Contains(repl, want) {
 			t.Errorf("replicated dump missing %q", want)
@@ -168,7 +172,10 @@ func TestDumpSchema_Replicated(t *testing.T) {
 	}
 
 	// Both variants must declare the same set of columns for every table.
-	for _, table := range []string{"sessions_part", "statements_part", "segments_part"} {
+	for _, table := range []string{
+		"sessions_part", "statements_part", "segments_part",
+		TableHostMetrics, TableClusterMetrics, TableHostFilesystem, TableResgroupMetrics,
+	} {
 		stdCols := extractColumns(t, std, table)
 		replCols := extractColumns(t, repl, table)
 		if len(stdCols) == 0 {
@@ -349,5 +356,40 @@ func TestDumpMigration_NoConnRequired(t *testing.T) {
 	}
 	if _, err := DumpMigration(0, 1, DumpOptions{Retention: Retention{RetentionDays: 1}}); err != nil {
 		t.Fatalf("DumpMigration with no connection failed: %v", err)
+	}
+}
+
+func TestDumpSchema_MetricTables(t *testing.T) {
+	out, err := DumpMigration(2, 3, DumpOptions{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for days, want := range map[int]int{30: 3, 400: 1} {
+		if got := strings.Count(out, "TTL "+ttlDays(days)); got != want {
+			t.Errorf("%d tables with a TTL of %d days, want %d", got, days, want)
+		}
+	}
+	if got := strings.Count(out, "PARTITION BY toYYYYMM(collect_time, 'UTC')"); got != 4 {
+		t.Errorf("%d monthly partitioned tables, want 4", got)
+	}
+	// Every metric the writer inserts has a column.
+	for table, defs := range map[string][]storage.MetricDef{
+		TableHostMetrics:    storage.HostMetrics,
+		TableClusterMetrics: storage.ClusterCounts,
+	} {
+		columns := strings.Join(extractColumns(t, out, table), "\n") + "\n"
+		for _, def := range defs {
+			if !strings.Contains(columns, def.Column+" Nullable(Float64)") {
+				t.Errorf("%s has no column %s", table, def.Column)
+			}
+		}
+	}
+
+	custom, err := DumpMigration(2, 3, DumpOptions{Retention: Retention{MetricsRetentionDays: 90, FilesystemRetentionDays: 800}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Count(custom, ttlDays(90)) != 3 || strings.Count(custom, ttlDays(800)) != 1 {
+		t.Error("configured retention is not used for new tables")
 	}
 }
