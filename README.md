@@ -405,9 +405,7 @@ sessions unless the rule sets `include_superusers: true`. Every enforced action
 (success or failure) is written to the admin Audit Log as user
 `workload-rule:<id>`. The first slice does not include CPU/memory/planner-cost
 conditions, query-tag scope, or editing rules in the UI.
-### ClickHouse archiving
-### ClickHouse archiving
-### ClickHouse archiving
+
 ### ClickHouse archiving
 
 The coordinator can archive telemetry to ClickHouse in addition to (or alongside) the file writer. Add a `clickhouse` entry to `writers.targets` and the top-level `clickhouse:` block for schema management. The ClickHouse password may be supplied out of the config file via the `CLOUDBERRY_COMMAND_CENTER_CH_PASSWORD` environment variable. See [Historical stats flow](docs/historical-stats-flow.md) for a full example and the schema layout.
