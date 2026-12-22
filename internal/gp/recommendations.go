@@ -105,13 +105,14 @@ type recAOHiddenRow struct {
 }
 
 // recTableStatsQ reads dead tuples and changes since the last analyze from
-// pg_stat_all_tables. TODO: on Cloudberry this view only has the
-// coordinator's counters; rows of distributed tables live on the segments,
-// so n_dead_tup and n_mod_since_analyze are mostly zero here and the VACUUM /
-// ANALYZE checks lean on bloat and never-analyzed signals. Switch to a
-// cluster-wide aggregate (for example gp_stat_all_tables_summary, if the
-// target Cloudberry 2.x release ships it) once its availability has been
-// checked on a real cluster.
+// pg_stat_all_tables. On Cloudberry this view has only the coordinator's
+// counters. Rows of distributed tables live on the segments, so n_dead_tup
+// and n_mod_since_analyze are mostly zero here, and the VACUUM / ANALYZE
+// checks rely on bloat and never-analyzed signals instead.
+//
+// Checked on Cloudberry 2.2.0: there is no gp_stat_all_tables_summary view,
+// and gp_dist_random('pg_stat_all_tables') fails because the argument is a
+// view. Switch to a cluster-wide source if a later release adds one.
 const recTableStatsQ = `
 SELECT c.oid AS oid,
        n.nspname AS schema_name,
