@@ -276,7 +276,7 @@ Service for terminating sessions/queries and moving a query to a resource group.
 | RPC | Request | Response | Description |
 |-----|---------|----------|-------------|
 | **MoveQueryToResourceGroup** | `MoveQueryToResourceGroupRequest` | `google.protobuf.Empty` | Move the given query to the specified resource group. |
-| **TerminateQuery** | `TerminateQueryRequest` | `TerminateResponse` | Terminate a query by query key. |
+| **TerminateQuery** | `TerminateQueryRequest` | `TerminateResponse` | Cancel a running query by query key. Returns `FailedPrecondition`, and sends no signal, when that query is no longer the one its session runs. |
 | **TerminateSession** | `TerminateSessionRequest` | `TerminateResponse` | Terminate a session by session key. |
 
 ### Request/response types
@@ -922,6 +922,12 @@ Single-session termination and query cancellation return gRPC `NotFound` (HTTP 4
 when the database lookup finds no session. Bulk termination also returns `NotFound`
 when no sessions match the filters. A session that disappears after bulk selection
 is reported as a per-session error, alongside the other bulk results.
+
+Query cancellation checks `ccnt`. When the query has already ended, or the session
+runs another one, the call returns gRPC `FailedPrecondition` (HTTP 409) and cancels
+nothing. Refresh the list before trying again. Utility statements are not reported
+by default (`gpsc.enable_utility`), so they can only be stopped by terminating the
+session.
 
 ### Static Assets
 

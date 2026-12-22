@@ -38,6 +38,7 @@ import {
   terminateQuery,
   type QueryDesc,
 } from "../api/client";
+import { reportCancelError } from "../cancelQuery";
 import ErrorAlert from "../components/ErrorAlert";
 import SessionStateBadge from "../components/SessionStateBadge";
 import QueryStatusBadge from "../components/QueryStatusBadge";
@@ -95,7 +96,7 @@ export default function SessionDetailPage() {
           message.success("Cancel request sent");
           refresh();
         } catch (err) {
-          message.error(`Failed: ${err instanceof Error ? err.message : String(err)}`);
+          reportCancelError(err, refresh, message);
         }
       },
     });
