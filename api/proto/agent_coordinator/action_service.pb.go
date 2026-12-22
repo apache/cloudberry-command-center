@@ -141,8 +141,12 @@ func (x *MoveQueryToResourceGroupRequest) GetResourceGroupName() string {
 }
 
 type TerminateQueryRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	QueryKey      *common.QueryKey       `protobuf:"bytes,1,opt,name=query_key,json=queryKey,proto3" json:"query_key,omitempty"`
+	state    protoimpl.MessageState `protogen:"open.v1"`
+	QueryKey *common.QueryKey       `protobuf:"bytes,1,opt,name=query_key,json=queryKey,proto3" json:"query_key,omitempty"`
+	// Why, and who asked. Optional; shown to the session's client as
+	// "CC <requested_by>: <reason>", cut to 127 bytes.
+	Reason        string `protobuf:"bytes,2,opt,name=reason,proto3" json:"reason,omitempty"`
+	RequestedBy   string `protobuf:"bytes,3,opt,name=requested_by,json=requestedBy,proto3" json:"requested_by,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -182,6 +186,20 @@ func (x *TerminateQueryRequest) GetQueryKey() *common.QueryKey {
 		return x.QueryKey
 	}
 	return nil
+}
+
+func (x *TerminateQueryRequest) GetReason() string {
+	if x != nil {
+		return x.Reason
+	}
+	return ""
+}
+
+func (x *TerminateQueryRequest) GetRequestedBy() string {
+	if x != nil {
+		return x.RequestedBy
+	}
+	return ""
 }
 
 type TerminateResponse struct {
@@ -281,8 +299,12 @@ func (x *TerminateResponses) GetTerminateResponse() []*TerminateResponse {
 }
 
 type TerminateSessionRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	SessionKey    *common.SessionKey     `protobuf:"bytes,1,opt,name=session_key,json=sessionKey,proto3" json:"session_key,omitempty"`
+	state      protoimpl.MessageState `protogen:"open.v1"`
+	SessionKey *common.SessionKey     `protobuf:"bytes,1,opt,name=session_key,json=sessionKey,proto3" json:"session_key,omitempty"`
+	// Why, and who asked. Optional; shown to the session's client as
+	// "CC <requested_by>: <reason>", cut to 127 bytes.
+	Reason        string `protobuf:"bytes,2,opt,name=reason,proto3" json:"reason,omitempty"`
+	RequestedBy   string `protobuf:"bytes,3,opt,name=requested_by,json=requestedBy,proto3" json:"requested_by,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -324,11 +346,29 @@ func (x *TerminateSessionRequest) GetSessionKey() *common.SessionKey {
 	return nil
 }
 
+func (x *TerminateSessionRequest) GetReason() string {
+	if x != nil {
+		return x.Reason
+	}
+	return ""
+}
+
+func (x *TerminateSessionRequest) GetRequestedBy() string {
+	if x != nil {
+		return x.RequestedBy
+	}
+	return ""
+}
+
 type TerminateSessionsRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Database      string                 `protobuf:"bytes,1,opt,name=database,proto3" json:"database,omitempty"`
-	Username      string                 `protobuf:"bytes,2,opt,name=username,proto3" json:"username,omitempty"`
-	QueryId       uint64                 `protobuf:"varint,3,opt,name=query_id,json=queryId,proto3" json:"query_id,omitempty"`
+	state    protoimpl.MessageState `protogen:"open.v1"`
+	Database string                 `protobuf:"bytes,1,opt,name=database,proto3" json:"database,omitempty"`
+	Username string                 `protobuf:"bytes,2,opt,name=username,proto3" json:"username,omitempty"`
+	QueryId  uint64                 `protobuf:"varint,3,opt,name=query_id,json=queryId,proto3" json:"query_id,omitempty"`
+	// Why, and who asked. Optional; shown to the session's client as
+	// "CC <requested_by>: <reason>", cut to 127 bytes.
+	Reason        string `protobuf:"bytes,4,opt,name=reason,proto3" json:"reason,omitempty"`
+	RequestedBy   string `protobuf:"bytes,5,opt,name=requested_by,json=requestedBy,proto3" json:"requested_by,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -384,6 +424,20 @@ func (x *TerminateSessionsRequest) GetQueryId() uint64 {
 	return 0
 }
 
+func (x *TerminateSessionsRequest) GetReason() string {
+	if x != nil {
+		return x.Reason
+	}
+	return ""
+}
+
+func (x *TerminateSessionsRequest) GetRequestedBy() string {
+	if x != nil {
+		return x.RequestedBy
+	}
+	return ""
+}
+
 var File_api_proto_agent_coordinator_action_service_proto protoreflect.FileDescriptor
 
 const file_api_proto_agent_coordinator_action_service_proto_rawDesc = "" +
@@ -391,23 +445,29 @@ const file_api_proto_agent_coordinator_action_service_proto_rawDesc = "" +
 	"0api/proto/agent_coordinator/action_service.proto\x12\"apache.cloudberry.commandcenter.v1\x1a\x1bgoogle/protobuf/empty.proto\x1a\x1eapi/proto/common/metrics.proto\x1a\x1eapi/proto/common/session.proto\"\x9c\x01\n" +
 	"\x1fMoveQueryToResourceGroupRequest\x12I\n" +
 	"\tquery_key\x18\x01 \x01(\v2,.apache.cloudberry.commandcenter.v1.QueryKeyR\bqueryKey\x12.\n" +
-	"\x13resource_group_name\x18\x02 \x01(\tR\x11resourceGroupName\"b\n" +
+	"\x13resource_group_name\x18\x02 \x01(\tR\x11resourceGroupName\"\x9d\x01\n" +
 	"\x15TerminateQueryRequest\x12I\n" +
-	"\tquery_key\x18\x01 \x01(\v2,.apache.cloudberry.commandcenter.v1.QueryKeyR\bqueryKey\"\x96\x01\n" +
+	"\tquery_key\x18\x01 \x01(\v2,.apache.cloudberry.commandcenter.v1.QueryKeyR\bqueryKey\x12\x16\n" +
+	"\x06reason\x18\x02 \x01(\tR\x06reason\x12!\n" +
+	"\frequested_by\x18\x03 \x01(\tR\vrequestedBy\"\x96\x01\n" +
 	"\x11TerminateResponse\x12`\n" +
 	"\vstatus_code\x18\x01 \x01(\x0e2?.apache.cloudberry.commandcenter.v1.TerminateResponseStatusCodeR\n" +
 	"statusCode\x12\x1f\n" +
 	"\vstatus_text\x18\x02 \x01(\tR\n" +
 	"statusText\"z\n" +
 	"\x12TerminateResponses\x12d\n" +
-	"\x12terminate_response\x18\x01 \x03(\v25.apache.cloudberry.commandcenter.v1.TerminateResponseR\x11terminateResponse\"j\n" +
+	"\x12terminate_response\x18\x01 \x03(\v25.apache.cloudberry.commandcenter.v1.TerminateResponseR\x11terminateResponse\"\xa5\x01\n" +
 	"\x17TerminateSessionRequest\x12O\n" +
 	"\vsession_key\x18\x01 \x01(\v2..apache.cloudberry.commandcenter.v1.SessionKeyR\n" +
-	"sessionKey\"m\n" +
+	"sessionKey\x12\x16\n" +
+	"\x06reason\x18\x02 \x01(\tR\x06reason\x12!\n" +
+	"\frequested_by\x18\x03 \x01(\tR\vrequestedBy\"\xa8\x01\n" +
 	"\x18TerminateSessionsRequest\x12\x1a\n" +
 	"\bdatabase\x18\x01 \x01(\tR\bdatabase\x12\x1a\n" +
 	"\busername\x18\x02 \x01(\tR\busername\x12\x19\n" +
-	"\bquery_id\x18\x03 \x01(\x04R\aqueryId*\xa3\x01\n" +
+	"\bquery_id\x18\x03 \x01(\x04R\aqueryId\x12\x16\n" +
+	"\x06reason\x18\x04 \x01(\tR\x06reason\x12!\n" +
+	"\frequested_by\x18\x05 \x01(\tR\vrequestedBy*\xa3\x01\n" +
 	"\x1bTerminateResponseStatusCode\x12.\n" +
 	"*TERMINATE_RESPONSE_STATUS_CODE_UNSPECIFIED\x10\x00\x12*\n" +
 	"&TERMINATE_RESPONSE_STATUS_CODE_SUCCESS\x10\x01\x12(\n" +

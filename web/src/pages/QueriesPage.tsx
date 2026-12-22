@@ -20,16 +20,19 @@ import { useResourceManager } from "../hooks/useResourceManager";
 import ResourceManagerNotice from "../components/ResourceManagerNotice";
 import { useState, useCallback, useEffect } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
-import { Table, Card, Typography, Button, Space, Input, Modal, message, Tabs, Tooltip } from "antd";
+import { Table, Card, Typography, Button, Space, Input, message, Tabs, Tooltip } from "antd";
 import { ReloadOutlined, StopOutlined } from "@ant-design/icons";
 import { useApi } from "../hooks/useApi";
 import {
   getQueries,
+  terminateQueries,
   terminateQuery,
+  MAX_BATCH_CANCEL,
   type QueryInfo,
   type GetQueriesParams,
 } from "../api/client";
-import { reportCancelError } from "../cancelQuery";
+import { reportCancelError, summarizeCancelResults } from "../cancelQuery";
+import { confirmWithReason } from "../components/confirmWithReason";
 import ErrorAlert from "../components/ErrorAlert";
 import QueryStatusBadge from "../components/QueryStatusBadge";
 import QueryHistoryTab from "./QueryHistoryTab";
@@ -37,6 +40,10 @@ import { useCan } from "../hooks/useCan";
 
 const { Title, Text } = Typography;
 const { Search } = Input;
+
+function queryRowKey(query: QueryInfo): string {
+  return `${query.queryKey?.ssid ?? 0}-${query.queryKey?.ccnt ?? 0}`;
+}
 
 function isRunningQuery(status: string): boolean {
   return status === "QUERY_STATUS_SUBMIT" ||
@@ -53,6 +60,7 @@ function RunningQueriesPage() {
   });
   const [filterUser, setFilterUser] = useState("");
   const [filterDatabase, setFilterDatabase] = useState("");
+  const [selectedKeys, setSelectedKeys] = useState<string[]>([]);
   const [page, setPage] = useState(1);
   const [pageTokens, setPageTokens] = useState<Record<number, string>>({ 1: "" });
 
@@ -84,19 +92,50 @@ function RunningQueriesPage() {
   }, [data?.nextPageToken, page]);
 
   const handleTerminate = (ssid: number, ccnt: number) => {
-    Modal.confirm({
+    confirmWithReason({
       title: "Cancel query",
       content: `Cancel query ${ssid}/${ccnt}? The query stops; the session stays connected.`,
       okText: "Cancel query",
       cancelText: "Keep running",
-      okType: "danger",
-      onOk: async () => {
+      onOk: async (reason) => {
         try {
-          await terminateQuery(ssid, ccnt);
+          await terminateQuery(ssid, ccnt, reason);
           message.success("Cancel request sent");
           refresh();
         } catch (err) {
           reportCancelError(err, refresh, message);
+        }
+      },
+    });
+  };
+
+  // Only rows on screen count as selected, so a query that ended or moved to
+  // another page is never cancelled unseen.
+  const selectedQueries = (data?.queries ?? []).filter(
+    (query) => query.queryKey && isRunningQuery(query.status) && selectedKeys.includes(queryRowKey(query)),
+  );
+
+  const handleTerminateSelected = () => {
+    const keys = selectedQueries.flatMap((query) =>
+      query.queryKey ? [{ ssid: query.queryKey.ssid, ccnt: query.queryKey.ccnt }] : [],
+    );
+    confirmWithReason({
+      title: `Cancel ${keys.length} ${keys.length === 1 ? "query" : "queries"}`,
+      content: "The selected queries stop; their sessions stay connected.",
+      okText: "Cancel selected",
+      cancelText: "Keep running",
+      onOk: async (reason) => {
+        try {
+          const summary = summarizeCancelResults((await terminateQueries(keys, reason)).results);
+          if (summary.ok) {
+            message.success(summary.text);
+          } else {
+            message.warning(summary.text);
+          }
+          setSelectedKeys([]);
+          refresh();
+        } catch (err) {
+          message.error(`Failed: ${err instanceof Error ? err.message : String(err)}`);
         }
       },
     });
@@ -225,6 +264,16 @@ function RunningQueriesPage() {
           <Button icon={<ReloadOutlined />} onClick={refresh}>
             Refresh
           </Button>
+          {canOperate && (
+            <Button
+              danger
+              icon={<StopOutlined />}
+              disabled={selectedQueries.length === 0 || selectedQueries.length > MAX_BATCH_CANCEL}
+              onClick={handleTerminateSelected}
+            >
+              Cancel selected{selectedQueries.length > 0 ? ` (${selectedQueries.length})` : ""}
+            </Button>
+          )}
         </Space>
       </Card>
 
@@ -233,7 +282,12 @@ function RunningQueriesPage() {
           loading={loading}
           dataSource={data?.queries ?? []}
           columns={canOperate ? columns : columns.filter((column) => column.key !== "actions")}
-          rowKey={(r) => `${r.queryKey?.ssid ?? 0}-${r.queryKey?.ccnt ?? 0}`}
+          rowKey={queryRowKey}
+          rowSelection={canOperate ? {
+            selectedRowKeys: selectedQueries.map(queryRowKey),
+            onChange: (keys) => setSelectedKeys(keys.map(String)),
+            getCheckboxProps: (query) => ({ disabled: !query.queryKey || !isRunningQuery(query.status) }),
+          } : undefined}
           size="small"
           pagination={{
             current: page,

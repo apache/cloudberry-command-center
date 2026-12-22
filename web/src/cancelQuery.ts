@@ -17,6 +17,7 @@
  */
 
 import { ApiError } from "./api/http";
+import type { CancelQueryResult } from "./api/types";
 
 /** The part of antd's `message` that is used here. */
 export interface Notifier {
@@ -36,4 +37,18 @@ export function reportCancelError(err: unknown, refresh: () => void, notify: Not
     return;
   }
   notify.error(`Failed: ${err instanceof Error ? err.message : String(err)}`);
+}
+
+/** Describe the outcome of a batch cancel in one line. */
+export function summarizeCancelResults(results: CancelQueryResult[]): { ok: boolean; text: string } {
+  const count = (status: CancelQueryResult["status"]) =>
+    results.filter((result) => result.status === status).length;
+  const parts = [`${count("cancelled")} cancelled`];
+  if (count("changed")) parts.push(`${count("changed")} already ended or changed`);
+  if (count("not_found")) parts.push(`${count("not_found")} without a session`);
+  if (count("failed")) {
+    const first = results.find((result) => result.status === "failed" && result.message);
+    parts.push(`${count("failed")} failed${first ? ` (${first.message})` : ""}`);
+  }
+  return { ok: count("cancelled") === results.length, text: parts.join(", ") };
 }

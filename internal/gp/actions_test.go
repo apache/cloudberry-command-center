@@ -148,33 +148,36 @@ func TestCancelQueryMatchesOnlyTheSeenStatement(t *testing.T) {
 	require.Equal(t, SessionBackend{Pid: 100, QueryStart: &start}, backend)
 
 	fake.columns, fake.rows = []string{"Result"}, [][]driver.Value{{true}}
-	require.NoError(t, CancelQuery(context.Background(), 7, backend))
-	require.Contains(t, fake.query, "query_start IS NOT DISTINCT FROM CAST($3 AS timestamptz)")
-	require.Len(t, fake.args, 3)
-	require.Equal(t, int64(7), fake.args[0].Value)
-	require.Equal(t, int64(100), fake.args[1].Value)
-	require.Equal(t, start, fake.args[2].Value)
+	require.NoError(t, CancelQuery(context.Background(), 7, backend, "it's over"))
+	require.Contains(t, fake.query, "query_start IS NOT DISTINCT FROM CAST($4 AS timestamptz)")
+	require.Contains(t, fake.query, "pg_cancel_backend(pid, CAST($1 AS text))")
+	require.Len(t, fake.args, 4)
+	require.Equal(t, "it's over", fake.args[0].Value)
+	require.Equal(t, int64(7), fake.args[1].Value)
+	require.Equal(t, int64(100), fake.args[2].Value)
+	require.Equal(t, start, fake.args[3].Value)
 
 	// The session moved on: the guard matches no row.
 	fake.rows = nil
-	require.ErrorIs(t, CancelQuery(context.Background(), 7, backend), ErrQueryChanged)
+	require.ErrorIs(t, CancelQuery(context.Background(), 7, backend, "it's over"), ErrQueryChanged)
 
 	// A hidden query_start is sent as NULL.
 	fake.rows = [][]driver.Value{{true}}
-	require.NoError(t, CancelQuery(context.Background(), 7, SessionBackend{Pid: 100}))
-	require.Nil(t, fake.args[2].Value)
+	require.NoError(t, CancelQuery(context.Background(), 7, SessionBackend{Pid: 100}, "x"))
+	require.Nil(t, fake.args[3].Value)
 }
 
 func TestTerminateSessionHasNoQueryGuard(t *testing.T) {
 	fake := &fakeCoordinator{columns: []string{"Result"}, rows: [][]driver.Value{{true}}}
 	useFakeCoordinator(t, fake)
-	require.NoError(t, TerminateSession(context.Background(), 7))
-	require.Contains(t, fake.query, "pg_terminate_backend")
+	require.NoError(t, TerminateSession(context.Background(), 7, "it's over"))
+	require.Contains(t, fake.query, "pg_terminate_backend(pid, CAST($1 AS text))")
+	require.Equal(t, "it's over", fake.args[0].Value)
 	require.NotContains(t, fake.query, "query_start")
-	require.Len(t, fake.args, 1)
+	require.Len(t, fake.args, 2)
 
 	fake.rows = nil
-	require.ErrorIs(t, TerminateSession(context.Background(), 7), ErrSessionNotFound)
+	require.ErrorIs(t, TerminateSession(context.Background(), 7, "it's over"), ErrSessionNotFound)
 	_, err := GetSessionBackend(context.Background(), 7)
 	require.ErrorIs(t, err, ErrSessionNotFound)
 }

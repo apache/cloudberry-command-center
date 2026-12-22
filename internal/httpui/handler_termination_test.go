@@ -56,7 +56,7 @@ func TestSingleTerminationMissingSessionReturns404(t *testing.T) {
 		SessionBackend: func(_ context.Context, ssid int) (gp.SessionBackend, error) {
 			return gp.SessionBackend{}, fmt.Errorf("%w: %d", gp.ErrSessionNotFound, ssid)
 		},
-		TerminateBackend: func(_ context.Context, ssid int) error {
+		TerminateBackend: func(_ context.Context, ssid int, _ string) error {
 			return fmt.Errorf("%w: %d", gp.ErrSessionNotFound, ssid)
 		},
 	}
@@ -81,7 +81,7 @@ func TestTerminateQueryNotRunningReturns409(t *testing.T) {
 		SessionBackend: func(context.Context, int) (gp.SessionBackend, error) {
 			return gp.SessionBackend{Pid: 100}, nil
 		},
-		CancelBackend: func(context.Context, int, gp.SessionBackend) error {
+		CancelBackend: func(context.Context, int, gp.SessionBackend, string) error {
 			t.Error("no signal may be sent")
 			return nil
 		},

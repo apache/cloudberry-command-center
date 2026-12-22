@@ -43,7 +43,7 @@ const (
 	// session's activity, so both conditions accept NULL.
 	cancelQuery = `
 	SELECT
-		pg_cancel_backend(pid, 'cancelled by admin from console') as "Result"
+		pg_cancel_backend(pid, CAST(:message AS text)) as "Result"
 	FROM
 		pg_stat_activity
 	WHERE
@@ -55,7 +55,7 @@ const (
 
 	killQuery = `
 	SELECT
-    	pg_terminate_backend(pid, 'cancelled by admin from console') as "Result"
+    	pg_terminate_backend(pid, CAST(:message AS text)) as "Result"
 	FROM
     	pg_stat_activity
 	WHERE
@@ -124,18 +124,21 @@ func GetSessionBackend(ctx context.Context, ssid int) (SessionBackend, error) {
 
 // CancelQuery cancels the statement described by backend. It returns
 // ErrQueryChanged, without sending a signal, when the session has finished
-// that statement or started another one.
-func CancelQuery(ctx context.Context, ssid int, backend SessionBackend) error {
+// that statement or started another one. message is shown to the session's
+// client; see SignalMessage.
+func CancelQuery(ctx context.Context, ssid int, backend SessionBackend, message string) error {
 	return signalBackends(ctx, cancelQuery, map[string]interface{}{
 		"ssid":        ssid,
 		"pid":         backend.Pid,
 		"query_start": backend.QueryStart,
+		"message":     message,
 	}, ErrQueryChanged, fmt.Errorf("try to cancel queries for session %d but failed", ssid))
 }
 
 // TerminateSession terminates every backend of the session, whatever it runs.
-func TerminateSession(ctx context.Context, ssid int) error {
-	return signalBackends(ctx, killQuery, map[string]interface{}{"ssid": ssid},
+// message is shown to the session's client; see SignalMessage.
+func TerminateSession(ctx context.Context, ssid int, message string) error {
+	return signalBackends(ctx, killQuery, map[string]interface{}{"ssid": ssid, "message": message},
 		fmt.Errorf("%w: %d", ErrSessionNotFound, ssid),
 		fmt.Errorf("fail to terminate session %d after waiting 30 seconds", ssid))
 }
