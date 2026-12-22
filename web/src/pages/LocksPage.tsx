@@ -47,6 +47,7 @@ import {
   type LockDetail,
   type LockTreeNode,
 } from "../api/client";
+import { reportCancelError } from "../cancelQuery";
 import ErrorAlert from "../components/ErrorAlert";
 import SessionStateBadge from "../components/SessionStateBadge";
 import { useCan } from "../hooks/useCan";
@@ -172,7 +173,7 @@ export default function LocksPage() {
           message.success("Query cancelled");
           refresh();
         } catch (err) {
-          message.error(`Failed: ${err instanceof Error ? err.message : String(err)}`);
+          reportCancelError(err, refresh, message);
         }
       },
     });

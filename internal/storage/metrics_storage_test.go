@@ -398,3 +398,24 @@ func TestGetQueriesStartTime_ExcludesZeroQueryStart(t *testing.T) {
 
 	assert.Empty(t, s.GetQueriesStartTime())
 }
+
+func TestIsCurrentQuery_SegmentEventsOnCoordinatorHost(t *testing.T) {
+	s := NewRunningQueriesStorage()
+	store := func(ccnt, segindex int32, level int64, status pbc.QueryStatus) {
+		t.Helper()
+		_, err := s.StoreInfoInStorage(
+			NewQueryKey(&pbc.QueryKey{Ssid: 1, Ccnt: ccnt}, &pbc.SegmentKey{Segindex: segindex}, MainSliceId),
+			int32(status), MeasuredQueryTimes{}, &pbc.QueryInfo{},
+			&pbc.AdditionalQueryInfo{NestedLevel: level}, &pbc.GPMetrics{})
+		assert.NoError(t, err)
+	}
+	// A function call (ccnt 5) runs an INSERT (ccnt 6). The segment reports
+	// the INSERT with level 0 and finishes its part first.
+	store(5, -1, 0, pbc.QueryStatus_QUERY_STATUS_START)
+	store(6, -1, 1, pbc.QueryStatus_QUERY_STATUS_START)
+	store(6, 0, 0, pbc.QueryStatus_QUERY_STATUS_DONE)
+
+	assert.True(t, s.IsCurrentQuery(QueryKey{Ssid: 1, Ccnt: 5}))
+	assert.True(t, s.IsCurrentQuery(QueryKey{Ssid: 1, Ccnt: 6}))
+	assert.False(t, s.IsCurrentQuery(QueryKey{Ssid: 2, Ccnt: 5}))
+}

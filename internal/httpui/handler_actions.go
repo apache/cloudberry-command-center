@@ -163,6 +163,10 @@ func (s *Server) handleTerminateQuery(w http.ResponseWriter, r *http.Request) {
 			writeJSONError(w, http.StatusNotFound, status.Convert(err).Message())
 			return
 		}
+		if status.Code(err) == codes.FailedPrecondition {
+			writeJSONError(w, http.StatusConflict, status.Convert(err).Message())
+			return
+		}
 		writeJSONError(w, http.StatusInternalServerError, fmt.Sprintf("error: %v", err))
 		return
 	}

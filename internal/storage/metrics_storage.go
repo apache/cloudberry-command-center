@@ -465,6 +465,57 @@ func (s *RunningQueriesStorage) GetQuery(key QueryKey) (*RunningQuery, bool) {
 	return val, ok
 }
 
+// IsCurrentQuery reports whether the query is running and belongs to the
+// statement its session runs now. A query nested in a function and the query
+// that called the function are both current.
+//
+// The status alone is not enough: the collector drops events when the agent is
+// busy, so a finished query can keep a running status. A newer top-level query
+// in the same session proves that the older one is over.
+func (s *RunningQueriesStorage) IsCurrentQuery(key QueryKey) bool {
+	s.mx.RLock()
+	defer s.mx.RUnlock()
+	rQ, ok := s.runningQueries[key]
+	if !ok || !rQ.runningOnCoordinator() {
+		return false
+	}
+	for other, val := range s.runningQueries {
+		if other.Ssid != key.Ssid || other.Ccnt <= key.Ccnt {
+			continue
+		}
+		val.QueryLock.RLock()
+		nested := val.NestedLevel > 0
+		val.QueryLock.RUnlock()
+		if !nested {
+			return false
+		}
+	}
+	return true
+}
+
+func (rQ *RunningQuery) runningOnCoordinator() bool {
+	rQ.QueryLock.RLock()
+	defer rQ.QueryLock.RUnlock()
+	running := false
+	for node, data := range rQ.QueriesData {
+		if node.SKey.Segindex != -1 {
+			continue
+		}
+		data.QueryDataLock.RLock()
+		status := pbc.QueryStatus(data.CurrentStatus)
+		data.QueryDataLock.RUnlock()
+		switch status {
+		case pbc.QueryStatus_QUERY_STATUS_SUBMIT,
+			pbc.QueryStatus_QUERY_STATUS_START,
+			pbc.QueryStatus_QUERY_STATUS_CANCELLING:
+			running = true
+		default:
+			return false
+		}
+	}
+	return running
+}
+
 func (s *RunningQueriesStorage) ClearRunningQueries() {
 	s.mx.Lock()
 	defer s.mx.Unlock()
@@ -530,7 +581,11 @@ func (s *RunningQueriesStorage) StoreInfoInStorage(
 
 	if addInfo != nil && (nKey.SliceID == MainSliceId || nKey.SliceID == UnsetSliceId) {
 		rQ.QueryLock.Lock()
-		rQ.NestedLevel = addInfo.GetNestedLevel()
+		// A segment on the coordinator host reports here too, always with
+		// level 0. It must not replace the level the coordinator reported.
+		if nKey.SKey.Segindex == -1 || rQ.NestedLevel == -1 {
+			rQ.NestedLevel = addInfo.GetNestedLevel()
+		}
 		rQ.QueryLock.Unlock()
 	}
 

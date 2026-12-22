@@ -31,6 +31,7 @@ import (
 	pbc "github.com/apache/cloudberry-command-center/api/proto/common"
 	"github.com/apache/cloudberry-command-center/internal/coordinator"
 	"github.com/apache/cloudberry-command-center/internal/gp"
+	"github.com/apache/cloudberry-command-center/internal/storage"
 	"go.uber.org/zap"
 )
 
@@ -42,20 +43,56 @@ type ActionsServer struct {
 
 	BackgroundStorage *coordinator.BackgroundStorage
 
-	// CancelBackend cancels the queries of a session, or terminates it when
-	// kill is true. Nil means gp.CancelQuery; tests replace it.
-	CancelBackend func(ctx context.Context, ssid int, kill bool) error
+	// SessionBackend reads what a session runs now, CancelBackend cancels
+	// exactly that statement, and TerminateBackend terminates the session.
+	// Nil means the functions in package gp; tests replace them.
+	SessionBackend   func(ctx context.Context, ssid int) (gp.SessionBackend, error)
+	CancelBackend    func(ctx context.Context, ssid int, backend gp.SessionBackend) error
+	TerminateBackend func(ctx context.Context, ssid int) error
 
 	// ResourceManager returns the cluster's gp_resource_manager mode. Nil
 	// means gp.GetResourceManager; tests replace it.
 	ResourceManager func(ctx context.Context) (string, error)
 }
 
-func (s *ActionsServer) cancelBackend(ctx context.Context, ssid int, kill bool) error {
-	if s.CancelBackend != nil {
-		return s.CancelBackend(ctx, ssid, kill)
+func (s *ActionsServer) sessionBackend(ctx context.Context, ssid int) (gp.SessionBackend, error) {
+	if s.SessionBackend != nil {
+		return s.SessionBackend(ctx, ssid)
 	}
-	return gp.CancelQuery(ctx, ssid, kill)
+	return gp.GetSessionBackend(ctx, ssid)
+}
+
+func (s *ActionsServer) cancelBackend(ctx context.Context, ssid int, backend gp.SessionBackend) error {
+	if s.CancelBackend != nil {
+		return s.CancelBackend(ctx, ssid, backend)
+	}
+	return gp.CancelQuery(ctx, ssid, backend)
+}
+
+func (s *ActionsServer) terminateBackend(ctx context.Context, ssid int) error {
+	if s.TerminateBackend != nil {
+		return s.TerminateBackend(ctx, ssid)
+	}
+	return gp.TerminateSession(ctx, ssid)
+}
+
+// cancelRunningQuery cancels the query with the given key, and only that one.
+//
+// pg_cancel_backend works on a process, not on a query, and pg_stat_activity
+// has no ccnt. So first read which statement the process runs, then check that
+// the collector still reports the requested query as the current one, then
+// signal only if the process still runs the statement read in the first step.
+// The order matters: a statement that starts after the read has another
+// query_start, so the database does not match it.
+func (s *ActionsServer) cancelRunningQuery(ctx context.Context, key storage.QueryKey) error {
+	backend, err := s.sessionBackend(ctx, int(key.Ssid))
+	if err != nil {
+		return err
+	}
+	if !s.BackgroundStorage.RQStorage.IsCurrentQuery(key) {
+		return gp.ErrQueryChanged
+	}
+	return s.cancelBackend(ctx, int(key.Ssid), backend)
 }
 
 func (s *ActionsServer) resourceManager(ctx context.Context) (string, error) {
@@ -117,13 +154,21 @@ func (s *ActionsServer) TerminateQuery(ctx context.Context, in *pbm.TerminateQue
 	if in.GetQueryKey() == nil {
 		return nil, fmt.Errorf("cannot cancel empty query")
 	}
+	if s.BackgroundStorage == nil || s.BackgroundStorage.RQStorage == nil {
+		return nil, fmt.Errorf("query storage is not initialized")
+	}
+	key := storage.QueryKey{Ssid: in.GetQueryKey().GetSsid(), Ccnt: in.GetQueryKey().GetCcnt()}
 	start := time.Now()
 	response = &pbm.TerminateResponse{
 		StatusCode: pbm.TerminateResponseStatusCode_TERMINATE_RESPONSE_STATUS_CODE_SUCCESS,
 		StatusText: "",
 	}
-	err = s.cancelBackend(ctx, int(in.GetQueryKey().Ssid), false)
+	err = s.cancelRunningQuery(ctx, key)
 	if err != nil {
+		if errors.Is(err, gp.ErrQueryChanged) {
+			return nil, status.Errorf(codes.FailedPrecondition,
+				"query %d/%d has already ended or changed; nothing was cancelled", key.Ssid, key.Ccnt)
+		}
 		if errors.Is(err, gp.ErrSessionNotFound) {
 			return nil, status.Error(codes.NotFound, err.Error())
 		}
@@ -169,7 +214,7 @@ func (s *ActionsServer) TerminateSession(ctx context.Context, in *pbm.TerminateS
 		StatusCode: pbm.TerminateResponseStatusCode_TERMINATE_RESPONSE_STATUS_CODE_SUCCESS,
 		StatusText: "",
 	}
-	err = s.cancelBackend(ctx, int(sessID), true)
+	err = s.terminateBackend(ctx, int(sessID))
 	if err != nil {
 		if errors.Is(err, gp.ErrSessionNotFound) {
 			return nil, status.Error(codes.NotFound, err.Error())
@@ -239,7 +284,7 @@ func (s *ActionsServer) TerminateSessions(ctx context.Context, in *pbm.Terminate
 		terminateResponse := pbm.TerminateResponse{
 			StatusCode: pbm.TerminateResponseStatusCode_TERMINATE_RESPONSE_STATUS_CODE_SUCCESS,
 		}
-		err = s.cancelBackend(ctx, int(session.SessionKey.SessId), true)
+		err = s.terminateBackend(ctx, int(session.SessionKey.SessId))
 		if err != nil {
 			s.Logger.Infof("fail to terminate session %v", err)
 			terminateResponse.StatusCode = pbm.TerminateResponseStatusCode_TERMINATE_RESPONSE_STATUS_CODE_ERROR

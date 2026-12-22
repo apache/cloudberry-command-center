@@ -340,8 +340,144 @@ func TestTerminateQuery_NilQueryKey(t *testing.T) {
 	assert.Contains(t, err.Error(), "cannot cancel empty query")
 }
 
-func TestTerminateQuery_CancelFails_ReturnsErrorStatus(t *testing.T) {
+// storeQuery saves a query event the way the collector on the coordinator
+// reports it.
+func storeQuery(t *testing.T, srv *ActionsServer, ssid, ccnt int32, queryStatus pbc.QueryStatus, level int64) {
+	t.Helper()
+	_, err := srv.BackgroundStorage.RQStorage.StoreInfoInStorage(
+		storage.NewQueryKey(&pbc.QueryKey{Ssid: ssid, Ccnt: ccnt}, &pbc.SegmentKey{Dbid: 1, Segindex: -1}, storage.UnsetSliceId),
+		int32(queryStatus), storage.MeasuredQueryTimes{}, &pbc.QueryInfo{},
+		&pbc.AdditionalQueryInfo{NestedLevel: level, SliceId: storage.UnsetSliceId}, &pbc.GPMetrics{})
+	require.NoError(t, err)
+}
+
+func TestTerminateQuery_ChecksCcnt(t *testing.T) {
+	const (
+		start = pbc.QueryStatus_QUERY_STATUS_START
+		done  = pbc.QueryStatus_QUERY_STATUS_DONE
+	)
+	seen := time.Date(2026, 1, 2, 3, 4, 5, 123456000, time.UTC)
+	tests := []struct {
+		name string
+		// onRead runs when the server reads the backend.
+		setup, onRead func(t *testing.T, srv *ActionsServer)
+		cancelErr     error
+		wantSignal    bool
+		wantCode      codes.Code
+	}{
+		{
+			name:       "running query is cancelled",
+			setup:      func(t *testing.T, srv *ActionsServer) { storeQuery(t, srv, 7, 5, start, 0) },
+			wantSignal: true,
+		},
+		{
+			name: "query of a function call is cancelled while a nested query runs",
+			setup: func(t *testing.T, srv *ActionsServer) {
+				storeQuery(t, srv, 7, 5, start, 0)
+				storeQuery(t, srv, 7, 6, start, 1)
+			},
+			wantSignal: true,
+		},
+		{
+			name: "session runs the next query",
+			setup: func(t *testing.T, srv *ActionsServer) {
+				storeQuery(t, srv, 7, 5, done, 0)
+				storeQuery(t, srv, 7, 6, start, 0)
+			},
+			wantCode: codes.FailedPrecondition,
+		},
+		{
+			name: "session runs the next query and the done event was lost",
+			setup: func(t *testing.T, srv *ActionsServer) {
+				storeQuery(t, srv, 7, 5, start, 0)
+				storeQuery(t, srv, 7, 6, start, 0)
+			},
+			wantCode: codes.FailedPrecondition,
+		},
+		{
+			name:     "query has ended and nothing runs",
+			setup:    func(t *testing.T, srv *ActionsServer) { storeQuery(t, srv, 7, 5, done, 0) },
+			wantCode: codes.FailedPrecondition,
+		},
+		{
+			name:     "query is unknown",
+			wantCode: codes.FailedPrecondition,
+		},
+		{
+			name:     "query ends while the backend is read",
+			setup:    func(t *testing.T, srv *ActionsServer) { storeQuery(t, srv, 7, 5, start, 0) },
+			onRead:   func(t *testing.T, srv *ActionsServer) { storeQuery(t, srv, 7, 5, done, 0) },
+			wantCode: codes.FailedPrecondition,
+		},
+		{
+			name:       "database finds another query_start",
+			setup:      func(t *testing.T, srv *ActionsServer) { storeQuery(t, srv, 7, 5, start, 0) },
+			cancelErr:  gp.ErrQueryChanged,
+			wantSignal: true,
+			wantCode:   codes.FailedPrecondition,
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			srv := newTestActionsServer(t)
+			if tt.setup != nil {
+				tt.setup(t, srv)
+			}
+			srv.SessionBackend = func(context.Context, int) (gp.SessionBackend, error) {
+				if tt.onRead != nil {
+					tt.onRead(t, srv)
+				}
+				return gp.SessionBackend{Pid: 100, QueryStart: &seen}, nil
+			}
+			called := false
+			srv.CancelBackend = func(_ context.Context, ssid int, backend gp.SessionBackend) error {
+				called = true
+				assert.Equal(t, 7, ssid)
+				assert.Equal(t, gp.SessionBackend{Pid: 100, QueryStart: &seen}, backend)
+				return tt.cancelErr
+			}
+
+			resp, err := srv.TerminateQuery(context.Background(), &pbm.TerminateQueryRequest{
+				QueryKey: &pbc.QueryKey{Ssid: 7, Ccnt: 5},
+			})
+			assert.Equal(t, tt.wantSignal, called)
+			assert.Equal(t, tt.wantCode, status.Code(err))
+			if tt.wantCode == codes.OK {
+				assert.Equal(t, pbm.TerminateResponseStatusCode_TERMINATE_RESPONSE_STATUS_CODE_SUCCESS, resp.GetStatusCode())
+			} else {
+				assert.Contains(t, err.Error(), "query 7/5 has already ended or changed")
+			}
+		})
+	}
+}
+
+func TestTerminateSession_IgnoresRunningQuery(t *testing.T) {
+	srv := newTestActionsServer(t)
+	storeQuery(t, srv, 7, 5, pbc.QueryStatus_QUERY_STATUS_DONE, 0)
+	terminated := 0
+	srv.TerminateBackend = func(_ context.Context, ssid int) error {
+		terminated = ssid
+		return nil
+	}
+	resp, err := srv.TerminateSession(context.Background(), &pbm.TerminateSessionRequest{
+		SessionKey: &pbc.SessionKey{SessId: 7},
+	})
+	require.NoError(t, err)
+	assert.Equal(t, pbm.TerminateResponseStatusCode_TERMINATE_RESPONSE_STATUS_CODE_SUCCESS, resp.GetStatusCode())
+	assert.Equal(t, 7, terminated)
+}
+
+func TestTerminateQuery_NoStorage_ReturnsError(t *testing.T) {
 	srv := actionsServerNoDB(t)
+	_, err := srv.TerminateQuery(context.Background(), &pbm.TerminateQueryRequest{
+		QueryKey: &pbc.QueryKey{Ssid: 7, Ccnt: 1},
+	})
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), "not initialized")
+}
+
+func TestTerminateQuery_CancelFails_ReturnsErrorStatus(t *testing.T) {
+	srv := newTestActionsServer(t)
 	ctx := context.Background()
 
 	resp, err := srv.TerminateQuery(ctx, &pbm.TerminateQueryRequest{
@@ -483,12 +619,12 @@ func TestTerminateSession_Gpadmin_ReturnsForbiddenStatus(t *testing.T) {
 }
 
 func TestSingleTermination_MissingSession_ReturnsNotFound(t *testing.T) {
-	srv := &ActionsServer{
-		Logger:  zap.NewNop().Sugar(),
-		Timeout: time.Second,
-		CancelBackend: func(_ context.Context, ssid int, _ bool) error {
-			return fmt.Errorf("%w: %d", gp.ErrSessionNotFound, ssid)
-		},
+	srv := newTestActionsServer(t)
+	srv.SessionBackend = func(_ context.Context, ssid int) (gp.SessionBackend, error) {
+		return gp.SessionBackend{}, fmt.Errorf("%w: %d", gp.ErrSessionNotFound, ssid)
+	}
+	srv.TerminateBackend = func(_ context.Context, ssid int) error {
+		return fmt.Errorf("%w: %d", gp.ErrSessionNotFound, ssid)
 	}
 	ctx := context.Background()
 

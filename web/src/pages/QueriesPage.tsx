@@ -29,6 +29,7 @@ import {
   type QueryInfo,
   type GetQueriesParams,
 } from "../api/client";
+import { reportCancelError } from "../cancelQuery";
 import ErrorAlert from "../components/ErrorAlert";
 import QueryStatusBadge from "../components/QueryStatusBadge";
 import QueryHistoryTab from "./QueryHistoryTab";
@@ -95,7 +96,7 @@ function RunningQueriesPage() {
           message.success("Cancel request sent");
           refresh();
         } catch (err) {
-          message.error(`Failed: ${err instanceof Error ? err.message : String(err)}`);
+          reportCancelError(err, refresh, message);
         }
       },
     });
