@@ -18,7 +18,9 @@ package alerts
 
 import (
 	"fmt"
+	"slices"
 	"sort"
+	"strings"
 	"time"
 	"unicode/utf8"
 
@@ -83,6 +85,16 @@ var ruleCatalog = map[string]ruleMetadata{
 		Description: "A host's latest memory usage is at or above the threshold percent.",
 		Unit:        "percent",
 	},
+	"host_disk_high": {
+		Name:        "Host disk space low",
+		Description: "A filesystem on a host is filled to the threshold percent or more. One alert per host and mount point.",
+		Unit:        "percent",
+	},
+	"host_disk_critical": {
+		Name:        "Host disk almost full",
+		Description: "A filesystem on a host is filled to the threshold percent or more. Replaces the host_disk_high alert of the same filesystem.",
+		Unit:        "percent",
+	},
 	"data_collection_error": {
 		Name:        "Alert data collection failed",
 		Description: "A data source used by alert evaluation failed; other rules continue on the available sources.",
@@ -91,7 +103,8 @@ var ruleCatalog = map[string]ruleMetadata{
 
 var ruleOrder = []string{
 	"coordinator_unreachable", "segment_down", "mirror_not_in_sync", "xid_age_high", "replication_lag", "cluster_unbalanced", "query_long_running",
-	"query_spill_large", "blocked_session", "host_cpu_high", "host_memory_high", "data_collection_error",
+	"query_spill_large", "blocked_session", "host_cpu_high", "host_memory_high",
+	"host_disk_high", "host_disk_critical", "data_collection_error",
 }
 
 func ruleConfig(cfg config.AlertsConfig, id string) config.AlertRuleConfig {
@@ -118,6 +131,10 @@ func ruleConfig(cfg config.AlertsConfig, id string) config.AlertRuleConfig {
 		return cfg.HostMemoryHigh
 	case "data_collection_error":
 		return cfg.DataCollectionError
+	case "host_disk_high":
+		return cfg.HostDiskHigh
+	case "host_disk_critical":
+		return cfg.HostDiskCritical
 	case "coordinator_unreachable":
 		return cfg.CoordinatorUnreachable
 	}
@@ -381,6 +398,10 @@ func EvaluateSnapshot(snapshot Snapshot, cfg config.AlertsConfig) []Finding {
 			})
 		}
 	}
+	// The critical rule comes first so that Evaluate raises it before it looks
+	// at the lower rule of the same filesystem.
+	findings = append(findings, diskFindings(snapshot, "host_disk_critical", cfg.HostDiskCritical)...)
+	findings = append(findings, diskFindings(snapshot, "host_disk_high", cfg.HostDiskHigh)...)
 	if rule := cfg.DataCollectionError; rule.Enabled {
 		for _, dataErr := range snapshot.DataErrors {
 			findings = append(findings, Finding{
@@ -396,6 +417,95 @@ func EvaluateSnapshot(snapshot Snapshot, cfg config.AlertsConfig) []Finding {
 		}
 	}
 	return findings
+}
+
+func diskFindings(snapshot Snapshot, ruleID string, rule config.AlertRuleConfig) []Finding {
+	if !rule.Enabled || rule.Threshold <= 0 || snapshot.RuleSuppressed(ruleID) {
+		return nil
+	}
+	var findings []Finding
+	for _, disk := range snapshot.Disks {
+		percent := disk.UsedPercent()
+		if percent < rule.Threshold {
+			continue
+		}
+		findings = append(findings, Finding{
+			RuleID:      ruleID,
+			Fingerprint: diskFingerprint(ruleID, disk.Hostname, disk.MountPoint),
+			Severity:    rule.Severity,
+			Title:       fmt.Sprintf("Host %s disk %s is %.1f%% full", disk.Hostname, disk.MountPoint, percent),
+			Detail:      fmt.Sprintf("used %s, available %s", formatBytes(int64(disk.UsedBytes)), formatBytes(int64(disk.AvailableBytes))),
+			Target:      fmt.Sprintf("host=%s mount=%s", disk.Hostname, disk.MountPoint),
+			Value:       percent,
+			Threshold:   rule.Threshold,
+			Unit:        "percent",
+			For:         rule.For,
+		})
+	}
+	return findings
+}
+
+func diskFingerprint(ruleID, hostname, mountPoint string) string {
+	return fmt.Sprintf("%s:host=%s,mount=%s", ruleID, hostname, mountPoint)
+}
+
+// lowerRules maps a rule to the milder rule for the same condition. Of the two,
+// at most one alert is active per object.
+var lowerRules = map[string]string{"host_disk_critical": "host_disk_high"}
+
+// lowerFingerprint returns the fingerprint of the milder rule's alert, or "".
+func lowerFingerprint(fingerprint string) string {
+	ruleID, object, _ := strings.Cut(fingerprint, ":")
+	if lower, ok := lowerRules[ruleID]; ok {
+		return lower + ":" + object
+	}
+	return ""
+}
+
+// higherFingerprint is the reverse of lowerFingerprint.
+func higherFingerprint(fingerprint string) string {
+	ruleID, object, _ := strings.Cut(fingerprint, ":")
+	for higher, lower := range lowerRules {
+		if lower == ruleID {
+			return higher + ":" + object
+		}
+	}
+	return ""
+}
+
+// missingMountGrace is how long a filesystem may be absent from the report of
+// its host before it counts as unmounted. The agent skips a filesystem that
+// does not answer, which is no sign of recovery.
+const missingMountGrace = 10 * time.Minute
+
+// unknown reports whether the snapshot cannot tell if the condition behind
+// fingerprint still holds, because the host sent no recent data. lastSeen is
+// when the condition was last seen.
+func (s Snapshot) unknown(fingerprint string, cfg config.AlertsConfig, lastSeen, now time.Time) bool {
+	ruleID, object, _ := strings.Cut(fingerprint, ":")
+	if s.RuleSuppressed(ruleID) {
+		return true
+	}
+	if (ruleID != "host_disk_high" && ruleID != "host_disk_critical") || !ruleConfig(cfg, ruleID).Enabled {
+		return false
+	}
+	hostname, mountPoint, _ := strings.Cut(strings.TrimPrefix(object, "host="), ",mount=")
+	reporting := false
+	for _, disk := range s.Disks {
+		if disk.Hostname != hostname {
+			continue
+		}
+		if disk.MountPoint == mountPoint {
+			return false
+		}
+		reporting = true
+	}
+	if reporting {
+		return now.Sub(lastSeen) < missingMountGrace
+	}
+	// The host does not report. Keep the alert unless the host left the cluster.
+	return len(s.Segments) == 0 ||
+		slices.ContainsFunc(s.Segments, func(segment SegmentSample) bool { return segment.Hostname == hostname })
 }
 
 // segmentPair is the acting primary and (optional) mirror of one content id.

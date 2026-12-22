@@ -24,7 +24,6 @@ import (
 	"os"
 	"path/filepath"
 	"sort"
-	"strings"
 	"sync"
 	"time"
 
@@ -191,6 +190,11 @@ func (s *Service) Evaluate(snapshot Snapshot) error {
 
 	for _, fingerprint := range ordered {
 		finding := byFingerprint[fingerprint]
+		if higher := higherFingerprint(fingerprint); higher != "" && s.active[higher] != nil {
+			// The alert of the stricter rule covers this one.
+			delete(s.pending, fingerprint)
+			continue
+		}
 		if existing, ok := s.active[fingerprint]; ok {
 			delete(s.clearing, fingerprint)
 			escalated := existing.Severity != "critical" && finding.Severity == "critical"
@@ -198,16 +202,7 @@ func (s *Service) Evaluate(snapshot Snapshot) error {
 				s.dirty = true
 			}
 			s.touched = true
-			existing.RuleName = ruleCatalog[finding.RuleID].Name
-			existing.Severity = finding.Severity
-			existing.Title = finding.Title
-			existing.Detail = finding.Detail
-			existing.QueryText = finding.QueryText
-			existing.Target = finding.Target
-			existing.Value = finding.Value
-			existing.Threshold = finding.Threshold
-			existing.Unit = finding.Unit
-			existing.LastSeenAt = now
+			existing.apply(finding, now)
 			if escalated {
 				s.notifyActiveLocked(existing, eventEscalated)
 			}
@@ -221,25 +216,19 @@ func (s *Service) Evaluate(snapshot Snapshot) error {
 		if !hasElapsed(since, now, finding.For) {
 			continue
 		}
+		if existing := s.active[lowerFingerprint(fingerprint)]; existing != nil {
+			// The condition got worse: the active alert moves to the stricter
+			// rule instead of resolving next to a new one. Whoever acknowledged
+			// the milder condition has not seen this one.
+			s.moveLocked(existing, finding, now)
+			existing.AcknowledgedAt, existing.AcknowledgedBy = nil, ""
+			s.notifyActiveLocked(existing, eventEscalated)
+			continue
+		}
 
 		s.nextID++
-		alert := &Alert{
-			ID:          fmt.Sprintf("alert-%06d", s.nextID),
-			RuleID:      finding.RuleID,
-			RuleName:    ruleCatalog[finding.RuleID].Name,
-			Severity:    finding.Severity,
-			Fingerprint: fingerprint,
-			Title:       finding.Title,
-			Detail:      finding.Detail,
-			QueryText:   finding.QueryText,
-			Target:      finding.Target,
-			Value:       finding.Value,
-			Threshold:   finding.Threshold,
-			Unit:        finding.Unit,
-			StartedAt:   since,
-			FiredAt:     now,
-			LastSeenAt:  now,
-		}
+		alert := &Alert{ID: fmt.Sprintf("alert-%06d", s.nextID), StartedAt: since, FiredAt: now}
+		alert.apply(finding, now)
 		s.active[fingerprint] = alert
 		delete(s.pending, fingerprint)
 		s.notifyActiveLocked(alert, eventFired)
@@ -250,7 +239,7 @@ func (s *Service) Evaluate(snapshot Snapshot) error {
 		if _, present := byFingerprint[fingerprint]; present {
 			continue
 		}
-		if snapshot.RuleSuppressed(alert.RuleID) {
+		if snapshot.unknown(fingerprint, s.cfg, alert.LastSeenAt, now) {
 			continue
 		}
 		clearSince, clearing := s.clearing[fingerprint]
@@ -259,6 +248,12 @@ func (s *Service) Evaluate(snapshot Snapshot) error {
 			s.clearing[fingerprint] = clearSince
 		}
 		if !hasElapsed(clearSince, now, s.cfg.ResolveFor) {
+			continue
+		}
+		if lower, stillPresent := byFingerprint[lowerFingerprint(fingerprint)]; stillPresent {
+			// Better, but not over: back to the milder rule. A resolved
+			// notification would be wrong here.
+			s.moveLocked(alert, lower, now)
 			continue
 		}
 		resolvedAt := now
@@ -276,14 +271,42 @@ func (s *Service) Evaluate(snapshot Snapshot) error {
 		}
 	}
 	for fingerprint := range s.pending {
-		ruleID, _, _ := strings.Cut(fingerprint, ":")
-		if _, present := byFingerprint[fingerprint]; !present && !snapshot.RuleSuppressed(ruleID) {
+		if _, present := byFingerprint[fingerprint]; !present && !snapshot.unknown(fingerprint, s.cfg, time.Time{}, now) {
 			delete(s.pending, fingerprint)
 		}
 	}
 	s.queueRepeatsLocked()
 	s.trimHistoryLocked()
 	return s.maybeSaveLocked(now)
+}
+
+// apply copies the current state of the condition into the alert.
+func (a *Alert) apply(finding Finding, now time.Time) {
+	a.RuleID = finding.RuleID
+	a.RuleName = ruleCatalog[finding.RuleID].Name
+	a.Severity = finding.Severity
+	a.Fingerprint = finding.Fingerprint
+	a.Title = finding.Title
+	a.Detail = finding.Detail
+	a.QueryText = finding.QueryText
+	a.Target = finding.Target
+	a.Value = finding.Value
+	a.Threshold = finding.Threshold
+	a.Unit = finding.Unit
+	a.LastSeenAt = now
+}
+
+// moveLocked turns an active alert into the alert of a related rule. It keeps
+// its id and history.
+func (s *Service) moveLocked(alert *Alert, finding Finding, now time.Time) {
+	for _, fingerprint := range []string{alert.Fingerprint, finding.Fingerprint} {
+		delete(s.active, fingerprint)
+		delete(s.pending, fingerprint)
+		delete(s.clearing, fingerprint)
+	}
+	alert.apply(finding, now)
+	s.active[alert.Fingerprint] = alert
+	s.dirty = true
 }
 
 // maybeSaveLocked writes the state file when the alert lifecycle changed, or

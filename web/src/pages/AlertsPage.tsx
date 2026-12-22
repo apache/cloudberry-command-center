@@ -363,7 +363,7 @@ export default function AlertsPage() {
                     showIcon
                     style={{ marginBottom: 12 }}
                     message="Built-in rules are configured in the alerts section"
-                    description="Enable, disable, or tune thresholds and duration (for) in cloudberry-command-center.yaml, then restart. Alerts are evaluated in the background from segment health, active queries, and host metrics."
+                    description="Enable, disable, or tune thresholds and duration (for) in cloudberry-command-center.yaml, then restart. Alerts are evaluated in the background from the coordinator connection, segment health, sessions and queries, and host metrics."
                   />
                   <Table
                     size="small"

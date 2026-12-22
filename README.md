@@ -271,7 +271,7 @@ active alerts plus resolved history in `alerts.state_file` (in-memory history is
 kept when the path is empty). The **Alerts** page shows Active, History, Rules and
 Notification channels tabs; operators and admins can acknowledge an active alert. Every evaluation
 cycle reads segment health, active queries (duration and spill) and the latest
-host CPU/memory frame.
+host CPU, memory and disk data.
 
 ```yaml
 alerts:
@@ -283,6 +283,12 @@ alerts:
   host_cpu_high:
     threshold: 90       # percent, 0-100
     for: 60s
+  host_disk_high:
+    threshold: 85       # percent used, as shown by df
+    for: 5m
+  host_disk_critical:
+    threshold: 95
+    for: 1m
   query_long_running:
     threshold: 3600     # seconds
   query_spill_large:
@@ -301,7 +307,8 @@ Every built-in rule accepts `enabled`, `severity` (`warning` or `critical`),
 `threshold`, and `for` (how long the condition must persist before firing).
 Rule IDs are `coordinator_unreachable`, `segment_down`, `mirror_not_in_sync`, `xid_age_high`,
 `replication_lag`, `cluster_unbalanced`, `query_long_running`, `query_spill_large`,
-`blocked_session`, `host_cpu_high`, `host_memory_high`, and `data_collection_error`. Defaults:
+`blocked_session`, `host_cpu_high`, `host_memory_high`,
+`host_disk_high`, `host_disk_critical`, and `data_collection_error`. Defaults:
 segment/mirror/unbalance rules are critical or warning without a numeric
 threshold; query long-running 3600s, spill 10 GiB, blocked 300s, transaction ID
 (XID or MXID) age 50% of the wraparound limit, replication lag 60s, host CPU/memory
@@ -318,6 +325,13 @@ channel is configured, it first waits up to 2 minutes for the
 one minute after the outage starts. No alert is sent when the database is already
 down at startup, so also monitor the Command Center process and its `/ping` endpoint
 from outside.
+
+`host_disk_high` (warning) and `host_disk_critical` (critical) raise one alert per
+host and mount point. A disk has at most one of the two: the alert moves to
+`host_disk_critical` when the disk fills up further and back when space is freed, and
+a resolved notification is sent only when the disk is below both thresholds. Percent
+used is used / (used + available), as in `df`. An alert stays active while its host
+sends no data. Only hosts with a primary segment or the coordinator are checked.
 
 If one alert data source fails (for example the XID or replication query), the
 remaining sources are still evaluated, the existing alerts for the unavailable

@@ -25,7 +25,9 @@ type Snapshot struct {
 	Hosts       []HostSample
 	XIDAge      []XIDAgeSample
 	Replication []ReplicationSample
-	DataErrors  []DataError
+	// Disks holds the filesystems of the hosts that reported recently.
+	Disks      []DiskSample
+	DataErrors []DataError
 	// CoordinatorError says why the coordinator did not answer the probe. It is
 	// empty when it answered or was not probed.
 	CoordinatorError string
@@ -78,6 +80,23 @@ type HostSample struct {
 	Hostname      string
 	CPUPercent    float64
 	MemoryPercent float64
+}
+
+// DiskSample is the space of one mounted filesystem.
+type DiskSample struct {
+	Hostname       string
+	MountPoint     string
+	UsedBytes      uint64
+	AvailableBytes uint64
+}
+
+// UsedPercent matches df: space reserved for root does not count as available.
+func (d DiskSample) UsedPercent() float64 {
+	total := float64(d.UsedBytes) + float64(d.AvailableBytes)
+	if total <= 0 {
+		return 0
+	}
+	return float64(d.UsedBytes) / total * 100
 }
 
 // XIDAgeSample is the worst XID/MXID age for one database across the cluster.

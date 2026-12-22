@@ -32,7 +32,7 @@ func (app *AgentApp) RunAlerts(ctx context.Context) {
 	if app.alertService == nil || !app.Config.Alerts.Enabled {
 		return
 	}
-	gatherer := &alertGatherer{server: app.getCoordinatorServer}
+	gatherer := &alertGatherer{server: app.getCoordinatorServer, maxHostDataAge: max(3*app.Config.ProcfsRefreshInterval, time.Minute)}
 	if app.Config.Alerts.CoordinatorUnreachable.Enabled {
 		gatherer.probe = app.probeCoordinator
 	}
@@ -91,6 +91,7 @@ var databaseRules = []string{
 type alertDataServer interface {
 	GetGPQueries(context.Context, *pbm.GetGPQueriesReq) (*pbm.GetGPSessionsResponse, error)
 	GetLatestMetricsFrame() (*storage.MetricsTrendFrame, error)
+	GetHostFilesystemsAt() (time.Time, []*storage.HostFilesystemInfo, error)
 }
 
 // alertGatherer collects the input of one alert evaluation.
@@ -98,6 +99,8 @@ type alertGatherer struct {
 	server alertDataServer
 	// probe checks the coordinator; nil when coordinator_unreachable is off.
 	probe func(context.Context) error
+	// maxHostDataAge is the age after which host data says nothing about now.
+	maxHostDataAge time.Duration
 }
 
 func (g *alertGatherer) gather(ctx context.Context) (alerts.Snapshot, error) {
@@ -130,6 +133,35 @@ func (g *alertGatherer) gatherHosts(snapshot *alerts.Snapshot) {
 	} else if latest != nil {
 		for _, host := range latest.Hosts {
 			snapshot.Hosts = append(snapshot.Hosts, hostAlertSample(host))
+		}
+	}
+	g.gatherDisks(snapshot)
+}
+
+func (g *alertGatherer) gatherDisks(snapshot *alerts.Snapshot) {
+	collectedAt, hosts, err := g.server.GetHostFilesystemsAt()
+	if err == nil && !collectedAt.IsZero() {
+		if age := snapshot.Time.Sub(collectedAt); age > g.maxHostDataAge {
+			err = fmt.Errorf("the latest host data is %s old", age.Round(time.Second))
+		}
+	}
+	if err != nil {
+		if snapshot.CoordinatorError != "" {
+			// Collection stops with the database; the outage has its own alert.
+			snapshot.UnavailableRules = append(snapshot.UnavailableRules, "host_disk_high", "host_disk_critical")
+			return
+		}
+		addDataError(snapshot, "host_filesystems", fmt.Errorf("get host filesystems: %w", err), "host_disk_high", "host_disk_critical")
+		return
+	}
+	for _, host := range hosts {
+		for _, filesystem := range host.Filesystems {
+			snapshot.Disks = append(snapshot.Disks, alerts.DiskSample{
+				Hostname:       host.Hostname,
+				MountPoint:     filesystem.MountPoint,
+				UsedBytes:      filesystem.UsedBytes,
+				AvailableBytes: filesystem.AvailableBytes,
+			})
 		}
 	}
 }

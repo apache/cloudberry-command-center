@@ -91,6 +91,12 @@ type fakeAlertGRPC struct {
 	queriesCalled int
 	frame         *storage.MetricsTrendFrame
 	frameCalled   int
+	disksAt       time.Time
+	disks         []*storage.HostFilesystemInfo
+}
+
+func (f *fakeAlertGRPC) GetHostFilesystemsAt() (time.Time, []*storage.HostFilesystemInfo, error) {
+	return f.disksAt, f.disks, nil
 }
 
 func (f *fakeAlertGRPC) GetGPQueries(context.Context, *pbm.GetGPQueriesReq) (*pbm.GetGPSessionsResponse, error) {
@@ -205,5 +211,36 @@ func TestAwaitOutageNoticeReturnsAtOnceWhenPointless(t *testing.T) {
 	outageTestApp(t, "http://127.0.0.1:1").awaitOutageNotice(context.Background(), func(context.Context) error { return nil })
 	if took := time.Since(start); took > 5*time.Second {
 		t.Fatalf("waited %s", took)
+	}
+}
+
+func TestGatherDisks(t *testing.T) {
+	disks := []*storage.HostFilesystemInfo{{Hostname: "sdw1", Filesystems: []storage.HostFilesystem{
+		{MountPoint: "/data", TotalBytes: 100, UsedBytes: 80, FreeBytes: 20, AvailableBytes: 15},
+	}}}
+	gather := func(server *fakeAlertGRPC, probeErr error) alerts.Snapshot {
+		gatherer := &alertGatherer{server: server, maxHostDataAge: time.Minute}
+		snapshot := alerts.Snapshot{Time: time.Now()}
+		if probeErr != nil {
+			snapshot.CoordinatorError = probeErr.Error()
+		}
+		gatherer.gatherDisks(&snapshot)
+		return snapshot
+	}
+
+	fresh := gather(&fakeAlertGRPC{disksAt: time.Now(), disks: disks}, nil)
+	if len(fresh.Disks) != 1 || fresh.Disks[0].UsedBytes != 80 || fresh.Disks[0].AvailableBytes != 15 || len(fresh.DataErrors) != 0 {
+		t.Fatalf("unexpected snapshot: %+v", fresh)
+	}
+	stale := gather(&fakeAlertGRPC{disksAt: time.Now().Add(-time.Hour), disks: disks}, nil)
+	if len(stale.Disks) != 0 || len(stale.DataErrors) != 1 || !stale.RuleSuppressed("host_disk_critical") {
+		t.Fatalf("stale data must not be used: %+v", stale)
+	}
+	outage := gather(&fakeAlertGRPC{disksAt: time.Now().Add(-time.Hour), disks: disks}, errProbe)
+	if len(outage.DataErrors) != 0 || !outage.RuleSuppressed("host_disk_high") {
+		t.Fatalf("no extra data error during an outage: %+v", outage)
+	}
+	if none := gather(&fakeAlertGRPC{}, nil); len(none.Disks) != 0 || len(none.DataErrors) != 0 {
+		t.Fatalf("no data yet is not an error: %+v", none)
 	}
 }

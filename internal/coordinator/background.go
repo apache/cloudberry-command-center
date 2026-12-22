@@ -617,6 +617,13 @@ func (bs *BackgroundStorage) SubscribeProcfsUpdates() (<-chan time.Time, func(),
 	return updates, cancel, nil
 }
 
+func (bs *BackgroundStorage) GetHostFilesystemsAt() (time.Time, []*storage.HostFilesystemInfo, error) {
+	if bs.procfsStorage == nil {
+		return time.Time{}, nil, fmt.Errorf("procfs storage is not initialized")
+	}
+	return bs.procfsStorage.GetHostFilesystemsAt()
+}
+
 func (bs *BackgroundStorage) GetHostFilesystems() ([]*storage.HostFilesystemInfo, error) {
 	if bs.procfsStorage == nil {
 		return nil, fmt.Errorf("procfs storage is nil")

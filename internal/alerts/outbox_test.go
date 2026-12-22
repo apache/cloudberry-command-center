@@ -148,6 +148,9 @@ func (h *harness) deliver() time.Duration { return h.deliverDue(context.Backgrou
 type clusterState struct {
 	segmentsDown []int32
 	hotHosts     []string
+	// diskPercent is the usage of /data per host; a host that is absent sent
+	// no data.
+	diskPercent map[string]uint64
 }
 
 func (h *harness) evaluate(t *testing.T, state clusterState) {
@@ -162,6 +165,9 @@ func snapshotOf(at time.Time, state clusterState) Snapshot {
 	}
 	for _, host := range state.hotHosts {
 		snapshot.Hosts = append(snapshot.Hosts, HostSample{Hostname: host, CPUPercent: 95})
+	}
+	for host, percent := range state.diskPercent {
+		snapshot.Disks = append(snapshot.Disks, DiskSample{Hostname: host, MountPoint: "/data", UsedBytes: percent << 30, AvailableBytes: (100 - percent) << 30})
 	}
 	return snapshot
 }
