@@ -421,11 +421,16 @@ The binary exposes schema-management subcommands (they exit after running, and a
 
 Exit codes: `0` on success, `2` on failure. The `--migrate-only`/`--verify-schema` commands always render the standalone (non-clustered) DDL; the clustered variant is bootstrapped out of band.
 
-The current schema version is **2**. It adds the `plan_json` / `analyze_json` columns to
+The current schema version is **3**. Version 2 added the `plan_json` / `analyze_json` columns to
 `statements_part` and `segments_part` (empty string when the extension sends no payload,
-`NULL` only for rows written before the upgrade).
+`NULL` only for rows written before the upgrade). Version 3 adds the metric history of hosts,
+the cluster, file systems and resource groups, which the trend charts use for ranges over 30 minutes.
+Without ClickHouse the charts show the last 30 minutes, kept in memory.
 
-Upgrading to schema v2: run the migration before starting the new binary. The service start
+Upgrade the agents on the segment hosts too: older agents do not send the CPU, network, disk and
+swap counters, and those charts stay empty for their hosts.
+
+Upgrading the schema: run the migration before starting the new binary. The service start
 path does not migrate, and `--verify-schema` reports an upgrade requirement until it is applied.
 
 ```sh
@@ -437,6 +442,10 @@ cloudberry-command-center --config-path /etc/cloudberry-command-center --migrate
 `clickhouse.retention_days` sets how many days the `sessions`, `statements` and `segments`
 tables keep. The default is `0`: leave the TTL the tables already have. New tables start with
 60 days for sessions and 180 days for statements and segments.
+
+The metric history has its own options: `metrics_retention_days` (default 30) for hosts, cluster
+and resource groups, and `filesystem_retention_days` (default 400). `0` leaves the TTL unchanged.
+Use these options instead of changing the TTL by hand, because `--migrate-only` sets it back.
 
 A value above 0 makes `--migrate-only` run `ALTER TABLE ... MODIFY TTL` on tables with a
 different TTL. **A shorter TTL deletes the older rows.** The command prints the old and new
