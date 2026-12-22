@@ -69,6 +69,9 @@ type (
 		LockedMode       *string    `json:",omitempty"`
 		WaitEvent        *string    `json:",omitempty"`
 		WaitEventType    *string    `json:",omitempty"`
+
+		// ListedAt is when the query that returned this row was sent.
+		ListedAt time.Time `json:"-"`
 	}
 	GpSegmentConfiguration struct {
 		DBID          int

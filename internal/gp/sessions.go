@@ -103,6 +103,10 @@ type (
 		SessionData SessionData
 		RefCounter  int
 		SessionLock sync.RWMutex
+
+		// registeredAt is when a query event created the entry. It is zero
+		// for sessions first seen in pg_stat_activity.
+		registeredAt time.Time
 	}
 
 	SessionKey struct {
@@ -666,6 +670,10 @@ func (s *SessionsStorage) RecalculateProcfsUsage() error {
 func (s *SessionsStorage) RefreshSessionList(newList []*GpStatActivity, clearDeletedSessions bool) error {
 	s.l.Debug("Refreshing session list")
 	refreshedSessID := make(map[SessionKey]bool, 0)
+	var listedAt time.Time
+	if len(newList) > 0 {
+		listedAt = newList[0].ListedAt
+	}
 	for _, valN := range newList {
 		// Background processes have no pg_stat_activity state. Give them a
 		// label shared by the session responses and Dashboard statistics.
@@ -723,8 +731,11 @@ func (s *SessionsStorage) RefreshSessionList(newList []*GpStatActivity, clearDel
 		// perform minimal amount of work under the lock
 		s.mx.Lock()
 		for keyS, valS := range s.sessMap {
-			okS := refreshedSessID[keyS]
-			if !okS {
+			// The list comes from a cache, so it can be older than a session
+			// that a query event has just registered. Deleting that session
+			// would also drop its query as failed.
+			tooNew := !listedAt.IsZero() && valS.registeredAt.After(listedAt)
+			if !refreshedSessID[keyS] && !tooNew {
 				delete(s.sessMap, keyS)
 				deletedKeys = append(deletedKeys, struct {
 					SessionKey
@@ -782,7 +793,8 @@ func (s *SessionsStorage) RegisterNewSessionQuery(valS *SessionInfo, okS bool, q
 				QueryGPMetrics:       &pbc.GPMetrics{},
 				AggregatedMetrics:    &pbc.AggregatedMetrics{},
 			},
-			RefCounter: 1,
+			RefCounter:   1,
+			registeredAt: sTime,
 		}
 		valS.SessionData.RunningQueries.SetCurrentQuery(qKey.Ccnt, level)
 		s.mx.Lock()
