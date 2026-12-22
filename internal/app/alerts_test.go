@@ -34,6 +34,7 @@ import (
 	"github.com/apache/cloudberry-command-center/internal/alerts"
 	"github.com/apache/cloudberry-command-center/internal/baseapp"
 	"github.com/apache/cloudberry-command-center/internal/config"
+	"github.com/apache/cloudberry-command-center/internal/gp"
 	"github.com/apache/cloudberry-command-center/internal/storage"
 )
 
@@ -91,8 +92,14 @@ type fakeAlertGRPC struct {
 	queriesCalled int
 	frame         *storage.MetricsTrendFrame
 	frameCalled   int
+	sessions      []*gp.GpStatActivity
+	sessionsErr   error
 	disksAt       time.Time
 	disks         []*storage.HostFilesystemInfo
+}
+
+func (f *fakeAlertGRPC) ListStatActivity(context.Context) ([]*gp.GpStatActivity, error) {
+	return f.sessions, f.sessionsErr
 }
 
 func (f *fakeAlertGRPC) GetHostFilesystemsAt() (time.Time, []*storage.HostFilesystemInfo, error) {
@@ -242,5 +249,33 @@ func TestGatherDisks(t *testing.T) {
 	}
 	if none := gather(&fakeAlertGRPC{}, nil); len(none.Disks) != 0 || len(none.DataErrors) != 0 {
 		t.Fatalf("no data yet is not an error: %+v", none)
+	}
+}
+
+func TestGatherQueuedSessions(t *testing.T) {
+	ptr := func(s string) *string { return &s }
+	start := time.Now().Add(-20 * time.Minute)
+	// No query was reported by the collector (GetGPQueries is empty).
+	server := &fakeAlertGRPC{sessions: []*gp.GpStatActivity{
+		{SessID: 7, Usename: "etl", Datname: "dw", WaitingReason: ptr("resgroup"), Rsgname: ptr("batch"), QueryStart: &start, Query: ptr("select secret")},
+		{SessID: 8, WaitingReason: ptr("lock"), QueryStart: &start},
+		{SessID: 9, WaitingReason: ptr("resqueue")},
+		{SessID: 10, QueryStart: &start},
+		{SessID: 11, WaitingReason: ptr("resqueue"), QueryStart: &start},
+	}}
+	snapshot, err := (&alertGatherer{server: server}).gather(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(snapshot.Queued) != 2 || snapshot.Queued[0].SessID != 7 || snapshot.Queued[0].ResourceGroup != "batch" || snapshot.Queued[1].Reason != "resqueue" {
+		t.Fatalf("unexpected queued sessions: %+v", snapshot.Queued)
+	}
+
+	server.sessionsErr = errors.New("cached value is stale")
+	if snapshot, err = (&alertGatherer{server: server}).gather(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	if len(snapshot.Queued) != 0 || !snapshot.RuleSuppressed("query_queued_long") {
+		t.Fatalf("stale sessions must pause the rule: %+v", snapshot)
 	}
 }

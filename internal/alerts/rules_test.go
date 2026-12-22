@@ -218,3 +218,30 @@ func TestConnectionsHigh(t *testing.T) {
 		}
 	}
 }
+
+func TestQueryQueuedLong(t *testing.T) {
+	now := time.Unix(1700000000, 0)
+	queued := func(session int64, waited time.Duration, reason string) QueuedSample {
+		return QueuedSample{SessID: session, User: "etl", Database: "dw", ResourceGroup: "batch", Reason: reason, QueryStart: now.Add(-waited), QueryText: "select secret"}
+	}
+	findings := EvaluateSnapshot(Snapshot{Time: now, Queued: []QueuedSample{
+		queued(1, 599*time.Second, "resgroup"),
+		queued(2, 600*time.Second, "resgroup"),
+		queued(2, 700*time.Second, "resgroup"),
+		queued(3, time.Hour, "resqueue"),
+	}}, config.DefaultAlertsConfig())
+	if len(findings) != 3 {
+		t.Fatalf("unexpected findings: %+v", findings)
+	}
+	if findings[0].Fingerprint == findings[1].Fingerprint {
+		t.Fatal("two queries of one session must be two alerts")
+	}
+	if !strings.Contains(findings[0].Title, "resource group") || !strings.Contains(findings[2].Title, "resource queue") {
+		t.Fatalf("unexpected titles: %+v", findings)
+	}
+	for _, finding := range findings {
+		if strings.Contains(finding.Title+finding.Detail+finding.Target+finding.Fingerprint, "secret") || finding.QueryText != "select secret" {
+			t.Fatalf("SQL text must stay in QueryText: %+v", finding)
+		}
+	}
+}

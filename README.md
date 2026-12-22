@@ -270,7 +270,8 @@ The coordinator evaluates built-in alert rules in the background and keeps
 active alerts plus resolved history in `alerts.state_file` (in-memory history is
 kept when the path is empty). The **Alerts** page shows Active, History, Rules and
 Notification channels tabs; operators and admins can acknowledge an active alert. Every evaluation
-cycle reads segment health, active queries (duration and spill) and the latest
+cycle checks the coordinator connection and reads segment health, sessions, active
+queries (duration and spill), connection use and the latest
 host CPU, memory and disk data.
 
 ```yaml
@@ -294,6 +295,8 @@ alerts:
     for: 1m
   query_long_running:
     threshold: 3600     # seconds
+  query_queued_long:
+    threshold: 600      # seconds waiting for a resource group or resource queue
   query_spill_large:
     threshold: 10737418240  # bytes (10 GiB)
   blocked_session:
@@ -311,7 +314,8 @@ Every built-in rule accepts `enabled`, `severity` (`warning` or `critical`),
 Rule IDs are `coordinator_unreachable`, `segment_down`, `mirror_not_in_sync`, `xid_age_high`,
 `replication_lag`, `cluster_unbalanced`, `query_long_running`, `query_spill_large`,
 `blocked_session`, `host_cpu_high`, `host_memory_high`,
-`host_disk_high`, `host_disk_critical`, `connections_high`, and `data_collection_error`. Defaults:
+`host_disk_high`, `host_disk_critical`, `connections_high`,
+`query_queued_long`, and `data_collection_error`. Defaults:
 segment/mirror/unbalance rules are critical or warning without a numeric
 threshold; query long-running 3600s, spill 10 GiB, blocked 300s, transaction ID
 (XID or MXID) age 50% of the wraparound limit, replication lag 60s, host CPU/memory
@@ -338,6 +342,10 @@ sends no data. Only hosts with a primary segment or the coordinator are checked.
 
 `connections_high` (warning) counts client sessions on the coordinator, without
 background processes and WAL senders.
+
+`query_queued_long` (warning) covers queries that wait for a resource group or a
+resource queue. The wait is counted from the start of the query, and queries of
+superusers are included.
 
 If one alert data source fails (for example the XID or replication query), the
 remaining sources are still evaluated, the existing alerts for the unavailable

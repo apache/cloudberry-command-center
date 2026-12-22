@@ -85,11 +85,13 @@ func (app *AgentApp) awaitOutageNotice(ctx context.Context, probe func(context.C
 // data_collection_error is included because the outage has its own alert.
 var databaseRules = []string{
 	"segment_down", "mirror_not_in_sync", "cluster_unbalanced", "xid_age_high", "replication_lag",
-	"query_long_running", "query_spill_large", "blocked_session", "connections_high", "data_collection_error",
+	"query_long_running", "query_spill_large", "blocked_session", "query_queued_long",
+	"connections_high", "data_collection_error",
 }
 
 type alertDataServer interface {
 	GetGPQueries(context.Context, *pbm.GetGPQueriesReq) (*pbm.GetGPSessionsResponse, error)
+	ListStatActivity(context.Context) ([]*gp.GpStatActivity, error)
 	GetLatestMetricsFrame() (*storage.MetricsTrendFrame, error)
 	GetHostFilesystemsAt() (time.Time, []*storage.HostFilesystemInfo, error)
 }
@@ -243,6 +245,15 @@ func (g *alertGatherer) gatherDatabase(ctx context.Context, snapshot *alerts.Sna
 		snapshot.Queries = querySamples
 	}
 
+	// Queued queries come from the session list: the collector may not have
+	// reported a query that still waits for its resource group.
+	sessions, sessionErr := g.server.ListStatActivity(ctx)
+	if sessionErr != nil {
+		addDataError(snapshot, "sessions", fmt.Errorf("get sessions: %w", sessionErr), "query_queued_long")
+	} else {
+		snapshot.Queued = queuedSamples(sessions)
+	}
+
 	usage, usageErr := gp.GetConnectionUsage(ctx)
 	if usageErr != nil {
 		addDataError(snapshot, "connections", fmt.Errorf("get connection usage: %w", usageErr), "connections_high")
@@ -292,6 +303,34 @@ func (g *alertGatherer) gatherDatabase(ctx context.Context, snapshot *alerts.Sna
 			})
 		}
 	}
+}
+
+func queuedSamples(sessions []*gp.GpStatActivity) []alerts.QueuedSample {
+	var queued []alerts.QueuedSample
+	for _, session := range sessions {
+		if session == nil || session.WaitingReason == nil || session.QueryStart == nil {
+			continue
+		}
+		reason := *session.WaitingReason
+		if reason != "resgroup" && reason != "resqueue" {
+			continue
+		}
+		sample := alerts.QueuedSample{
+			SessID:     int64(session.SessID),
+			User:       session.Usename,
+			Database:   session.Datname,
+			Reason:     reason,
+			QueryStart: *session.QueryStart,
+		}
+		if session.Rsgname != nil {
+			sample.ResourceGroup = *session.Rsgname
+		}
+		if session.Query != nil {
+			sample.QueryText = *session.Query
+		}
+		queued = append(queued, sample)
+	}
+	return queued
 }
 
 func alertableQueryStatus(status pbc.QueryStatus) bool {

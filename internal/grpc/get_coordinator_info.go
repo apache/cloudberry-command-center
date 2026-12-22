@@ -464,6 +464,15 @@ func (s *GetCoordinatorInfoServer) GetHostFilesystems() ([]*storage.HostFilesyst
 	return s.backgroundStorage.GetHostFilesystems()
 }
 
+// ListStatActivity returns the latest pg_stat_activity rows of the
+// coordinator. Unlike GetGPSessions it fails when they are too old.
+func (s *GetCoordinatorInfoServer) ListStatActivity(ctx context.Context) ([]*gp.GpStatActivity, error) {
+	if s.backgroundStorage == nil {
+		return nil, fmt.Errorf("background storage is not initialized")
+	}
+	return s.backgroundStorage.ListStatActivity(ctx)
+}
+
 // GetHostFilesystemsAt is GetHostFilesystems plus the time of the snapshot.
 func (s *GetCoordinatorInfoServer) GetHostFilesystemsAt() (time.Time, []*storage.HostFilesystemInfo, error) {
 	if s.backgroundStorage == nil {

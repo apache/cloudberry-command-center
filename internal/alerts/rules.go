@@ -85,6 +85,11 @@ var ruleCatalog = map[string]ruleMetadata{
 		Description: "A host's latest memory usage is at or above the threshold percent.",
 		Unit:        "percent",
 	},
+	"query_queued_long": {
+		Name:        "Query queued for a long time",
+		Description: "A query has waited for its resource group or resource queue for the threshold seconds or longer.",
+		Unit:        "seconds",
+	},
 	"connections_high": {
 		Name:        "Connections near the limit",
 		Description: "Client sessions on the coordinator use the threshold percent or more of max_connections minus superuser_reserved_connections.",
@@ -109,7 +114,8 @@ var ruleCatalog = map[string]ruleMetadata{
 var ruleOrder = []string{
 	"coordinator_unreachable", "segment_down", "mirror_not_in_sync", "xid_age_high", "replication_lag", "cluster_unbalanced", "query_long_running",
 	"query_spill_large", "blocked_session", "host_cpu_high", "host_memory_high",
-	"host_disk_high", "host_disk_critical", "connections_high", "data_collection_error",
+	"host_disk_high", "host_disk_critical", "connections_high",
+	"query_queued_long", "data_collection_error",
 }
 
 func ruleConfig(cfg config.AlertsConfig, id string) config.AlertRuleConfig {
@@ -136,6 +142,8 @@ func ruleConfig(cfg config.AlertsConfig, id string) config.AlertRuleConfig {
 		return cfg.HostMemoryHigh
 	case "data_collection_error":
 		return cfg.DataCollectionError
+	case "query_queued_long":
+		return cfg.QueryQueuedLong
 	case "connections_high":
 		return cfg.ConnectionsHigh
 	case "host_disk_high":
@@ -405,6 +413,37 @@ func EvaluateSnapshot(snapshot Snapshot, cfg config.AlertsConfig) []Finding {
 			})
 		}
 	}
+	if rule := cfg.QueryQueuedLong; rule.Enabled && rule.Threshold > 0 {
+		for _, queued := range snapshot.Queued {
+			waited := snapshot.Time.Sub(queued.QueryStart).Seconds()
+			if waited < rule.Threshold {
+				continue
+			}
+			resource := "resource group"
+			if queued.Reason == "resqueue" {
+				resource = "resource queue"
+			}
+			detail := fmt.Sprintf("user=%s database=%s", queued.User, queued.Database)
+			if queued.ResourceGroup != "" {
+				detail += " resource_group=" + queued.ResourceGroup
+			}
+			findings = append(findings, Finding{
+				RuleID: "query_queued_long",
+				// The start time tells the queries of one session apart.
+				Fingerprint: fmt.Sprintf("query_queued_long:session=%d,start=%d", queued.SessID, queued.QueryStart.UnixMilli()),
+				Severity:    rule.Severity,
+				Title:       fmt.Sprintf("Session %d has waited %s for a %s", queued.SessID, formatDuration(waited), resource),
+				Detail:      detail,
+				QueryText:   shortQueryText(queued.QueryText),
+				Target:      fmt.Sprintf("session=%d", queued.SessID),
+				Value:       waited,
+				Threshold:   rule.Threshold,
+				Unit:        "seconds",
+				For:         rule.For,
+			})
+		}
+	}
+
 	if rule, usage := cfg.ConnectionsHigh, snapshot.Connections; rule.Enabled && rule.Threshold > 0 && usage != nil {
 		limit := usage.MaxConnections - usage.Reserved
 		if limit > 0 && float64(usage.Clients)/float64(limit)*100 >= rule.Threshold {

@@ -52,6 +52,8 @@ type AlertsConfig struct {
 	// DataCollectionError fires when a data source used by alert evaluation
 	// fails. It has no threshold.
 	DataCollectionError AlertRuleConfig `config:"data_collection_error" yaml:"data_collection_error" json:"dataCollectionError"`
+	// QueryQueuedLong watches queries that wait for a resource group or queue.
+	QueryQueuedLong AlertRuleConfig `config:"query_queued_long" yaml:"query_queued_long" json:"queryQueuedLong"`
 	// ConnectionsHigh compares client sessions with the connection slots open to
 	// normal users.
 	ConnectionsHigh AlertRuleConfig `config:"connections_high" yaml:"connections_high" json:"connectionsHigh"`
@@ -83,6 +85,7 @@ func DefaultAlertsConfig() AlertsConfig {
 		HostCPUHigh:            AlertRuleConfig{Enabled: true, Severity: "warning", Threshold: 90, For: time.Minute},
 		HostMemoryHigh:         AlertRuleConfig{Enabled: true, Severity: "warning", Threshold: 90, For: time.Minute},
 		DataCollectionError:    AlertRuleConfig{Enabled: true, Severity: "warning", For: time.Minute},
+		QueryQueuedLong:        AlertRuleConfig{Enabled: true, Severity: "warning", Threshold: 600},
 		ConnectionsHigh:        AlertRuleConfig{Enabled: true, Severity: "warning", Threshold: 80, For: time.Minute},
 		HostDiskHigh:           AlertRuleConfig{Enabled: true, Severity: "warning", Threshold: 85, For: 5 * time.Minute},
 		HostDiskCritical:       AlertRuleConfig{Enabled: true, Severity: "critical", Threshold: 95, For: time.Minute},
@@ -104,6 +107,7 @@ func (cfg AlertsConfig) RulesByID() map[string]AlertRuleConfig {
 		"blocked_session":         cfg.BlockedSession,
 		"host_cpu_high":           cfg.HostCPUHigh,
 		"host_memory_high":        cfg.HostMemoryHigh,
+		"query_queued_long":       cfg.QueryQueuedLong,
 		"connections_high":        cfg.ConnectionsHigh,
 		"host_disk_high":          cfg.HostDiskHigh,
 		"host_disk_critical":      cfg.HostDiskCritical,

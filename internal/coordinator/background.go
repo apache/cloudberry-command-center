@@ -717,6 +717,15 @@ func (bs *BackgroundStorage) GetGpPidProcInfo(filter storage.ProcInfoFilter) ([]
 	return bs.procfsStorage.GetGpPidProcInfoRows(filter)
 }
 
+// ListStatActivity returns the latest pg_stat_activity rows of the
+// coordinator, or an error when they are too old.
+func (bs *BackgroundStorage) ListStatActivity(ctx context.Context) ([]*gp.GpStatActivity, error) {
+	if bs.statActivityLister == nil {
+		return nil, fmt.Errorf("session collection is not running")
+	}
+	return bs.statActivityLister.List(ctx)
+}
+
 func (bs *BackgroundStorage) TryRefreshSessionsFromGP(
 	ctx context.Context,
 	clearDeletedSessions bool,

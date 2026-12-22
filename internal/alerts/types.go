@@ -25,6 +25,8 @@ type Snapshot struct {
 	Hosts       []HostSample
 	XIDAge      []XIDAgeSample
 	Replication []ReplicationSample
+	// Queued holds the sessions that wait for a resource group or queue.
+	Queued []QueuedSample
 	// Connections is nil when it was not read.
 	Connections *ConnectionSample
 	// Disks holds the filesystems of the hosts that reported recently.
@@ -82,6 +84,18 @@ type HostSample struct {
 	Hostname      string
 	CPUPercent    float64
 	MemoryPercent float64
+}
+
+// QueuedSample is a session whose query waits for a resource group or queue.
+type QueuedSample struct {
+	SessID        int64
+	User          string
+	Database      string
+	ResourceGroup string
+	// Reason is resgroup or resqueue.
+	Reason     string
+	QueryStart time.Time
+	QueryText  string
 }
 
 // ConnectionSample is the use of connection slots on the coordinator.
