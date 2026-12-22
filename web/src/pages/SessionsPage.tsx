@@ -39,6 +39,7 @@ import { ReloadOutlined, StopOutlined, DeleteOutlined } from "@ant-design/icons"
 import { useApi } from "../hooks/useApi";
 import {
   getSessions,
+  sessionsExportUrl,
   terminateSession,
   terminateSessions,
   type SessionInfo,
@@ -47,6 +48,7 @@ import {
 import { compareNullsFirst, formatDuration } from "../format";
 import { confirmWithReason } from "../components/confirmWithReason";
 import ErrorAlert from "../components/ErrorAlert";
+import ExportButton from "../components/ExportButton";
 import SessionStateBadge from "../components/SessionStateBadge";
 import { useTheme } from "../contexts/ThemeContext";
 import { getColors } from "../theme";
@@ -359,6 +361,7 @@ export default function SessionsPage() {
           <Button icon={<ReloadOutlined />} onClick={refresh}>
             Refresh
           </Button>
+          <ExportButton urlFor={(format) => sessionsExportUrl(buildParams(), format)} />
           {canOperate && (
             <Button
               danger

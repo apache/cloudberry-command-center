@@ -46,12 +46,14 @@ import (
 
 // Server serves the web UI and its JSON API.
 type Server struct {
-	logger                *zap.SugaredLogger
-	grpcServer            *ygrpc.GetCoordinatorInfoServer
-	actionServer          *ygrpc.ActionsServer
-	clusterID             string
-	resourceManager       func(context.Context) (string, error)
-	history               *queryhistory.Service
+	logger          *zap.SugaredLogger
+	grpcServer      *ygrpc.GetCoordinatorInfoServer
+	actionServer    *ygrpc.ActionsServer
+	clusterID       string
+	resourceManager func(context.Context) (string, error)
+	history         *queryhistory.Service
+	// exportHistory opens a history export; nil without an archive. Tests replace it.
+	exportHistory         func(ctx context.Context, p queryhistory.SearchParams, limit int) (*queryhistory.Export, error)
 	recommendationService *recommendations.Service
 	authConfig            config.AuthConfig
 	authManager           *authn.Manager
@@ -101,6 +103,9 @@ func NewServer(
 // nil service means query history is not available.
 func (s *Server) SetHistoryService(history *queryhistory.Service) {
 	s.history = history
+	if history != nil {
+		s.exportHistory = history.Export
+	}
 }
 
 // SetRecommendationsService attaches the optional cached maintenance
@@ -117,6 +122,9 @@ func (s *Server) RegisterRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("/api/session/", s.handleGetSession)
 	mux.HandleFunc("/api/locks", s.handleGetLocks)
 	mux.HandleFunc("/api/queries", s.handleGetQueries)
+	mux.HandleFunc("/api/sessions/export", s.handleExportSessions)
+	mux.HandleFunc("/api/queries/export", s.handleExportQueries)
+	mux.HandleFunc("/api/history/export", s.handleExportHistory)
 	mux.HandleFunc("/api/history/queries", s.handleGetHistoryQueries)
 	mux.HandleFunc("/api/history/query", s.handleGetHistoryQuery)
 	mux.HandleFunc("/api/query/", s.handleGetQuery)

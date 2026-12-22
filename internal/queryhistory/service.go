@@ -418,6 +418,8 @@ func normalizeSearchParams(p SearchParams, now time.Time) SearchParams {
 	return p
 }
 
+const orderNewestFirst = " ORDER BY ifNull(start_time, collect_time) DESC, collect_time DESC, sess_id DESC, ccnt DESC"
+
 // Search returns a page of archived queries matching p.
 func (s *Service) Search(ctx context.Context, p SearchParams) (*SearchResult, error) {
 	p = normalizeSearchParams(p, time.Now())
@@ -444,9 +446,8 @@ func (s *Service) Search(ctx context.Context, p SearchParams) (*SearchResult, er
 		return result, nil
 	}
 
-	query := fmt.Sprintf(`SELECT %s FROM %s %s
-		ORDER BY ifNull(start_time, collect_time) DESC, collect_time DESC, sess_id DESC, ccnt DESC
-		LIMIT ? OFFSET ?`, summarySelectColumns, table, where)
+	query := fmt.Sprintf("SELECT %s FROM %s %s%s LIMIT ? OFFSET ?",
+		summarySelectColumns, table, where, orderNewestFirst)
 	listArgs := make([]any, 0, len(args)+2)
 	listArgs = append(listArgs, args...)
 	listArgs = append(listArgs, pageSize, (page-1)*pageSize)

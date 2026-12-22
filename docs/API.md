@@ -801,6 +801,7 @@ serialized using `protojson` with camelCase field names and zero-value fields in
 | `GET` | `/api/session/{sess_id}` | Get a single session by session ID |
 | `GET` | `/api/queries` | List currently running queries (SUBMIT/START/CANCELLING only; query params: `page_size`, `page_token`, `sort`, `filter_*`, `activity` (`running`, `queued` or `blocked`), `min_duration_sec`, `min_spill_bytes`) |
 | `GET` | `/api/history/queries` | Search the ClickHouse archive. Query params: `from`, `to`, `user`, `database`, `rsgname`, `q` (`user`, `database`, `rsgname` and `q` match substrings), `status`, `stat_kind`, `min_duration_sec`, `max_duration_sec`, `min_cpu_sec`, `min_peak_memory_kb` (peak virtual memory), `min_spill_bytes`, `min_disk_read_bytes`, `min_disk_write_bytes`, `min_plan_cost`, `show_system`, `page`, `page_size`. The plan cost is the planner's total from the first line of the archived plan text, so rows without a plan never match a positive `min_plan_cost`. |
+| `GET` | `/api/sessions/export`, `/api/queries/export`, `/api/history/export` | Download everything that matches the filters of `/api/sessions`, `/api/queries` or `/api/history/queries`. See "Exports" below. |
 | `GET` | `/api/query/{ssid}/{ccnt}` | Get a single query by SSID and CCNT |
 | `GET` | `/api/query/{ssid}/{ccnt}/running-metrics` | Get procfs runtime metrics matrix cells for a query. Returns `cellMetrics[]` with `sliceId`, `segindex`, and `runtimeMetrics` (`utime`, `stime`, `vmPeak`, `vmRss`, `state`, `procIo`, `procSpill`), plus `skew` and `dataQuality`. Idle cells can be rendered separately using `runtimeMetrics.state == "idle"`. |
 | `GET` | `/api/hosts/running-queries` | Get aggregated host-level statistics for all hosts with running queries. Returns `hosts[]` with `hostName`, `segindex[]`, `activeQueries`, `activeSlices`, `cpuUsage`, `memoryUsage`, `diskUsage`, `spillBytes`, `skew`, `dataQuality`, `avg5`, `diskReads`, `diskWrites`, `totalSessions`. |
@@ -914,6 +915,28 @@ flow.
 If an alert data source fails, other sources continue to be evaluated and the
 existing alerts for the unavailable source are preserved. A `data_collection_error`
 warning is raised while its source is failing.
+
+### Exports
+
+The export endpoints take the query params of their list endpoint, ignore the page
+params, and add `format`: `csv` (default) or `json`; any other value returns HTTP 400.
+Any signed-in user may export, and each export is written to the audit log.
+
+- **JSON**: `{"generatedAt": "...", "truncated": false, "rows": [...]}`. Rows have the
+  field names of the list endpoint, and history rows also have `totalUserSeconds`,
+  `totalKernelSeconds`, `totalVmPeakKb`, `totalReadBytes`, `totalWriteBytes` and
+  `planCost` (0 when no plan was archived). `queryId` and `planId` are strings.
+- **CSV**: a flat selection of the same fields. Nested fields have a dotted name, such
+  as `queryKey.ssid`. Text that starts with `=`, `+`, `-`, `@`, a tab or a carriage
+  return gets a leading `'`, so that a spreadsheet does not run it as a formula.
+  Numbers are never changed. `null` is an empty cell.
+
+`totalRss` is in memory pages, as archived, not in bytes.
+
+A history export has at most the newest 10000 rows. When more rows match, the response
+has the header `X-Truncated: true`, and JSON has `"truncated": true`. When an export
+fails after it has started, the server aborts the connection, so an incomplete download
+is reported as failed.
 
 ### Action Endpoints
 

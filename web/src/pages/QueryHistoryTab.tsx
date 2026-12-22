@@ -41,10 +41,12 @@ import { useApi } from "../hooks/useApi";
 import {
   getQueryHistory,
   getQueryHistoryDetail,
+  historyExportUrl,
   type HistoryQuery,
   type QueryHistoryParams,
 } from "../api/client";
 import ErrorAlert from "../components/ErrorAlert";
+import ExportButton from "../components/ExportButton";
 import PlanText from "../components/PlanText";
 import PlanReplayPanel from "../components/PlanReplayPanel";
 import QueryDiagnosisPanel from "../components/QueryDiagnosisPanel";
@@ -485,6 +487,7 @@ export default function QueryHistoryTab() {
               <Button icon={<ReloadOutlined />} onClick={refresh} loading={loading || refreshing}>
                 Refresh
               </Button>
+              <ExportButton urlFor={(format) => historyExportUrl(queryParams, format)} />
             </Space>
           </Card>
 
