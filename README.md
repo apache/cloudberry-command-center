@@ -289,6 +289,8 @@ alerts:
     threshold: 10737418240  # bytes (10 GiB)
   blocked_session:
     threshold: 300      # seconds
+  coordinator_unreachable:
+    for: 30s
   xid_age_high:
     threshold: 50       # percent of transaction ID (XID or MXID) wraparound limit
   replication_lag:
@@ -297,7 +299,7 @@ alerts:
 
 Every built-in rule accepts `enabled`, `severity` (`warning` or `critical`),
 `threshold`, and `for` (how long the condition must persist before firing).
-Rule IDs are `segment_down`, `mirror_not_in_sync`, `xid_age_high`,
+Rule IDs are `coordinator_unreachable`, `segment_down`, `mirror_not_in_sync`, `xid_age_high`,
 `replication_lag`, `cluster_unbalanced`, `query_long_running`, `query_spill_large`,
 `blocked_session`, `host_cpu_high`, `host_memory_high`, and `data_collection_error`. Defaults:
 segment/mirror/unbalance rules are critical or warning without a numeric
@@ -305,6 +307,17 @@ threshold; query long-running 3600s, spill 10 GiB, blocked 300s, transaction ID
 (XID or MXID) age 50% of the wraparound limit, replication lag 60s, host CPU/memory
 90% for 60s. Numeric thresholds `<= 0` skip that rule. XID/MXID ages are computed
 locally on the coordinator and every segment before taking the worst value.
+
+`coordinator_unreachable` (critical) opens its own connection in every evaluation
+cycle and runs `SELECT 1` with a 3 second limit. While it fails, the rules that need
+the database are paused: their active alerts neither resolve nor fire again.
+
+Command Center exits about 30 seconds after it loses the database. If a notification
+channel is configured, it first waits up to 2 minutes for the
+`coordinator_unreachable` alert to be sent; with the default settings this takes about
+one minute after the outage starts. No alert is sent when the database is already
+down at startup, so also monitor the Command Center process and its `/ping` endpoint
+from outside.
 
 If one alert data source fails (for example the XID or replication query), the
 remaining sources are still evaluated, the existing alerts for the unavailable

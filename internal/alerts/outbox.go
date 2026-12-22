@@ -588,6 +588,32 @@ func (s *Service) TestNotification(ctx context.Context, name string) error {
 	return err
 }
 
+// HasChannels reports whether any notification channel is configured.
+func (s *Service) HasChannels() bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return len(s.channels) > 0
+}
+
+// OutageReported reports whether a coordinator_unreachable alert is active and
+// every channel is done with it.
+func (s *Service) OutageReported() bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for _, alert := range s.active {
+		if alert.RuleID != "coordinator_unreachable" {
+			continue
+		}
+		for _, c := range s.channels {
+			if slices.ContainsFunc(s.notify.Outbox[c.cfg.Name], func(e outboxEvent) bool { return e.Alert.ID == alert.ID }) {
+				return false
+			}
+		}
+		return true
+	}
+	return false
+}
+
 func (s *Service) channelStatusesLocked() []ChannelStatus {
 	statuses := make([]ChannelStatus, 0, len(s.channels))
 	for _, c := range s.channels {

@@ -26,6 +26,9 @@ type Snapshot struct {
 	XIDAge      []XIDAgeSample
 	Replication []ReplicationSample
 	DataErrors  []DataError
+	// CoordinatorError says why the coordinator did not answer the probe. It is
+	// empty when it answered or was not probed.
+	CoordinatorError string
 	// UnavailableRules are skipped for both firing and resolution so that a
 	// failed data source cannot clear alerts based on its empty slice.
 	UnavailableRules []string

@@ -754,6 +754,7 @@ func Run(ctx context.Context, configFile string) error {
 		agentApp.RunAlerts(ctxC)
 		agentApp.RunWorkloadRules(ctxC)
 		if err = coordinator.InitBG(ctxC, logger, coordinatorSentinel, cfg, backgroundStorage); err != nil {
+			agentApp.awaitOutageNotice(ctxC, agentApp.probeCoordinator)
 			logger.Fatal(err.Error())
 			return err
 		}

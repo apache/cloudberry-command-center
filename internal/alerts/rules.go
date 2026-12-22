@@ -32,6 +32,10 @@ type ruleMetadata struct {
 }
 
 var ruleCatalog = map[string]ruleMetadata{
+	"coordinator_unreachable": {
+		Name:        "Coordinator unreachable",
+		Description: "The coordinator does not accept a connection or does not answer SELECT 1 within 3 seconds. Rules that need the database are paused meanwhile.",
+	},
 	"segment_down": {
 		Name:        "Segment down",
 		Description: "A segment instance has status other than up in gp_segment_configuration.",
@@ -86,7 +90,7 @@ var ruleCatalog = map[string]ruleMetadata{
 }
 
 var ruleOrder = []string{
-	"segment_down", "mirror_not_in_sync", "xid_age_high", "replication_lag", "cluster_unbalanced", "query_long_running",
+	"coordinator_unreachable", "segment_down", "mirror_not_in_sync", "xid_age_high", "replication_lag", "cluster_unbalanced", "query_long_running",
 	"query_spill_large", "blocked_session", "host_cpu_high", "host_memory_high", "data_collection_error",
 }
 
@@ -114,6 +118,8 @@ func ruleConfig(cfg config.AlertsConfig, id string) config.AlertRuleConfig {
 		return cfg.HostMemoryHigh
 	case "data_collection_error":
 		return cfg.DataCollectionError
+	case "coordinator_unreachable":
+		return cfg.CoordinatorUnreachable
 	}
 	return config.AlertRuleConfig{}
 }
@@ -139,6 +145,18 @@ func RuleViews(cfg config.AlertsConfig) []RuleView {
 
 func EvaluateSnapshot(snapshot Snapshot, cfg config.AlertsConfig) []Finding {
 	findings := make([]Finding, 0)
+	if rule := cfg.CoordinatorUnreachable; rule.Enabled && snapshot.CoordinatorError != "" {
+		findings = append(findings, Finding{
+			RuleID:      "coordinator_unreachable",
+			Fingerprint: "coordinator_unreachable:",
+			Severity:    rule.Severity,
+			Title:       "Coordinator database is unreachable",
+			Detail:      snapshot.CoordinatorError,
+			Target:      "coordinator",
+			Value:       1,
+			For:         rule.For,
+		})
+	}
 	if rule := cfg.SegmentDown; rule.Enabled && !snapshot.RuleSuppressed("segment_down") {
 		for _, segment := range snapshot.Segments {
 			if segment.Status == "u" {

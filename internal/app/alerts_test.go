@@ -18,6 +18,12 @@ package app
 
 import (
 	"context"
+	"errors"
+	"io"
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -26,6 +32,7 @@ import (
 	pbm "github.com/apache/cloudberry-command-center/api/proto/agent_coordinator"
 	pbc "github.com/apache/cloudberry-command-center/api/proto/common"
 	"github.com/apache/cloudberry-command-center/internal/alerts"
+	"github.com/apache/cloudberry-command-center/internal/baseapp"
 	"github.com/apache/cloudberry-command-center/internal/config"
 	"github.com/apache/cloudberry-command-center/internal/storage"
 )
@@ -81,11 +88,13 @@ func TestHostAlertSampleIgnoresRSSWithoutMemAvailable(t *testing.T) {
 }
 
 type fakeAlertGRPC struct {
-	frame       *storage.MetricsTrendFrame
-	frameCalled int
+	queriesCalled int
+	frame         *storage.MetricsTrendFrame
+	frameCalled   int
 }
 
 func (f *fakeAlertGRPC) GetGPQueries(context.Context, *pbm.GetGPQueriesReq) (*pbm.GetGPSessionsResponse, error) {
+	f.queriesCalled++
 	return &pbm.GetGPSessionsResponse{}, nil
 }
 
@@ -99,7 +108,7 @@ func TestGatherAlertSnapshotUsesLatestFrame(t *testing.T) {
 	server := &fakeAlertGRPC{frame: &storage.MetricsTrendFrame{Hosts: []storage.HostMetricPoint{{
 		HostName: "sdw1", CPUUsage: 0.5, MemoryTotalBytes: 8 * gib, MemoryAvailableBytes: 2 * gib,
 	}}}}
-	snapshot, err := gatherAlertSnapshot(context.Background(), server)
+	snapshot, err := (&alertGatherer{server: server}).gather(context.Background())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -111,11 +120,90 @@ func TestGatherAlertSnapshotUsesLatestFrame(t *testing.T) {
 	}
 
 	server.frame = nil
-	snapshot, err = gatherAlertSnapshot(context.Background(), server)
+	snapshot, err = (&alertGatherer{server: server}).gather(context.Background())
 	if err != nil {
 		t.Fatal(err)
 	}
 	if len(snapshot.Hosts) != 0 || snapshot.RuleSuppressed("host_cpu_high") {
 		t.Fatalf("empty ring should give no hosts and no data error: %+v", snapshot)
+	}
+}
+
+var errProbe = errors.New("cdw:5432: connection refused")
+
+func TestGatherSkipsDatabaseWhenCoordinatorIsUnreachable(t *testing.T) {
+	server := &fakeAlertGRPC{frame: &storage.MetricsTrendFrame{Hosts: []storage.HostMetricPoint{{HostName: "sdw1", CPUUsage: 0.5}}}}
+	gatherer := &alertGatherer{server: server, probe: func(context.Context) error { return errProbe }}
+	snapshot, err := gatherer.gather(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if server.queriesCalled != 0 || len(snapshot.DataErrors) != 0 {
+		t.Fatalf("database must not be read: calls=%d errors=%+v", server.queriesCalled, snapshot.DataErrors)
+	}
+	if snapshot.CoordinatorError != errProbe.Error() || len(snapshot.Hosts) != 1 {
+		t.Fatalf("unexpected snapshot: %+v", snapshot)
+	}
+	// Everything except the rules fed by host agents must be paused.
+	for id := range config.DefaultAlertsConfig().RulesByID() {
+		want := id != "coordinator_unreachable" && !strings.HasPrefix(id, "host_")
+		if got := snapshot.RuleSuppressed(id); got != want {
+			t.Errorf("RuleSuppressed(%s) = %v, want %v", id, got, want)
+		}
+	}
+}
+
+func outageTestApp(t *testing.T, webhookURL string) *AgentApp {
+	t.Helper()
+	base, err := baseapp.New()
+	if err != nil {
+		t.Fatal(err)
+	}
+	cfg := &config.Config{Alerts: config.DefaultAlertsConfig()}
+	cfg.Alerts.EvaluationInterval = 20 * time.Millisecond
+	cfg.Alerts.CoordinatorUnreachable.For = 50 * time.Millisecond
+	if webhookURL != "" {
+		cfg.Alerts.Notifications.Channels = []config.NotificationChannelConfig{{Name: "oncall", Type: "webhook", URLEnv: "HOOK"}}
+	}
+	if err := cfg.Alerts.Notifications.NormalizeAndValidate(cfg.Alerts.RulesByID()); err != nil {
+		t.Fatal(err)
+	}
+	service := alerts.NewService(cfg.Alerts, base.L())
+	if err := service.ConfigureNotifications("prod", func(string) (string, bool) { return webhookURL, true }); err != nil {
+		t.Fatal(err)
+	}
+	return &AgentApp{App: base, Config: cfg, alertService: service}
+}
+
+func TestAwaitOutageNoticeWaitsForDelivery(t *testing.T) {
+	var delivered atomic.Bool
+	hook := httptest.NewServer(http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) {
+		body, _ := io.ReadAll(r.Body)
+		if strings.Contains(string(body), "coordinator_unreachable") {
+			delivered.Store(true)
+		}
+	}))
+	defer hook.Close()
+	app := outageTestApp(t, hook.URL)
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	probe := func(context.Context) error { return errProbe }
+	gatherer := &alertGatherer{server: &fakeAlertGRPC{}, probe: probe}
+	go app.alertService.Run(ctx, gatherer.gather)
+	app.awaitOutageNotice(ctx, probe)
+	if !delivered.Load() {
+		t.Fatal("returned before the outage alert was delivered")
+	}
+}
+
+func TestAwaitOutageNoticeReturnsAtOnceWhenPointless(t *testing.T) {
+	start := time.Now()
+	outageTestApp(t, "").awaitOutageNotice(context.Background(), func(context.Context) error {
+		t.Error("no channel: the probe is not needed")
+		return errProbe
+	})
+	outageTestApp(t, "http://127.0.0.1:1").awaitOutageNotice(context.Background(), func(context.Context) error { return nil })
+	if took := time.Since(start); took > 5*time.Second {
+		t.Fatalf("waited %s", took)
 	}
 }
