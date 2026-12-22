@@ -162,7 +162,8 @@ type SessionInfo struct {
 	// Same as pg_stat_activity.rsgname and pg_resgroup.rsgname.
 	Rsgname string `protobuf:"bytes,18,opt,name=rsgname,proto3" json:"rsgname,omitempty"`
 	// rsgqueueduration: for a queued query, the total time the query has been queued.
-	// Same as pg_stat_activity.rsgqueueduration.
+	// Same as pg_stat_activity.rsgqueueduration on GP6. On Cloudberry it is the text form of queued_seconds,
+	// and empty when the query is not queued.
 	Rsgqueueduration string `protobuf:"bytes,19,opt,name=rsgqueueduration,proto3" json:"rsgqueueduration,omitempty"`
 	// blocked_by_sess_id: identifier of a session that blocks the current session.
 	// Same as pg_stat_activity.sess_id and pg_locks.mppsessionid.
@@ -182,6 +183,9 @@ type SessionInfo struct {
 	WaitEvent string `protobuf:"bytes,24,opt,name=wait_event,json=waitEvent,proto3" json:"wait_event,omitempty"`
 	// wait_event_type: wait event class (e.g. pg_stat_activity.wait_event_type).
 	WaitEventType string `protobuf:"bytes,25,opt,name=wait_event_type,json=waitEventType,proto3" json:"wait_event_type,omitempty"`
+	// queued_seconds: how long the query has been waiting for a resource group or a resource queue.
+	// Not set when the query is not queued. On Cloudberry it is an estimate, counted from query_start.
+	QueuedSeconds *float64 `protobuf:"fixed64,26,opt,name=queued_seconds,json=queuedSeconds,proto3,oneof" json:"queued_seconds,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -389,6 +393,13 @@ func (x *SessionInfo) GetWaitEventType() string {
 		return x.WaitEventType
 	}
 	return ""
+}
+
+func (x *SessionInfo) GetQueuedSeconds() float64 {
+	if x != nil && x.QueuedSeconds != nil {
+		return *x.QueuedSeconds
+	}
+	return 0
 }
 
 // QueryDesc: contains detailed information about a query,
@@ -690,7 +701,7 @@ const file_api_proto_common_session_proto_rawDesc = "" +
 	"\n" +
 	"SessionKey\x12\x17\n" +
 	"\asess_id\x18\x01 \x01(\x03R\x06sessId\x12\x13\n" +
-	"\x05tm_id\x18\x02 \x01(\x03R\x04tmId\"\xa7\a\n" +
+	"\x05tm_id\x18\x02 \x01(\x03R\x04tmId\"\xe6\a\n" +
 	"\vSessionInfo\x12\x10\n" +
 	"\x03pid\x18\x01 \x01(\x03R\x03pid\x12\x1a\n" +
 	"\bdatabase\x18\x02 \x01(\tR\bdatabase\x12\x12\n" +
@@ -725,7 +736,9 @@ const file_api_proto_common_session_proto_rawDesc = "" +
 	"lockedMode\x12\x1d\n" +
 	"\n" +
 	"wait_event\x18\x18 \x01(\tR\twaitEvent\x12&\n" +
-	"\x0fwait_event_type\x18\x19 \x01(\tR\rwaitEventType\"\xd6\x02\n" +
+	"\x0fwait_event_type\x18\x19 \x01(\tR\rwaitEventType\x12*\n" +
+	"\x0equeued_seconds\x18\x1a \x01(\x01H\x00R\rqueuedSeconds\x88\x01\x01B\x11\n" +
+	"\x0f_queued_seconds\"\xd6\x02\n" +
 	"\tQueryDesc\x12I\n" +
 	"\tquery_key\x18\x01 \x01(\v2,.apache.cloudberry.commandcenter.v1.QueryKeyR\bqueryKey\x12L\n" +
 	"\n" +
@@ -822,6 +835,7 @@ func file_api_proto_common_session_proto_init() {
 		return
 	}
 	file_api_proto_common_metrics_proto_init()
+	file_api_proto_common_session_proto_msgTypes[1].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{

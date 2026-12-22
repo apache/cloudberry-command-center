@@ -348,11 +348,12 @@ Session attributes (aligned with `pg_stat_activity`).
 | `backend_xmin` | `string` | Session xmin. |
 | `rsgid` | `int64` | Resource group OID. |
 | `rsgname` | `string` | Resource group name. |
-| `rsgqueueduration` | `string` | Time queued in resource group. |
+| `rsgqueueduration` | `string` | Time queued, as text. Empty when not queued. `SESSION_FIELD_RSGQUEUEDURATION` sorts by `queued_seconds`. |
 | `blocked_by_sess_id` | `int64` | Session ID blocking this one. |
 | `wait_mode` | `string` | Desired lock mode. |
 | `locked_item` | `string` | Locked relation/object. |
 | `locked_mode` | `string` | Lock mode held by blocker. |
+| `queued_seconds` | `optional double` | Seconds spent waiting for a resource group or resource queue so far. Not set when not queued (`queuedSeconds: null` in `/api/sessions`). Estimated from `query_start` on Cloudberry. |
 
 ### SessionState
 

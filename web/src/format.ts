@@ -84,6 +84,12 @@ export function formatDuration(
   return join(minutes, "m", secs, "s");
 }
 
+/** Compare two numbers for a table sorter. Missing values are the smallest. */
+export function compareNullsFirst(a: number | null | undefined, b: number | null | undefined): number {
+  if (isMissing(a) || isMissing(b)) return Number(isMissing(b)) - Number(isMissing(a));
+  return a - b;
+}
+
 /** Format a duration given in nanoseconds (Go time.Duration), e.g. 1.5e6 -> "1.50 ms". */
 export function formatDurationNs(value: number | null | undefined): string {
   if (isMissing(value) || value === 0) return "0 ms";

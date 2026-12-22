@@ -62,6 +62,7 @@ type (
 		Rsgid            *int       `json:",omitempty"`
 		Rsgname          *string    `json:",omitempty"`
 		Rsgqueueduration *string    `json:",omitempty"`
+		QueuedSeconds    *float64   `json:",omitempty"`
 		BlockedBySessID  *int       `json:",omitempty"`
 		WaitMode         *string    `json:",omitempty"`
 		LockedItem       *string    `json:",omitempty"`
