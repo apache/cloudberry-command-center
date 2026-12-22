@@ -370,7 +370,7 @@ func TestRenderEmbeddedUpMigration(t *testing.T) {
 		t.Fatalf("ParseMigrations: %v", err)
 	}
 	rendered, err := RenderTemplate(migs[0].Up, map[string]any{
-		"RetentionDays": 30,
+		"RetentionDays": 0,
 		"Replicated":    false,
 	})
 	if err != nil {

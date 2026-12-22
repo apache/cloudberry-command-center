@@ -108,7 +108,7 @@ func TestVerifySchema_PropagatesConnError(t *testing.T) {
 }
 
 func TestDumpSchema_RendersAllUpFiles(t *testing.T) {
-	out, err := DumpSchema(DumpOptions{RetentionDays: 30})
+	out, err := DumpSchema(DumpOptions{})
 	if err != nil {
 		t.Fatalf("DumpSchema: %v", err)
 	}
@@ -120,6 +120,7 @@ func TestDumpSchema_RendersAllUpFiles(t *testing.T) {
 		"cloudberry_command_center.segments_part",
 		"ENGINE = ReplacingMergeTree",
 		"toIntervalDay(60)",
+		"toIntervalDay(180)",
 		"-- migration 1 (init) up",
 		"-- migration 2 (plan_json) up",
 		"ADD COLUMN IF NOT EXISTS `plan_json`",
@@ -135,11 +136,11 @@ func TestDumpSchema_RendersAllUpFiles(t *testing.T) {
 }
 
 func TestDumpSchema_Replicated(t *testing.T) {
-	std, err := DumpSchema(DumpOptions{RetentionDays: 30})
+	std, err := DumpSchema(DumpOptions{Retention: Retention{RetentionDays: 30}})
 	if err != nil {
 		t.Fatalf("DumpSchema standalone: %v", err)
 	}
-	repl, err := DumpSchema(DumpOptions{RetentionDays: 30, Replicated: true})
+	repl, err := DumpSchema(DumpOptions{Retention: Retention{RetentionDays: 30}, Replicated: true})
 	if err != nil {
 		t.Fatalf("DumpSchema replicated: %v", err)
 	}
@@ -219,23 +220,20 @@ func extractColumns(t *testing.T, ddl, table string) []string {
 }
 
 func TestDumpSchema_InvalidRetention(t *testing.T) {
-	if _, err := DumpSchema(DumpOptions{RetentionDays: 0}); err == nil {
-		t.Fatal("expected error for RetentionDays=0")
-	}
-	if _, err := DumpSchema(DumpOptions{RetentionDays: -1}); err == nil {
+	if _, err := DumpSchema(DumpOptions{Retention: Retention{RetentionDays: -1}}); err == nil {
 		t.Fatal("expected error for negative RetentionDays")
 	}
 }
 
 func TestDumpMigration_Up(t *testing.T) {
-	out, err := DumpMigration(0, ExpectedSchemaVersion, DumpOptions{RetentionDays: 7})
+	out, err := DumpMigration(0, ExpectedSchemaVersion, DumpOptions{Retention: Retention{RetentionDays: 7}})
 	if err != nil {
 		t.Fatalf("DumpMigration: %v", err)
 	}
 	if !strings.Contains(out, "CREATE TABLE IF NOT EXISTS cloudberry_command_center.sessions_part") {
 		t.Error("expected up SQL for sessions_part")
 	}
-	if !strings.Contains(out, "toIntervalDay(60)") {
+	if !strings.Contains(out, "toIntervalDay(7)") {
 		t.Errorf("sessions_part TTL should render; got %s", out)
 	}
 	if strings.Contains(out, "DROP TABLE") {
@@ -244,7 +242,7 @@ func TestDumpMigration_Up(t *testing.T) {
 }
 
 func TestDumpMigration_Down(t *testing.T) {
-	out, err := DumpMigration(ExpectedSchemaVersion, 0, DumpOptions{RetentionDays: 30})
+	out, err := DumpMigration(ExpectedSchemaVersion, 0, DumpOptions{Retention: Retention{RetentionDays: 30}})
 	if err != nil {
 		t.Fatalf("DumpMigration: %v", err)
 	}
@@ -266,7 +264,7 @@ func TestDumpMigration_Down(t *testing.T) {
 
 func TestDumpMigration_SingleStepUpgrade(t *testing.T) {
 	// The v1 -> v2 step must carry only the plan_json ALTERs, no 0001 DDL.
-	out, err := DumpMigration(1, 2, DumpOptions{RetentionDays: 30})
+	out, err := DumpMigration(1, 2, DumpOptions{Retention: Retention{RetentionDays: 30}})
 	if err != nil {
 		t.Fatalf("DumpMigration: %v", err)
 	}
@@ -285,7 +283,7 @@ func TestDumpMigration_SingleStepUpgrade(t *testing.T) {
 		}
 	}
 
-	down, err := DumpMigration(2, 1, DumpOptions{RetentionDays: 30})
+	down, err := DumpMigration(2, 1, DumpOptions{Retention: Retention{RetentionDays: 30}})
 	if err != nil {
 		t.Fatalf("DumpMigration down: %v", err)
 	}
@@ -301,7 +299,7 @@ func TestDumpMigration_SingleStepUpgrade(t *testing.T) {
 }
 
 func TestDumpMigration_Equal(t *testing.T) {
-	out, err := DumpMigration(1, 1, DumpOptions{RetentionDays: 30})
+	out, err := DumpMigration(1, 1, DumpOptions{Retention: Retention{RetentionDays: 30}})
 	if err != nil {
 		t.Fatalf("DumpMigration: %v", err)
 	}
@@ -311,7 +309,7 @@ func TestDumpMigration_Equal(t *testing.T) {
 }
 
 func TestDumpMigration_TargetTooHigh(t *testing.T) {
-	_, err := DumpMigration(0, ExpectedSchemaVersion+5, DumpOptions{RetentionDays: 30})
+	_, err := DumpMigration(0, ExpectedSchemaVersion+5, DumpOptions{Retention: Retention{RetentionDays: 30}})
 	if err == nil {
 		t.Fatal("expected error for target version above embedded migrations")
 	}
@@ -321,24 +319,24 @@ func TestDumpMigration_TargetTooHigh(t *testing.T) {
 }
 
 func TestDumpMigration_SourceTooHigh(t *testing.T) {
-	_, err := DumpMigration(ExpectedSchemaVersion+5, 0, DumpOptions{RetentionDays: 30})
+	_, err := DumpMigration(ExpectedSchemaVersion+5, 0, DumpOptions{Retention: Retention{RetentionDays: 30}})
 	if err == nil {
 		t.Fatal("expected error for source version above embedded migrations")
 	}
 }
 
 func TestDumpMigration_NegativeArgs(t *testing.T) {
-	if _, err := DumpMigration(-1, 1, DumpOptions{RetentionDays: 30}); err == nil {
+	if _, err := DumpMigration(-1, 1, DumpOptions{Retention: Retention{RetentionDays: 30}}); err == nil {
 		t.Fatal("expected error for negative from")
 	}
-	if _, err := DumpMigration(1, -1, DumpOptions{RetentionDays: 30}); err == nil {
+	if _, err := DumpMigration(1, -1, DumpOptions{Retention: Retention{RetentionDays: 30}}); err == nil {
 		t.Fatal("expected error for negative to")
 	}
 }
 
 func TestDumpMigration_InvalidRetention(t *testing.T) {
-	if _, err := DumpMigration(0, 1, DumpOptions{RetentionDays: 0}); err == nil {
-		t.Fatal("expected error for RetentionDays=0")
+	if _, err := DumpMigration(0, 1, DumpOptions{Retention: Retention{RetentionDays: -1}}); err == nil {
+		t.Fatal("expected error for negative RetentionDays")
 	}
 }
 
@@ -346,10 +344,10 @@ func TestDumpMigration_NoConnRequired(t *testing.T) {
 	// Sanity check: ensure dump APIs don't take a MigrationConn parameter and
 	// can run in isolation. If the signature changes to require a connection
 	// this test will fail to compile — that is the point.
-	if _, err := DumpSchema(DumpOptions{RetentionDays: 1}); err != nil {
+	if _, err := DumpSchema(DumpOptions{Retention: Retention{RetentionDays: 1}}); err != nil {
 		t.Fatalf("DumpSchema with no connection failed: %v", err)
 	}
-	if _, err := DumpMigration(0, 1, DumpOptions{RetentionDays: 1}); err != nil {
+	if _, err := DumpMigration(0, 1, DumpOptions{Retention: Retention{RetentionDays: 1}}); err != nil {
 		t.Fatalf("DumpMigration with no connection failed: %v", err)
 	}
 }

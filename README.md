@@ -416,8 +416,8 @@ The binary exposes schema-management subcommands (they exit after running, and a
 |------|--------|
 | `--dump-schema` | Print the cumulative ClickHouse DDL to stdout and exit (no connection required). Add `--replicated` for the clustered `ReplicatedReplacingMergeTree` + `ON CLUSTER` + `Distributed` variant. |
 | `--dump-migration --from N --to M` | Print the SQL to migrate the schema between versions and exit (no connection required). |
-| `--migrate-only` | Load the config, connect to ClickHouse, apply pending migrations, and exit. |
-| `--verify-schema` | Load the config, connect to ClickHouse, verify the schema version, and exit. |
+| `--migrate-only` | Load the config, connect to ClickHouse, apply pending migrations and the configured retention, and exit. |
+| `--verify-schema` | Load the config, connect to ClickHouse, verify the schema version, report retention differences, and exit. |
 
 Exit codes: `0` on success, `2` on failure. The `--migrate-only`/`--verify-schema` commands always render the standalone (non-clustered) DDL; the clustered variant is bootstrapped out of band.
 
@@ -431,6 +431,26 @@ path does not migrate, and `--verify-schema` reports an upgrade requirement unti
 ```sh
 cloudberry-command-center --config-path /etc/cloudberry-command-center --migrate-only
 ```
+
+#### Retention
+
+`clickhouse.retention_days` sets how many days the `sessions`, `statements` and `segments`
+tables keep. The default is `0`: leave the TTL the tables already have. New tables start with
+60 days for sessions and 180 days for statements and segments.
+
+A value above 0 makes `--migrate-only` run `ALTER TABLE ... MODIFY TTL` on tables with a
+different TTL. **A shorter TTL deletes the older rows.** The command prints the old and new
+value of each table first. The service itself never changes a TTL. `--verify-schema`, and
+`--migrate-only` with `schema_management: verify_only`, only print the differences.
+
+> **Upgrade note:** earlier versions accepted `retention_days` but ignored it. If your config
+> already sets `retention_days: 30`, the next `--migrate-only` applies it and ClickHouse deletes
+> sessions, statements and segments older than 30 days. Remove the line, or set it to `0`, to keep
+> the current TTLs. Run `--verify-schema` first to see what would change.
+
+These options of the `clickhouse:` block never had an effect and were removed: `sinks.*`,
+`min_duration_ms`, `session_snapshot_interval_sec`, `batch_size`, `flush_interval`,
+`buffer_max_rows` and `on_buffer_overflow`. A config file that still has them loads as before.
 
 ## Running
 

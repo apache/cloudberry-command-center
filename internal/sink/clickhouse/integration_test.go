@@ -128,7 +128,7 @@ func TestClickHouseIntegration(t *testing.T) {
 	if err := conn.Exec(ctx, "DROP DATABASE IF EXISTS cloudberry_command_center"); err != nil {
 		t.Fatalf("drop database: %v", err)
 	}
-	if err := ApplyMigrations(ctx, conn, MigrateOptions{RetentionDays: 60, AgentVersion: "integration"}); err != nil {
+	if err := ApplyMigrations(ctx, conn, MigrateOptions{Retention: Retention{RetentionDays: 60}, AgentVersion: "integration"}); err != nil {
 		t.Fatalf("apply migrations: %v", err)
 	}
 	if v, err := GetCurrentVersion(ctx, conn); err != nil || v != ExpectedSchemaVersion {
@@ -472,7 +472,7 @@ func TestClickHouseIntegrationSchemaUpgrade(t *testing.T) {
 	}
 
 	// ApplyMigrations has no partial target: build the v1 baseline by hand and record it in meta.
-	initDDL, err := DumpMigration(0, 1, DumpOptions{RetentionDays: 60})
+	initDDL, err := DumpMigration(0, 1, DumpOptions{Retention: Retention{RetentionDays: 60}})
 	if err != nil {
 		t.Fatalf("render migration 0001: %v", err)
 	}
@@ -498,7 +498,7 @@ func TestClickHouseIntegrationSchemaUpgrade(t *testing.T) {
 		t.Fatalf("insert legacy segment: %v", err)
 	}
 
-	if err := ApplyMigrations(ctx, conn, MigrateOptions{RetentionDays: 60, AgentVersion: "integration"}); err != nil {
+	if err := ApplyMigrations(ctx, conn, MigrateOptions{Retention: Retention{RetentionDays: 60}, AgentVersion: "integration"}); err != nil {
 		t.Fatalf("upgrade to v2: %v", err)
 	}
 
@@ -582,7 +582,7 @@ func TestClickHouseIntegrationSchemaUpgrade(t *testing.T) {
 
 	// Runs last: it reverts the schema this test built up.
 	t.Run("down migration drops the columns", func(t *testing.T) {
-		downDDL, err := DumpMigration(ExpectedSchemaVersion, 1, DumpOptions{RetentionDays: 60})
+		downDDL, err := DumpMigration(ExpectedSchemaVersion, 1, DumpOptions{Retention: Retention{RetentionDays: 60}})
 		if err != nil {
 			t.Fatalf("render down migration: %v", err)
 		}
@@ -600,4 +600,41 @@ func TestClickHouseIntegrationSchemaUpgrade(t *testing.T) {
 			t.Errorf("legacy statement after downgrade = %d, want 1", got)
 		}
 	})
+}
+
+// TestClickHouseIntegrationRetention checks that the TTL text ClickHouse stores
+// is the one ApplyRetention understands, so a second run changes nothing.
+func TestClickHouseIntegrationRetention(t *testing.T) {
+	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Minute)
+	defer cancel()
+
+	conn := openIntegrationConn(ctx, t)
+	defer conn.Close()
+	if err := conn.Exec(ctx, "DROP DATABASE IF EXISTS cloudberry_command_center"); err != nil {
+		t.Fatalf("drop database: %v", err)
+	}
+	if err := ApplyMigrations(ctx, conn, MigrateOptions{AgentVersion: "integration"}); err != nil {
+		t.Fatalf("apply migrations: %v", err)
+	}
+
+	apply := func(days int) []string {
+		t.Helper()
+		var lines []string
+		if err := ApplyMigrations(ctx, conn, MigrateOptions{
+			Retention: Retention{RetentionDays: days},
+			Logf:      func(format string, args ...any) { lines = append(lines, fmt.Sprintf(format, args...)) },
+		}); err != nil {
+			t.Fatalf("retention %d: %v", days, err)
+		}
+		return lines
+	}
+	if lines := apply(0); len(lines) != 0 {
+		t.Errorf("retention 0 must change nothing, got %q", lines)
+	}
+	if lines := apply(30); len(lines) != 3 || !strings.Contains(lines[0], "from 60 days to 30 days") {
+		t.Errorf("unexpected changes for 30 days: %q", lines)
+	}
+	if lines := apply(30); len(lines) != 0 {
+		t.Errorf("second run must find the new TTL, got %q", lines)
+	}
 }
