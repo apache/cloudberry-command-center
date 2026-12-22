@@ -27,7 +27,6 @@ import {
   Table,
   Button,
   Space,
-  Modal,
   message,
 } from "antd";
 import { ArrowLeftOutlined, StopOutlined } from "@ant-design/icons";
@@ -40,6 +39,7 @@ import {
 } from "../api/client";
 import { reportCancelError } from "../cancelQuery";
 import { formatDuration } from "../format";
+import { confirmWithReason } from "../components/confirmWithReason";
 import ErrorAlert from "../components/ErrorAlert";
 import SessionStateBadge from "../components/SessionStateBadge";
 import QueryStatusBadge from "../components/QueryStatusBadge";
@@ -67,14 +67,13 @@ export default function SessionDetailPage() {
   const session = data?.session;
 
   const handleTerminateSession = () => {
-    Modal.confirm({
+    confirmWithReason({
       title: "Terminate Session",
       content: `Terminate session ${sessId}?`,
       okText: "Terminate",
-      okType: "danger",
-      onOk: async () => {
+      onOk: async (reason) => {
         try {
-          await terminateSession(Number(sessId));
+          await terminateSession(Number(sessId), undefined, reason);
           message.success("Session terminated");
           navigate("/sessions");
         } catch (err) {
@@ -85,15 +84,14 @@ export default function SessionDetailPage() {
   };
 
   const handleTerminateQuery = (ssid: number, ccnt: number) => {
-    Modal.confirm({
+    confirmWithReason({
       title: "Cancel query",
       content: `Cancel query ${ssid}/${ccnt}? The query stops; the session stays connected.`,
       okText: "Cancel query",
       cancelText: "Keep running",
-      okType: "danger",
-      onOk: async () => {
+      onOk: async (reason) => {
         try {
-          await terminateQuery(ssid, ccnt);
+          await terminateQuery(ssid, ccnt, reason);
           message.success("Cancel request sent");
           refresh();
         } catch (err) {

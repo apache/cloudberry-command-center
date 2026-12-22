@@ -32,6 +32,7 @@ import (
 	"github.com/apache/cloudberry-command-center/internal/audit"
 	authn "github.com/apache/cloudberry-command-center/internal/auth"
 	"github.com/apache/cloudberry-command-center/internal/config"
+	"github.com/apache/cloudberry-command-center/internal/gp"
 )
 
 type authContextKey struct{}
@@ -414,6 +415,34 @@ func clientIP(r *http.Request) string {
 type statusRecorder struct {
 	http.ResponseWriter
 	status int
+	// items replaces the single audit entry of a batch action with one entry
+	// per item. See recordActionItems.
+	items []actionItem
+}
+
+// actionItem is the outcome of one item of a batch action.
+type actionItem struct {
+	target string
+	status int
+}
+
+// recordActionItems makes withActionAudit write one entry per item instead of
+// one entry for the request.
+func recordActionItems(w http.ResponseWriter, items []actionItem) {
+	if recorder, ok := w.(*statusRecorder); ok {
+		recorder.items = items
+	}
+}
+
+func auditOutcome(status int) string {
+	switch {
+	case status == http.StatusForbidden:
+		return "denied"
+	case status >= 400:
+		return "failure"
+	default:
+		return "success"
+	}
 }
 
 func (w *statusRecorder) WriteHeader(status int) {
@@ -459,14 +488,32 @@ func (s *Server) withActionAudit(action string, next http.HandlerFunc) http.Hand
 		if identity != nil {
 			user, role = identity.Username, string(identity.Role)
 		}
-		outcome := "success"
-		if status == http.StatusForbidden {
-			outcome = "denied"
-		} else if status >= 400 {
-			outcome = "failure"
+		items := recorder.items
+		if items == nil {
+			items = []actionItem{{target: describeActionTarget(action, bodyBytes), status: status}}
 		}
-		s.recordAudit(audit.Entry{User: user, Role: role, Action: "action." + action, Target: describeActionTarget(action, bodyBytes), Outcome: outcome, Status: status, ClientIP: clientIP(r)})
+		now := time.Now()
+		for i, item := range items {
+			entry := audit.Entry{Time: now, User: user, Role: role, Action: "action." + action, Target: item.target, Outcome: auditOutcome(item.status), Status: item.status, ClientIP: clientIP(r)}
+			if len(items) > 1 {
+				entry.ID = fmt.Sprintf("%d-%d", now.UnixNano(), i)
+			}
+			s.recordAudit(entry)
+		}
 	}
+}
+
+func describeQuery(ssid, ccnt int32, reason string) string {
+	return fmt.Sprintf("ssid=%d ccnt=%d", ssid, ccnt) + describeReason(reason)
+}
+
+// describeReason formats an optional reason for the audit log, cleaned and cut
+// the same way as the message sent to the database.
+func describeReason(reason string) string {
+	if reason = gp.CleanReason(reason); reason != "" {
+		return fmt.Sprintf(" reason=%q", reason)
+	}
+	return ""
 }
 
 func describeActionTarget(action string, body []byte) string {
@@ -474,17 +521,22 @@ func describeActionTarget(action string, body []byte) string {
 	case "terminate-session":
 		var request terminateSessionRequest
 		if json.Unmarshal(body, &request) == nil {
-			return fmt.Sprintf("session=%d tm=%d", request.SessID, request.TmID)
+			return fmt.Sprintf("session=%d tm=%d", request.SessID, request.TmID) + describeReason(request.Reason)
 		}
 	case "terminate-query":
 		var request terminateQueryRequest
 		if json.Unmarshal(body, &request) == nil {
-			return fmt.Sprintf("ssid=%d ccnt=%d", request.SSID, request.CCNT)
+			return describeQuery(request.SSID, request.CCNT, request.Reason)
+		}
+	case "terminate-queries":
+		var request terminateQueriesRequest
+		if json.Unmarshal(body, &request) == nil {
+			return fmt.Sprintf("queries=%d", len(request.Queries)) + describeReason(request.Reason)
 		}
 	case "terminate-sessions":
 		var request terminateSessionsRequest
 		if json.Unmarshal(body, &request) == nil {
-			return fmt.Sprintf("database=%s username=%s query_id=%d", request.Database, request.Username, request.QueryID)
+			return fmt.Sprintf("database=%s username=%s query_id=%d", request.Database, request.Username, request.QueryID) + describeReason(request.Reason)
 		}
 	case "ack-alert":
 		var request ackAlertRequest

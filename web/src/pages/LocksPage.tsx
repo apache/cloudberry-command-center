@@ -25,7 +25,6 @@ import {
   Col,
   Empty,
   Input,
-  Modal,
   Row,
   Select,
   Space,
@@ -48,6 +47,7 @@ import {
   type LockTreeNode,
 } from "../api/client";
 import { reportCancelError } from "../cancelQuery";
+import { confirmWithReason } from "../components/confirmWithReason";
 import ErrorAlert from "../components/ErrorAlert";
 import SessionStateBadge from "../components/SessionStateBadge";
 import { useCan } from "../hooks/useCan";
@@ -142,14 +142,13 @@ export default function LocksPage() {
   }, [databaseFilter, locks, modeFilter, relationFilter]);
 
   const handleTerminate = (node: LockTreeNode) => {
-    Modal.confirm({
+    confirmWithReason({
       title: "Terminate Session",
       content: `Terminate session ${node.sessionId} (${node.user}@${node.database})? This cannot be undone.`,
       okText: "Terminate",
-      okType: "danger",
-      onOk: async () => {
+      onOk: async (reason) => {
         try {
-          await terminateSession(node.sessionId, node.tmId);
+          await terminateSession(node.sessionId, node.tmId, reason);
           message.success(`Session ${node.sessionId} terminated`);
           refresh();
         } catch (err) {
@@ -162,14 +161,13 @@ export default function LocksPage() {
   const handleCancelQuery = (node: LockTreeNode) => {
     if (!node.queryKey) return;
     const { ssid, ccnt } = node.queryKey;
-    Modal.confirm({
+    confirmWithReason({
       title: "Cancel Query",
       content: `Cancel query ${ssid}/${ccnt} for session ${node.sessionId}?`,
       okText: "Cancel Query",
-      okType: "danger",
-      onOk: async () => {
+      onOk: async (reason) => {
         try {
-          await terminateQuery(ssid, ccnt);
+          await terminateQuery(ssid, ccnt, reason);
           message.success("Query cancelled");
           refresh();
         } catch (err) {

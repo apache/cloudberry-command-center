@@ -979,6 +979,17 @@ export interface TerminateResponse {
   statusText: string;
 }
 
+export interface CancelQueryResult {
+  ssid: number;
+  ccnt: number;
+  status: "cancelled" | "changed" | "not_found" | "failed";
+  message?: string;
+}
+
+export interface CancelQueriesResponse {
+  results: CancelQueryResult[];
+}
+
 export interface TerminateResponses {
   terminateResponse: TerminateResponse[];
 }

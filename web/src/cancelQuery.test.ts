@@ -18,7 +18,7 @@
 
 import { describe, expect, it, vi } from "vitest";
 import { ApiError } from "./api/http";
-import { reportCancelError } from "./cancelQuery";
+import { reportCancelError, summarizeCancelResults } from "./cancelQuery";
 
 describe("reportCancelError", () => {
   it("shows the server message and reloads once on a conflict", () => {
@@ -36,5 +36,25 @@ describe("reportCancelError", () => {
     reportCancelError(new ApiError(500, "boom"), refresh, notify);
     expect(notify.error).toHaveBeenCalledWith("Failed: boom");
     expect(refresh).not.toHaveBeenCalled();
+  });
+});
+
+describe("summarizeCancelResults", () => {
+  it("is ok only when every query was cancelled", () => {
+    expect(summarizeCancelResults([{ ssid: 1, ccnt: 1, status: "cancelled" }])).toEqual({
+      ok: true,
+      text: "1 cancelled",
+    });
+    expect(
+      summarizeCancelResults([
+        { ssid: 1, ccnt: 1, status: "cancelled" },
+        { ssid: 2, ccnt: 1, status: "changed", message: "x" },
+        { ssid: 3, ccnt: 1, status: "not_found", message: "x" },
+        { ssid: 4, ccnt: 1, status: "failed", message: "permission denied" },
+      ]),
+    ).toEqual({
+      ok: false,
+      text: "1 cancelled, 1 already ended or changed, 1 without a session, 1 failed (permission denied)",
+    });
   });
 });

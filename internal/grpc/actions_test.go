@@ -430,15 +430,18 @@ func TestTerminateQuery_ChecksCcnt(t *testing.T) {
 				return gp.SessionBackend{Pid: 100, QueryStart: &seen}, nil
 			}
 			called := false
-			srv.CancelBackend = func(_ context.Context, ssid int, backend gp.SessionBackend) error {
+			srv.CancelBackend = func(_ context.Context, ssid int, backend gp.SessionBackend, message string) error {
 				called = true
+				assert.Equal(t, "CC alice: 维护窗口", message)
 				assert.Equal(t, 7, ssid)
 				assert.Equal(t, gp.SessionBackend{Pid: 100, QueryStart: &seen}, backend)
 				return tt.cancelErr
 			}
 
 			resp, err := srv.TerminateQuery(context.Background(), &pbm.TerminateQueryRequest{
-				QueryKey: &pbc.QueryKey{Ssid: 7, Ccnt: 5},
+				QueryKey:    &pbc.QueryKey{Ssid: 7, Ccnt: 5},
+				Reason:      "维护窗口",
+				RequestedBy: "alice",
 			})
 			assert.Equal(t, tt.wantSignal, called)
 			assert.Equal(t, tt.wantCode, status.Code(err))
@@ -454,17 +457,20 @@ func TestTerminateQuery_ChecksCcnt(t *testing.T) {
 func TestTerminateSession_IgnoresRunningQuery(t *testing.T) {
 	srv := newTestActionsServer(t)
 	storeQuery(t, srv, 7, 5, pbc.QueryStatus_QUERY_STATUS_DONE, 0)
-	terminated := 0
-	srv.TerminateBackend = func(_ context.Context, ssid int) error {
-		terminated = ssid
+	terminated, message := 0, ""
+	srv.TerminateBackend = func(_ context.Context, ssid int, text string) error {
+		terminated, message = ssid, text
 		return nil
 	}
 	resp, err := srv.TerminateSession(context.Background(), &pbm.TerminateSessionRequest{
-		SessionKey: &pbc.SessionKey{SessId: 7},
+		SessionKey:  &pbc.SessionKey{SessId: 7},
+		Reason:      "maintenance",
+		RequestedBy: "alice",
 	})
 	require.NoError(t, err)
 	assert.Equal(t, pbm.TerminateResponseStatusCode_TERMINATE_RESPONSE_STATUS_CODE_SUCCESS, resp.GetStatusCode())
 	assert.Equal(t, 7, terminated)
+	assert.Equal(t, "CC alice: maintenance", message)
 }
 
 func TestTerminateQuery_NoStorage_ReturnsError(t *testing.T) {
@@ -623,7 +629,7 @@ func TestSingleTermination_MissingSession_ReturnsNotFound(t *testing.T) {
 	srv.SessionBackend = func(_ context.Context, ssid int) (gp.SessionBackend, error) {
 		return gp.SessionBackend{}, fmt.Errorf("%w: %d", gp.ErrSessionNotFound, ssid)
 	}
-	srv.TerminateBackend = func(_ context.Context, ssid int) error {
+	srv.TerminateBackend = func(_ context.Context, ssid int, _ string) error {
 		return fmt.Errorf("%w: %d", gp.ErrSessionNotFound, ssid)
 	}
 	ctx := context.Background()

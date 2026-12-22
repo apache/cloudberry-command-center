@@ -47,8 +47,8 @@ type ActionsServer struct {
 	// exactly that statement, and TerminateBackend terminates the session.
 	// Nil means the functions in package gp; tests replace them.
 	SessionBackend   func(ctx context.Context, ssid int) (gp.SessionBackend, error)
-	CancelBackend    func(ctx context.Context, ssid int, backend gp.SessionBackend) error
-	TerminateBackend func(ctx context.Context, ssid int) error
+	CancelBackend    func(ctx context.Context, ssid int, backend gp.SessionBackend, message string) error
+	TerminateBackend func(ctx context.Context, ssid int, message string) error
 
 	// ResourceManager returns the cluster's gp_resource_manager mode. Nil
 	// means gp.GetResourceManager; tests replace it.
@@ -62,18 +62,18 @@ func (s *ActionsServer) sessionBackend(ctx context.Context, ssid int) (gp.Sessio
 	return gp.GetSessionBackend(ctx, ssid)
 }
 
-func (s *ActionsServer) cancelBackend(ctx context.Context, ssid int, backend gp.SessionBackend) error {
+func (s *ActionsServer) cancelBackend(ctx context.Context, ssid int, backend gp.SessionBackend, message string) error {
 	if s.CancelBackend != nil {
-		return s.CancelBackend(ctx, ssid, backend)
+		return s.CancelBackend(ctx, ssid, backend, message)
 	}
-	return gp.CancelQuery(ctx, ssid, backend)
+	return gp.CancelQuery(ctx, ssid, backend, message)
 }
 
-func (s *ActionsServer) terminateBackend(ctx context.Context, ssid int) error {
+func (s *ActionsServer) terminateBackend(ctx context.Context, ssid int, message string) error {
 	if s.TerminateBackend != nil {
-		return s.TerminateBackend(ctx, ssid)
+		return s.TerminateBackend(ctx, ssid, message)
 	}
-	return gp.TerminateSession(ctx, ssid)
+	return gp.TerminateSession(ctx, ssid, message)
 }
 
 // cancelRunningQuery cancels the query with the given key, and only that one.
@@ -84,7 +84,7 @@ func (s *ActionsServer) terminateBackend(ctx context.Context, ssid int) error {
 // signal only if the process still runs the statement read in the first step.
 // The order matters: a statement that starts after the read has another
 // query_start, so the database does not match it.
-func (s *ActionsServer) cancelRunningQuery(ctx context.Context, key storage.QueryKey) error {
+func (s *ActionsServer) cancelRunningQuery(ctx context.Context, key storage.QueryKey, message string) error {
 	backend, err := s.sessionBackend(ctx, int(key.Ssid))
 	if err != nil {
 		return err
@@ -92,7 +92,7 @@ func (s *ActionsServer) cancelRunningQuery(ctx context.Context, key storage.Quer
 	if !s.BackgroundStorage.RQStorage.IsCurrentQuery(key) {
 		return gp.ErrQueryChanged
 	}
-	return s.cancelBackend(ctx, int(key.Ssid), backend)
+	return s.cancelBackend(ctx, int(key.Ssid), backend, message)
 }
 
 func (s *ActionsServer) resourceManager(ctx context.Context) (string, error) {
@@ -163,7 +163,7 @@ func (s *ActionsServer) TerminateQuery(ctx context.Context, in *pbm.TerminateQue
 		StatusCode: pbm.TerminateResponseStatusCode_TERMINATE_RESPONSE_STATUS_CODE_SUCCESS,
 		StatusText: "",
 	}
-	err = s.cancelRunningQuery(ctx, key)
+	err = s.cancelRunningQuery(ctx, key, gp.SignalMessage(in.GetRequestedBy(), in.GetReason()))
 	if err != nil {
 		if errors.Is(err, gp.ErrQueryChanged) {
 			return nil, status.Errorf(codes.FailedPrecondition,
@@ -214,7 +214,7 @@ func (s *ActionsServer) TerminateSession(ctx context.Context, in *pbm.TerminateS
 		StatusCode: pbm.TerminateResponseStatusCode_TERMINATE_RESPONSE_STATUS_CODE_SUCCESS,
 		StatusText: "",
 	}
-	err = s.terminateBackend(ctx, int(sessID))
+	err = s.terminateBackend(ctx, int(sessID), gp.SignalMessage(in.GetRequestedBy(), in.GetReason()))
 	if err != nil {
 		if errors.Is(err, gp.ErrSessionNotFound) {
 			return nil, status.Error(codes.NotFound, err.Error())
@@ -268,6 +268,7 @@ func (s *ActionsServer) TerminateSessions(ctx context.Context, in *pbm.Terminate
 		return nil, fmt.Errorf("fail to list sessions")
 	}
 	response = &pbm.TerminateResponses{}
+	message := gp.SignalMessage(in.GetRequestedBy(), in.GetReason())
 	for _, session := range sResp.SessionsState {
 		if !sessionMatchesTerminateSessionsRequest(session, in) {
 			continue
@@ -284,7 +285,7 @@ func (s *ActionsServer) TerminateSessions(ctx context.Context, in *pbm.Terminate
 		terminateResponse := pbm.TerminateResponse{
 			StatusCode: pbm.TerminateResponseStatusCode_TERMINATE_RESPONSE_STATUS_CODE_SUCCESS,
 		}
-		err = s.terminateBackend(ctx, int(session.SessionKey.SessId))
+		err = s.terminateBackend(ctx, int(session.SessionKey.SessId), message)
 		if err != nil {
 			s.Logger.Infof("fail to terminate session %v", err)
 			terminateResponse.StatusCode = pbm.TerminateResponseStatusCode_TERMINATE_RESPONSE_STATUS_CODE_ERROR

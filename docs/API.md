@@ -293,12 +293,14 @@ Service for terminating sessions/queries and moving a query to a resource group.
 | Field | Type | Description |
 |-------|------|-------------|
 | `query_key` | `QueryKey` | Query to terminate. |
+| `reason`, `requested_by` | `string` | Optional. Why, and who asked. The session's client sees `CC <requested_by>: <reason>`, cut to 127 bytes. |
 
 #### TerminateSessionRequest
 
 | Field | Type | Description |
 |-------|------|-------------|
 | `session_key` | `SessionKey` | Session to terminate. |
+| `reason`, `requested_by` | `string` | Optional. Why, and who asked. The session's client sees `CC <requested_by>: <reason>`, cut to 127 bytes. |
 
 #### TerminateResponse
 
@@ -914,9 +916,10 @@ warning is raised while its source is failing.
 
 | Method | Path | Request Body | Description |
 |--------|------|-------------|-------------|
-| `POST` | `/api/action/terminate-session` | `{"sess_id": 123, "tm_id": 0}` | Terminate a session |
-| `POST` | `/api/action/terminate-query` | `{"ssid": 42, "ccnt": 1}` | Terminate a query |
-| `POST` | `/api/action/terminate-sessions` | `{"database": "mydb", "username": "user", "query_id": 0}` | Bulk terminate sessions |
+| `POST` | `/api/action/terminate-session` | `{"sess_id": 123, "tm_id": 0, "reason": "maintenance"}` | Terminate a session |
+| `POST` | `/api/action/terminate-query` | `{"ssid": 42, "ccnt": 1, "reason": "maintenance"}` | Terminate a query |
+| `POST` | `/api/action/terminate-queries` | `{"queries": [{"ssid": 42, "ccnt": 1}], "reason": "maintenance"}` | Cancel up to 100 queries |
+| `POST` | `/api/action/terminate-sessions` | `{"database": "mydb", "username": "user", "query_id": 0, "reason": "maintenance"}` | Bulk terminate sessions |
 | `POST` | `/api/action/move-query-rsg` | `{"ssid": 42, "ccnt": 1, "resource_group_name": "rg1"}` | Move query to resource group |
 
 Single-session termination and query cancellation return gRPC `NotFound` (HTTP 404)
@@ -929,6 +932,18 @@ runs another one, the call returns gRPC `FailedPrecondition` (HTTP 409) and canc
 nothing. Refresh the list before trying again. Utility statements are not reported
 by default (`gpsc.enable_utility`), so they can only be stopped by terminating the
 session.
+
+`terminate-queries` checks every query the same way and returns HTTP 200 with one
+result per query, in request order: `{"results": [{"ssid": 42, "ccnt": 1, "status":
+"cancelled"}]}`. `status` is `cancelled`, `changed` (ended or replaced, nothing was
+cancelled), `not_found` (no such session) or `failed`; `message` explains the last
+three. Up to four queries are cancelled at a time, duplicates are ignored, and a batch
+is given up after one minute. The audit log gets one entry per query.
+
+`reason` is optional. The session's client sees it as `CC <user>: <reason>`. Control
+characters are removed, line breaks become spaces, and the text is cut to 127 bytes,
+the size the server keeps, without splitting a character. gRPC requests have the same
+`reason` field, and `requested_by` for the user name.
 
 ### Static Assets
 
