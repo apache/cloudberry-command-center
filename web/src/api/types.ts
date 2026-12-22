@@ -467,6 +467,8 @@ export interface LocksResponse {
   };
   tree: LockTreeNode[];
   locks: LockDetail[];
+  /** True when the server sent only part of the lock rows. */
+  locksTruncated?: boolean;
 }
 
 export interface HistoryQuery {

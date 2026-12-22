@@ -152,3 +152,24 @@ func TestGetLocksRequiresBackend(t *testing.T) {
 	assert.Equal(t, http.StatusServiceUnavailable, rr.Code)
 	assert.NotNil(t, s)
 }
+
+func TestCapLockRows(t *testing.T) {
+	locks := []gp.LockDetail{
+		{SessionID: 1, Granted: true},
+		{SessionID: 2, Granted: false},
+		{SessionID: 3, Granted: true},
+		{SessionID: 4, Granted: false},
+	}
+
+	rows, truncated := capLockRows(locks, 10)
+	assert.False(t, truncated)
+	assert.Len(t, rows, 4)
+
+	rows, truncated = capLockRows(locks, 3)
+	assert.True(t, truncated)
+	ids := make([]int, 0, len(rows))
+	for _, row := range rows {
+		ids = append(ids, int(row.SessionID))
+	}
+	assert.Equal(t, []int{2, 4, 1}, ids, "waiting locks come first")
+}

@@ -19,6 +19,7 @@
 import { useEffect, useMemo, useState } from "react";
 import type { ReactNode } from "react";
 import {
+  Alert,
   Button,
   Card,
   Col,
@@ -376,6 +377,14 @@ export default function LocksPage() {
             Showing {filteredLocks.length} of {locks.length} lock rows
           </Text>
         </Space>
+        {data?.locksTruncated && (
+          <Alert
+            type="warning"
+            showIcon
+            style={{ marginBottom: 16 }}
+            message={`Only the first ${locks.length} of ${data.summary.totalLocks} locks are listed. Waiting locks are listed first.`}
+          />
+        )}
         <Table
           rowKey="rowKey"
           columns={columns}

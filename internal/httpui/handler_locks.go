@@ -72,6 +72,34 @@ type LocksResponse struct {
 	Summary LocksSummary    `json:"summary"`
 	Tree    []*LockTreeNode `json:"tree"`
 	Locks   []gp.LockDetail `json:"locks"`
+	// LocksTruncated is true when Locks holds only the first maxLockRows
+	// rows. Summary still counts every row.
+	LocksTruncated bool `json:"locksTruncated"`
+}
+
+// maxLockRows caps the lock rows sent to the browser. A busy cluster can hold
+// tens of thousands of locks, and the page filters and sorts them in memory.
+const maxLockRows = 5000
+
+// capLockRows returns at most limit rows, waiting locks first, so the rows
+// that explain a block are kept when the list is cut. The order inside each
+// group does not change.
+func capLockRows(locks []gp.LockDetail, limit int) ([]gp.LockDetail, bool) {
+	if len(locks) <= limit {
+		return locks, false
+	}
+	result := make([]gp.LockDetail, 0, limit)
+	for _, granted := range []bool{false, true} {
+		for _, lock := range locks {
+			if len(result) == limit {
+				return result, true
+			}
+			if lock.Granted == granted {
+				result = append(result, lock)
+			}
+		}
+	}
+	return result, true
 }
 
 // listAllSessionsForLocks pages through all sessions, including system
@@ -324,6 +352,7 @@ func (s *Server) handleGetLocks(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
+	rows, truncated := capLockRows(locks, maxLockRows)
 	writeJSON(w, http.StatusOK, LocksResponse{
 		Summary: LocksSummary{
 			BlockedSessions: blockedSessions,
@@ -331,7 +360,8 @@ func (s *Server) handleGetLocks(w http.ResponseWriter, r *http.Request) {
 			WaitingLocks:    waitingLocks,
 			TotalLocks:      len(locks),
 		},
-		Tree:  tree,
-		Locks: locks,
+		Tree:           tree,
+		Locks:          rows,
+		LocksTruncated: truncated,
 	})
 }
