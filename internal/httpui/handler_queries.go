@@ -18,7 +18,9 @@ package httpui
 
 import (
 	"fmt"
+	"math"
 	"net/http"
+	"net/url"
 	"strconv"
 	"strings"
 	"time"
@@ -28,6 +30,85 @@ import (
 	ygrpc "github.com/apache/cloudberry-command-center/internal/grpc"
 )
 
+var queryActivities = map[string]pbm.QueryActivity{
+	"":        pbm.QueryActivity_QUERY_ACTIVITY_UNSPECIFIED,
+	"running": pbm.QueryActivity_QUERY_ACTIVITY_RUNNING,
+	"queued":  pbm.QueryActivity_QUERY_ACTIVITY_QUEUED,
+	"blocked": pbm.QueryActivity_QUERY_ACTIVITY_BLOCKED,
+}
+
+// parseQueriesRequest builds the running-query request from the query
+// parameters of handleGetQueries.
+func parseQueriesRequest(r *http.Request) (*pbm.GetGPQueriesReq, error) {
+	q := r.URL.Query()
+	req := &pbm.GetGPQueriesReq{
+		Field:       parseSortFields(r),
+		Filter:      parseSessionFilters(r),
+		PageToken:   q.Get("page_token"),
+		RunningOnly: true,
+	}
+	if v, err := strconv.ParseInt(q.Get("page_size"), 10, 64); err == nil && v > 0 {
+		req.PageSize = v
+	}
+
+	activity, ok := queryActivities[strings.ToLower(q.Get("activity"))]
+	if !ok {
+		return nil, fmt.Errorf("activity must be running, queued or blocked")
+	}
+	minDuration, err := parseNonNegativeFloat(q, "min_duration_sec")
+	if err != nil {
+		return nil, err
+	}
+	minSpill, err := parseNonNegativeInt(q, "min_spill_bytes")
+	if err != nil {
+		return nil, err
+	}
+	if activity != pbm.QueryActivity_QUERY_ACTIVITY_UNSPECIFIED || minDuration != nil || minSpill != nil {
+		req.RunningFilter = &pbm.RunningQueryFilter{Activity: activity}
+		if minDuration != nil {
+			req.RunningFilter.MinDurationSeconds = *minDuration
+		}
+		if minSpill != nil {
+			req.RunningFilter.MinSpillBytes = *minSpill
+		}
+	}
+	return req, nil
+}
+
+// parseNonNegativeFloat returns nil when the parameter is absent.
+func parseNonNegativeFloat(q url.Values, name string) (*float64, error) {
+	value := strings.TrimSpace(q.Get(name))
+	if value == "" {
+		return nil, nil
+	}
+	parsed, err := strconv.ParseFloat(value, 64)
+	if err != nil || math.IsNaN(parsed) || math.IsInf(parsed, 0) || parsed < 0 {
+		return nil, fmt.Errorf("%s must be a non-negative number", name)
+	}
+	return &parsed, nil
+}
+
+// parseNonNegativeInt returns nil when the parameter is absent.
+func parseNonNegativeInt(q url.Values, name string) (*uint64, error) {
+	value := strings.TrimSpace(q.Get(name))
+	if value == "" {
+		return nil, nil
+	}
+	parsed, err := strconv.ParseUint(value, 10, 63)
+	if err != nil {
+		return nil, fmt.Errorf("%s must be a non-negative integer", name)
+	}
+	return &parsed, nil
+}
+
+// queuedSeconds returns null in JSON when the session is not queued.
+func queuedSeconds(state *pbc.SessionState) *float64 {
+	if state.GetSessionInfo() == nil {
+		return nil
+	}
+	return state.GetSessionInfo().QueuedSeconds
+}
+
 // handleGetQueries handles GET /api/queries
 //
 // Query parameters:
@@ -35,6 +116,9 @@ import (
 //   - page_token: string
 //   - sort: FIELD_NAME:ASC|DESC (repeatable)
 //   - filter_*: same as /api/sessions
+//   - activity: running, queued or blocked
+//   - min_duration_sec: number
+//   - min_spill_bytes: int
 func (s *Server) handleGetQueries(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodGet {
 		writeJSONError(w, http.StatusMethodNotAllowed, "method not allowed")
@@ -44,24 +128,10 @@ func (s *Server) handleGetQueries(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	q := r.URL.Query()
-	filters := parseSessionFilters(r)
-	sortFields := parseSortFields(r)
-
-	pageSize := int64(0)
-	if ps := q.Get("page_size"); ps != "" {
-		if v, err := strconv.ParseInt(ps, 10, 64); err == nil && v > 0 {
-			pageSize = v
-		}
-	}
-	pageToken := q.Get("page_token")
-
-	req := &pbm.GetGPQueriesReq{
-		Field:       sortFields,
-		Filter:      filters,
-		PageSize:    pageSize,
-		PageToken:   pageToken,
-		RunningOnly: true,
+	req, err := parseQueriesRequest(r)
+	if err != nil {
+		writeJSONError(w, http.StatusBadRequest, err.Error())
+		return
 	}
 
 	resp, err := s.grpcServer.GetGPQueries(r.Context(), req)
@@ -79,15 +149,11 @@ func (s *Server) handleGetQueries(w http.ResponseWriter, r *http.Request) {
 			continue
 		}
 
-		// Calculate query duration from session's query_start.
 		var queryDurationSeconds float64
 		var queryStartStr string
-		if sessionState.SessionInfo != nil && sessionState.SessionInfo.QueryStart != nil && sessionState.SessionInfo.QueryStart.Seconds > 0 {
-			queryDurationSeconds = float64(time.Now().Unix() - sessionState.SessionInfo.QueryStart.Seconds)
-			queryStartStr = sessionState.SessionInfo.GetQueryStart().AsTime().Format(time.RFC3339)
-		} else if sessionState.RunningQueryInfo != nil && sessionState.RunningQueryInfo.SubmitTime != nil && sessionState.RunningQueryInfo.SubmitTime.Seconds > 0 {
-			queryDurationSeconds = float64(time.Now().Unix() - sessionState.RunningQueryInfo.SubmitTime.Seconds)
-			queryStartStr = sessionState.RunningQueryInfo.GetSubmitTime().AsTime().Format(time.RFC3339)
+		if start := ygrpc.RunningQueryStart(sessionState); !start.IsZero() {
+			queryDurationSeconds = float64(time.Now().Unix() - start.Unix())
+			queryStartStr = start.Format(time.RFC3339)
 		}
 
 		query := map[string]interface{}{
@@ -107,6 +173,9 @@ func (s *Server) handleGetQueries(w http.ResponseWriter, r *http.Request) {
 			"state":                sessionState.SessionInfo.GetState(),
 			"waitEventType":        sessionState.SessionInfo.GetWaitEventType(),
 			"waitEvent":            sessionState.SessionInfo.GetWaitEvent(),
+			"queuedSeconds":        queuedSeconds(sessionState),
+			"blockedBySessId":      sessionState.SessionInfo.GetBlockedBySessId(),
+			"spillBytes":           ygrpc.RunningQuerySpillBytes(sessionState),
 			"runningQueryLevel":    sessionState.GetRunningQueryLevel(),
 			"runningQuerySlices":   sessionState.GetRunningQuerySlices(),
 			"runningQueryError":    sessionState.GetRunningQueryError(),

@@ -17,10 +17,14 @@
 package httpui
 
 import (
+	"net/http"
+	"net/http/httptest"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 
+	pbm "github.com/apache/cloudberry-command-center/api/proto/agent_coordinator"
 	pbc "github.com/apache/cloudberry-command-center/api/proto/common"
 	ygrpc "github.com/apache/cloudberry-command-center/internal/grpc"
 )
@@ -54,4 +58,29 @@ func TestIsRunningQuery(t *testing.T) {
 	noInfo := runningState(pbc.QueryStatus_QUERY_STATUS_START)
 	noInfo.RunningQueryInfo = nil
 	assert.False(t, ygrpc.IsRunningQuery(noInfo))
+}
+
+func TestParseQueriesRequest(t *testing.T) {
+	parse := func(query string) (*pbm.GetGPQueriesReq, error) {
+		return parseQueriesRequest(httptest.NewRequest(http.MethodGet, "/api/queries?"+query, nil))
+	}
+	req, err := parse("filter_rsgname=etl&page_size=20&page_token=21")
+	require.NoError(t, err)
+	assert.True(t, req.RunningOnly)
+	assert.EqualValues(t, 20, req.PageSize)
+	assert.Equal(t, "21", req.PageToken)
+	require.Len(t, req.Filter, 1)
+	assert.Equal(t, pbm.SessionFilterEnum_SESSION_FILTER_RSGNAME, req.Filter[0].FieldName)
+	assert.Nil(t, req.RunningFilter, "no extra work without a filter")
+
+	req, err = parse("activity=queued&min_duration_sec=1.5&min_spill_bytes=1024")
+	require.NoError(t, err)
+	assert.Equal(t, pbm.QueryActivity_QUERY_ACTIVITY_QUEUED, req.RunningFilter.GetActivity())
+	assert.Equal(t, 1.5, req.RunningFilter.GetMinDurationSeconds())
+	assert.EqualValues(t, 1024, req.RunningFilter.GetMinSpillBytes())
+
+	for _, query := range []string{"activity=idle", "min_duration_sec=-1", "min_duration_sec=NaN", "min_spill_bytes=x"} {
+		_, err := parse(query)
+		assert.Error(t, err, query)
+	}
 }
