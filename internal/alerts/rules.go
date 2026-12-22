@@ -272,6 +272,7 @@ func EvaluateSnapshot(snapshot Snapshot, cfg config.AlertsConfig) []Finding {
 				Severity:    rule.Severity,
 				Title:       fmt.Sprintf("Query %d/%d running for %s", query.SSID, query.CCNT, formatDuration(query.DurationSeconds)),
 				Detail:      queryDetail(query),
+				QueryText:   shortQueryText(query.QueryText),
 				Target:      fmt.Sprintf("ssid=%d ccnt=%d", query.SSID, query.CCNT),
 				Value:       query.DurationSeconds,
 				Threshold:   rule.Threshold,
@@ -292,6 +293,7 @@ func EvaluateSnapshot(snapshot Snapshot, cfg config.AlertsConfig) []Finding {
 				Severity:    rule.Severity,
 				Title:       fmt.Sprintf("Query %d/%d spilled %s", query.SSID, query.CCNT, formatBytes(query.SpillBytes)),
 				Detail:      queryDetail(query),
+				QueryText:   shortQueryText(query.QueryText),
 				Target:      fmt.Sprintf("ssid=%d ccnt=%d", query.SSID, query.CCNT),
 				Value:       float64(query.SpillBytes),
 				Threshold:   rule.Threshold,
@@ -312,6 +314,7 @@ func EvaluateSnapshot(snapshot Snapshot, cfg config.AlertsConfig) []Finding {
 				Severity:    rule.Severity,
 				Title:       fmt.Sprintf("Session %d blocked on lock for %s", query.SessID, formatDuration(query.WaitSeconds)),
 				Detail:      fmt.Sprintf("blocked by session %d; %s", query.BlockedBySessID, queryDetail(query)),
+				QueryText:   shortQueryText(query.QueryText),
 				Target:      fmt.Sprintf("session=%d blockedBy=%d", query.SessID, query.BlockedBySessID),
 				Value:       query.WaitSeconds,
 				Threshold:   rule.Threshold,
@@ -447,17 +450,22 @@ func preferredPrimaryHost(pair segmentPair) string {
 	return pair.primary.Hostname
 }
 
+// queryDetail identifies the query's owner. The SQL text is kept apart in
+// Finding.QueryText.
 func queryDetail(query QuerySample) string {
-	text := query.QueryText
-	if len(text) > 120 {
-		// Cut on a character boundary so the detail stays valid UTF-8.
-		end := 120
-		for end > 0 && !utf8.RuneStart(text[end]) {
-			end--
-		}
-		text = text[:end] + "…"
+	return fmt.Sprintf("user=%s database=%s", query.User, query.Database)
+}
+
+func shortQueryText(text string) string {
+	if len(text) <= 120 {
+		return text
 	}
-	return fmt.Sprintf("user=%s database=%s text=%q", query.User, query.Database, text)
+	// Cut on a character boundary so the text stays valid UTF-8.
+	end := 120
+	for end > 0 && !utf8.RuneStart(text[end]) {
+		end--
+	}
+	return text[:end] + "…"
 }
 
 func formatDuration(seconds float64) string {

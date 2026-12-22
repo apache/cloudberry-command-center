@@ -52,6 +52,8 @@ type AlertsConfig struct {
 	// DataCollectionError fires when a data source used by alert evaluation
 	// fails. It has no threshold.
 	DataCollectionError AlertRuleConfig `config:"data_collection_error" yaml:"data_collection_error" json:"dataCollectionError"`
+	// Notifications delivers alert events by webhook and email.
+	Notifications NotificationsConfig `config:"notifications" yaml:"notifications" json:"notifications"`
 }
 
 func DefaultAlertsConfig() AlertsConfig {
@@ -71,6 +73,24 @@ func DefaultAlertsConfig() AlertsConfig {
 		HostCPUHigh:         AlertRuleConfig{Enabled: true, Severity: "warning", Threshold: 90, For: time.Minute},
 		HostMemoryHigh:      AlertRuleConfig{Enabled: true, Severity: "warning", Threshold: 90, For: time.Minute},
 		DataCollectionError: AlertRuleConfig{Enabled: true, Severity: "warning", For: time.Minute},
+		Notifications:       DefaultNotificationsConfig(),
+	}
+}
+
+// RulesByID returns the configuration of every built-in rule.
+func (cfg AlertsConfig) RulesByID() map[string]AlertRuleConfig {
+	return map[string]AlertRuleConfig{
+		"segment_down":          cfg.SegmentDown,
+		"mirror_not_in_sync":    cfg.MirrorNotInSync,
+		"xid_age_high":          cfg.XIDAgeHigh,
+		"replication_lag":       cfg.ReplicationLag,
+		"cluster_unbalanced":    cfg.ClusterUnbalanced,
+		"query_long_running":    cfg.QueryLongRunning,
+		"query_spill_large":     cfg.QuerySpillLarge,
+		"blocked_session":       cfg.BlockedSession,
+		"host_cpu_high":         cfg.HostCPUHigh,
+		"host_memory_high":      cfg.HostMemoryHigh,
+		"data_collection_error": cfg.DataCollectionError,
 	}
 }
 
@@ -84,19 +104,7 @@ func (cfg AlertsConfig) Validate() error {
 	if cfg.ResolveFor < 0 {
 		return fmt.Errorf("alerts.resolve_for must be >= 0")
 	}
-	for name, rule := range map[string]AlertRuleConfig{
-		"segment_down":          cfg.SegmentDown,
-		"mirror_not_in_sync":    cfg.MirrorNotInSync,
-		"xid_age_high":          cfg.XIDAgeHigh,
-		"replication_lag":       cfg.ReplicationLag,
-		"cluster_unbalanced":    cfg.ClusterUnbalanced,
-		"query_long_running":    cfg.QueryLongRunning,
-		"query_spill_large":     cfg.QuerySpillLarge,
-		"blocked_session":       cfg.BlockedSession,
-		"host_cpu_high":         cfg.HostCPUHigh,
-		"host_memory_high":      cfg.HostMemoryHigh,
-		"data_collection_error": cfg.DataCollectionError,
-	} {
+	for name, rule := range cfg.RulesByID() {
 		if rule.Severity != "warning" && rule.Severity != "critical" {
 			return fmt.Errorf("alerts.%s.severity must be warning or critical", name)
 		}

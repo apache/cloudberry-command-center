@@ -106,11 +106,14 @@ type Finding struct {
 	Severity    string
 	Title       string
 	Detail      string
-	Target      string
-	Value       float64
-	Threshold   float64
-	Unit        string
-	For         time.Duration
+	// QueryText is the (shortened) SQL text. It may hold business data, so it
+	// must stay out of Title, Detail and Target.
+	QueryText string
+	Target    string
+	Value     float64
+	Threshold float64
+	Unit      string
+	For       time.Duration
 
 	// content is the segment content id for segment rules; used to
 	// de-duplicate pair rules against segment_down.
@@ -125,6 +128,7 @@ type Alert struct {
 	Fingerprint    string     `json:"fingerprint"`
 	Title          string     `json:"title"`
 	Detail         string     `json:"detail"`
+	QueryText      string     `json:"queryText,omitempty"`
 	Target         string     `json:"target"`
 	Value          float64    `json:"value,omitempty"`
 	Threshold      float64    `json:"threshold,omitempty"`
@@ -164,4 +168,22 @@ type View struct {
 	History                   []Alert    `json:"history"`
 	Rules                     []RuleView `json:"rules"`
 	Summary                   Summary    `json:"summary"`
+	// Notifications lists the state of every configured channel.
+	Notifications []ChannelStatus `json:"notifications"`
+}
+
+// ChannelStatus is the delivery state of one notification channel. It never
+// holds the target address or credentials.
+type ChannelStatus struct {
+	Name          string     `json:"name"`
+	Type          string     `json:"type"`
+	LastSuccessAt *time.Time `json:"lastSuccessAt,omitempty"`
+	// LastError is a sanitized message; it is cleared by a successful send.
+	LastError   string     `json:"lastError,omitempty"`
+	LastErrorAt *time.Time `json:"lastErrorAt,omitempty"`
+	// Pending is the number of events waiting for delivery.
+	Pending int `json:"pending"`
+	// Dropped counts events given up on: expired, rejected by the receiver,
+	// or removed because the queue was full.
+	Dropped uint64 `json:"dropped"`
 }

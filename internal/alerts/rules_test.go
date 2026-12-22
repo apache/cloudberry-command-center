@@ -166,9 +166,33 @@ func TestSegmentPairRulesSkipMirrorlessCluster(t *testing.T) {
 	}
 }
 
-func TestQueryDetailKeepsUTF8Valid(t *testing.T) {
-	detail := queryDetail(QuerySample{QueryText: strings.Repeat("a", 119) + "数据库"})
-	if !utf8.ValidString(detail) || strings.Contains(detail, `\x`) {
-		t.Fatalf("detail is not clean UTF-8: %q", detail)
+func TestShortQueryTextKeepsUTF8Valid(t *testing.T) {
+	text := shortQueryText(strings.Repeat("a", 119) + "数据库")
+	if !utf8.ValidString(text) || text != strings.Repeat("a", 119)+"…" {
+		t.Fatalf("text is not clean UTF-8: %q", text)
+	}
+}
+
+func TestQueryTextStaysOutOfOtherFields(t *testing.T) {
+	const secret = "select 'card-4111'"
+	findings := EvaluateSnapshot(Snapshot{Queries: []QuerySample{{
+		SessID: 10, SSID: 42, CCNT: 1, User: "alice", Database: "sales", QueryText: secret,
+		DurationSeconds: 7200, SpillBytes: 20 << 30, Waiting: true, BlockedBySessID: 7, WaitSeconds: 601,
+	}}}, config.DefaultAlertsConfig())
+	if len(findings) != 3 {
+		t.Fatalf("findings = %d, want 3 query findings: %+v", len(findings), findings)
+	}
+	for _, finding := range findings {
+		if finding.QueryText != secret {
+			t.Errorf("%s: QueryText = %q", finding.RuleID, finding.QueryText)
+		}
+		for _, field := range []string{finding.Title, finding.Detail, finding.Target, finding.Fingerprint} {
+			if strings.Contains(field, "card-4111") {
+				t.Errorf("%s: SQL text leaked into %q", finding.RuleID, field)
+			}
+		}
+		if !strings.Contains(finding.Detail, "user=alice database=sales") {
+			t.Errorf("%s: detail must name user and database: %q", finding.RuleID, finding.Detail)
+		}
 	}
 }
