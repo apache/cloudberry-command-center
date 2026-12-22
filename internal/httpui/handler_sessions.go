@@ -130,6 +130,7 @@ func convertSessionState(sessionState *pbc.SessionState) map[string]interface{} 
 		"rsgId":                   si.GetRsgid(),
 		"rsgName":                 si.GetRsgname(),
 		"rsgQueueDuration":        si.GetRsgqueueduration(),
+		"queuedSeconds":           si.QueuedSeconds, // null when not queued
 		"blockedBySessId":         si.GetBlockedBySessId(),
 		"waitMode":                si.GetWaitMode(),
 		"lockedItem":              si.GetLockedItem(),

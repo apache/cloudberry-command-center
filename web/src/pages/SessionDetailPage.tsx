@@ -39,6 +39,7 @@ import {
   type QueryDesc,
 } from "../api/client";
 import { reportCancelError } from "../cancelQuery";
+import { formatDuration } from "../format";
 import ErrorAlert from "../components/ErrorAlert";
 import SessionStateBadge from "../components/SessionStateBadge";
 import QueryStatusBadge from "../components/QueryStatusBadge";
@@ -164,9 +165,9 @@ export default function SessionDetailPage() {
                 {usesResourceGroups && (<Descriptions.Item label="Resource Group ID">
                   {session.rsgId || ""}
                 </Descriptions.Item>)}
-                {usesResourceGroups && (<Descriptions.Item label="RSG Queue Duration">
-                  {session.rsgQueueDuration}
-                </Descriptions.Item>)}
+                <Descriptions.Item label="Queued">
+                  {formatDuration(session.queuedSeconds)}
+                </Descriptions.Item>
                 <Descriptions.Item label="Wait Event Type">
                   {session.waitEventType}
                 </Descriptions.Item>

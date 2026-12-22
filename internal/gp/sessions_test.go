@@ -982,3 +982,15 @@ func TestGetStatusFromWaitingReason(t *testing.T) {
 		})
 	}
 }
+
+func TestGetSessInfoKeepsNotQueuedApartFromZero(t *testing.T) {
+	zero, text := 0.0, "00:00:00"
+	queued := getSessInfo(&GpStatActivity{QueuedSeconds: &zero, Rsgqueueduration: &text})
+	require.NotNil(t, queued.QueuedSeconds)
+	require.Zero(t, queued.GetQueuedSeconds())
+	require.Equal(t, text, queued.GetRsgqueueduration())
+
+	idle := getSessInfo(&GpStatActivity{})
+	require.Nil(t, idle.QueuedSeconds)
+	require.Empty(t, idle.GetRsgqueueduration())
+}

@@ -294,6 +294,7 @@ func getSessInfo(gpStatInfo *GpStatActivity) *pbc.SessionInfo {
 		Rsgid:            emptyIntForNil(gpStatInfo.Rsgid),
 		Rsgname:          emptyStrForNil(gpStatInfo.Rsgname),
 		Rsgqueueduration: emptyStrForNil(gpStatInfo.Rsgqueueduration),
+		QueuedSeconds:    gpStatInfo.QueuedSeconds,
 		BlockedBySessId:  emptyIntForNil(gpStatInfo.BlockedBySessID),
 		WaitMode:         emptyStrForNil(gpStatInfo.WaitMode),
 		LockedItem:       emptyStrForNil(gpStatInfo.LockedItem),

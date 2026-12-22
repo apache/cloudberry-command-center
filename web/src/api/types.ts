@@ -51,6 +51,8 @@ export interface SessionInfo {
   rsgId: number;
   rsgName: string;
   rsgQueueDuration: string;
+  /** Seconds waiting for a resource group or queue; null when not queued. */
+  queuedSeconds: number | null;
   blockedBySessId: number;
   waitMode: string;
   lockedItem: string;

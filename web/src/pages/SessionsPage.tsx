@@ -44,6 +44,7 @@ import {
   type SessionInfo,
   type GetSessionsParams,
 } from "../api/client";
+import { compareNullsFirst, formatDuration } from "../format";
 import ErrorAlert from "../components/ErrorAlert";
 import SessionStateBadge from "../components/SessionStateBadge";
 import { useTheme } from "../contexts/ThemeContext";
@@ -232,8 +233,14 @@ export default function SessionsPage() {
     { title: "Waiting Reason", dataIndex: "waitingReason", width: 140, ellipsis: true },
     ...(usesResourceGroups ? [
       { title: "RSG Name", dataIndex: "rsgName", width: 130, ellipsis: true },
-      { title: "RSG Queue Duration", dataIndex: "rsgQueueDuration", width: 150, ellipsis: true },
     ] : []),
+    {
+      title: "Queued",
+      dataIndex: "queuedSeconds",
+      width: 110,
+      render: (v: number | null) => formatDuration(v),
+      sorter: (a: SessionInfo, b: SessionInfo) => compareNullsFirst(a.queuedSeconds, b.queuedSeconds),
+    },
     { title: "Backend Start", dataIndex: "backendStart", width: 180, ellipsis: true },
     { title: "Xact Start", dataIndex: "xactStart", width: 180, ellipsis: true },
     { title: "Query Start", dataIndex: "queryStart", width: 180, ellipsis: true },

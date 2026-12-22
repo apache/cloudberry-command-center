@@ -284,3 +284,30 @@ func TestSortAndFilterSessions(t *testing.T) {
 		assert.Equal(t, uint64(10), sessions[2].TotalMetrics.Instrumentation.Sent.TotalBytes)
 	})
 }
+
+func TestSortByQueueDurationIsNumeric(t *testing.T) {
+	seconds := func(v float64) *float64 { return &v }
+	states := func() []*pbc.SessionState {
+		return []*pbc.SessionState{
+			// As text, "10 days" sorts before "2 days".
+			{SessionKey: &pbc.SessionKey{SessId: 1}, SessionInfo: &pbc.SessionInfo{Rsgqueueduration: "10 days 00:00:00", QueuedSeconds: seconds(864000)}},
+			{SessionKey: &pbc.SessionKey{SessId: 2}, SessionInfo: &pbc.SessionInfo{}},
+			{SessionKey: &pbc.SessionKey{SessId: 3}, SessionInfo: &pbc.SessionInfo{Rsgqueueduration: "2 days 00:00:00", QueuedSeconds: seconds(172800)}},
+			{SessionKey: &pbc.SessionKey{SessId: 4}, SessionInfo: &pbc.SessionInfo{Rsgqueueduration: "00:00:00", QueuedSeconds: seconds(0)}},
+		}
+	}
+	for order, want := range map[pbm.SortOrder][]int64{
+		pbm.SortOrder_SORT_ASC:  {2, 4, 3, 1},
+		pbm.SortOrder_SORT_DESC: {1, 3, 4, 2},
+	} {
+		sorted := states()
+		require.NoError(t, grpc.SortResult(&sorted, []*pbm.SessionFieldWrapper{
+			{FieldName: pbm.SessionField_SESSION_FIELD_RSGQUEUEDURATION, Order: order},
+		}))
+		got := make([]int64, 0, len(sorted))
+		for _, state := range sorted {
+			got = append(got, state.SessionKey.SessId)
+		}
+		assert.Equal(t, want, got, order.String())
+	}
+}
