@@ -25,6 +25,8 @@ type Snapshot struct {
 	Hosts       []HostSample
 	XIDAge      []XIDAgeSample
 	Replication []ReplicationSample
+	// Connections is nil when it was not read.
+	Connections *ConnectionSample
 	// Disks holds the filesystems of the hosts that reported recently.
 	Disks      []DiskSample
 	DataErrors []DataError
@@ -80,6 +82,14 @@ type HostSample struct {
 	Hostname      string
 	CPUPercent    float64
 	MemoryPercent float64
+}
+
+// ConnectionSample is the use of connection slots on the coordinator.
+type ConnectionSample struct {
+	Clients        int64
+	MaxConnections int64
+	// Reserved slots are kept for superusers.
+	Reserved int64
 }
 
 // DiskSample is the space of one mounted filesystem.

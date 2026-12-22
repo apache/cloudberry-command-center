@@ -289,6 +289,9 @@ alerts:
   host_disk_critical:
     threshold: 95
     for: 1m
+  connections_high:
+    threshold: 80       # percent of max_connections - superuser_reserved_connections
+    for: 1m
   query_long_running:
     threshold: 3600     # seconds
   query_spill_large:
@@ -308,7 +311,7 @@ Every built-in rule accepts `enabled`, `severity` (`warning` or `critical`),
 Rule IDs are `coordinator_unreachable`, `segment_down`, `mirror_not_in_sync`, `xid_age_high`,
 `replication_lag`, `cluster_unbalanced`, `query_long_running`, `query_spill_large`,
 `blocked_session`, `host_cpu_high`, `host_memory_high`,
-`host_disk_high`, `host_disk_critical`, and `data_collection_error`. Defaults:
+`host_disk_high`, `host_disk_critical`, `connections_high`, and `data_collection_error`. Defaults:
 segment/mirror/unbalance rules are critical or warning without a numeric
 threshold; query long-running 3600s, spill 10 GiB, blocked 300s, transaction ID
 (XID or MXID) age 50% of the wraparound limit, replication lag 60s, host CPU/memory
@@ -332,6 +335,9 @@ host and mount point. A disk has at most one of the two: the alert moves to
 a resolved notification is sent only when the disk is below both thresholds. Percent
 used is used / (used + available), as in `df`. An alert stays active while its host
 sends no data. Only hosts with a primary segment or the coordinator are checked.
+
+`connections_high` (warning) counts client sessions on the coordinator, without
+background processes and WAL senders.
 
 If one alert data source fails (for example the XID or replication query), the
 remaining sources are still evaluated, the existing alerts for the unavailable

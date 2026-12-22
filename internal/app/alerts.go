@@ -85,7 +85,7 @@ func (app *AgentApp) awaitOutageNotice(ctx context.Context, probe func(context.C
 // data_collection_error is included because the outage has its own alert.
 var databaseRules = []string{
 	"segment_down", "mirror_not_in_sync", "cluster_unbalanced", "xid_age_high", "replication_lag",
-	"query_long_running", "query_spill_large", "blocked_session", "data_collection_error",
+	"query_long_running", "query_spill_large", "blocked_session", "connections_high", "data_collection_error",
 }
 
 type alertDataServer interface {
@@ -241,6 +241,15 @@ func (g *alertGatherer) gatherDatabase(ctx context.Context, snapshot *alerts.Sna
 	}
 	if queriesAvailable {
 		snapshot.Queries = querySamples
+	}
+
+	usage, usageErr := gp.GetConnectionUsage(ctx)
+	if usageErr != nil {
+		addDataError(snapshot, "connections", fmt.Errorf("get connection usage: %w", usageErr), "connections_high")
+	} else {
+		snapshot.Connections = &alerts.ConnectionSample{
+			Clients: usage.Clients, MaxConnections: usage.MaxConnections, Reserved: usage.Reserved,
+		}
 	}
 
 	xidReport, xidErr := gp.GetClusterXIDAge(ctx, 30*time.Second)

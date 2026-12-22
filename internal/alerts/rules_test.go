@@ -19,6 +19,7 @@ package alerts
 import (
 	"strings"
 	"testing"
+	"time"
 	"unicode/utf8"
 
 	"github.com/apache/cloudberry-command-center/internal/config"
@@ -193,6 +194,27 @@ func TestQueryTextStaysOutOfOtherFields(t *testing.T) {
 		}
 		if !strings.Contains(finding.Detail, "user=alice database=sales") {
 			t.Errorf("%s: detail must name user and database: %q", finding.RuleID, finding.Detail)
+		}
+	}
+}
+
+func TestConnectionsHigh(t *testing.T) {
+	cfg := config.DefaultAlertsConfig()
+	for _, tc := range []struct {
+		sample *ConnectionSample
+		want   int
+	}{
+		{nil, 0},
+		{&ConnectionSample{Clients: 79, MaxConnections: 110, Reserved: 10}, 0},
+		{&ConnectionSample{Clients: 80, MaxConnections: 110, Reserved: 10}, 1}, // 73% of max_connections
+		{&ConnectionSample{Clients: 5, MaxConnections: 3, Reserved: 3}, 0},
+	} {
+		findings := EvaluateSnapshot(Snapshot{Connections: tc.sample}, cfg)
+		if len(findings) != tc.want {
+			t.Fatalf("%+v: got %+v", tc.sample, findings)
+		}
+		if tc.want == 1 && (findings[0].RuleID != "connections_high" || findings[0].Value != 80 || findings[0].For != time.Minute) {
+			t.Fatalf("unexpected finding: %+v", findings[0])
 		}
 	}
 }

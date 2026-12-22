@@ -85,6 +85,11 @@ var ruleCatalog = map[string]ruleMetadata{
 		Description: "A host's latest memory usage is at or above the threshold percent.",
 		Unit:        "percent",
 	},
+	"connections_high": {
+		Name:        "Connections near the limit",
+		Description: "Client sessions on the coordinator use the threshold percent or more of max_connections minus superuser_reserved_connections.",
+		Unit:        "percent",
+	},
 	"host_disk_high": {
 		Name:        "Host disk space low",
 		Description: "A filesystem on a host is filled to the threshold percent or more. One alert per host and mount point.",
@@ -104,7 +109,7 @@ var ruleCatalog = map[string]ruleMetadata{
 var ruleOrder = []string{
 	"coordinator_unreachable", "segment_down", "mirror_not_in_sync", "xid_age_high", "replication_lag", "cluster_unbalanced", "query_long_running",
 	"query_spill_large", "blocked_session", "host_cpu_high", "host_memory_high",
-	"host_disk_high", "host_disk_critical", "data_collection_error",
+	"host_disk_high", "host_disk_critical", "connections_high", "data_collection_error",
 }
 
 func ruleConfig(cfg config.AlertsConfig, id string) config.AlertRuleConfig {
@@ -131,6 +136,8 @@ func ruleConfig(cfg config.AlertsConfig, id string) config.AlertRuleConfig {
 		return cfg.HostMemoryHigh
 	case "data_collection_error":
 		return cfg.DataCollectionError
+	case "connections_high":
+		return cfg.ConnectionsHigh
 	case "host_disk_high":
 		return cfg.HostDiskHigh
 	case "host_disk_critical":
@@ -392,6 +399,24 @@ func EvaluateSnapshot(snapshot Snapshot, cfg config.AlertsConfig) []Finding {
 				Detail:      fmt.Sprintf("threshold %.2f%%", rule.Threshold),
 				Target:      fmt.Sprintf("host=%s", host.Hostname),
 				Value:       host.MemoryPercent,
+				Threshold:   rule.Threshold,
+				Unit:        "percent",
+				For:         rule.For,
+			})
+		}
+	}
+	if rule, usage := cfg.ConnectionsHigh, snapshot.Connections; rule.Enabled && rule.Threshold > 0 && usage != nil {
+		limit := usage.MaxConnections - usage.Reserved
+		if limit > 0 && float64(usage.Clients)/float64(limit)*100 >= rule.Threshold {
+			percent := float64(usage.Clients) / float64(limit) * 100
+			findings = append(findings, Finding{
+				RuleID:      "connections_high",
+				Fingerprint: "connections_high:",
+				Severity:    rule.Severity,
+				Title:       fmt.Sprintf("%.0f%% of the coordinator connections are in use", percent),
+				Detail:      fmt.Sprintf("%d client sessions, limit %d (max_connections %d minus %d reserved for superusers)", usage.Clients, limit, usage.MaxConnections, usage.Reserved),
+				Target:      "coordinator",
+				Value:       percent,
 				Threshold:   rule.Threshold,
 				Unit:        "percent",
 				For:         rule.For,
