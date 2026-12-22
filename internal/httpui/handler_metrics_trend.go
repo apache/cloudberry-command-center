@@ -46,9 +46,9 @@ const (
 	trendSourceClickHouse = "clickhouse"
 
 	// liveTrendRange is what the in-memory ring covers. The slack accepts a
-	// request for exactly 30 minutes that arrives a little later.
+	// request for exactly 30 minutes from a browser whose clock is behind.
 	liveTrendRange = storage.DefaultProcfsRetention
-	liveTrendSlack = time.Minute
+	liveTrendSlack = 5 * time.Minute
 
 	trendHistoryUnavailable = "Ranges over 30 minutes need the metric history in ClickHouse. Add a type: clickhouse target to writers.targets, run --migrate-only and restart the coordinator."
 )
