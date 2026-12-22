@@ -69,7 +69,7 @@ export interface GetQueriesParams {
   filters?: Record<string, string>;
 }
 
-export function getQueries(params: GetQueriesParams = {}, options: RequestOptions = {}) {
+function queriesSearchParams(params: GetQueriesParams): URLSearchParams {
   const q = new URLSearchParams();
   if (params.pageSize) q.set("page_size", String(params.pageSize));
   if (params.pageToken) q.set("page_token", params.pageToken);
@@ -79,7 +79,11 @@ export function getQueries(params: GetQueriesParams = {}, options: RequestOption
       q.set(k, v);
     }
   }
-  const qs = q.toString();
+  return q;
+}
+
+export function getQueries(params: GetQueriesParams = {}, options: RequestOptions = {}) {
+  const qs = queriesSearchParams(params).toString();
   return get<QueriesResponse>(`/api/queries${qs ? "?" + qs : ""}`, options);
 }
 
@@ -144,12 +148,19 @@ export interface QueryHistoryParams {
   queryText?: string;
   minDurationSec?: number;
   maxDurationSec?: number;
+  resourceGroup?: string;
+  minCpuSec?: number;
+  minPeakMemoryKb?: number;
+  minSpillBytes?: number;
+  minDiskReadBytes?: number;
+  minDiskWriteBytes?: number;
+  minPlanCost?: number;
   showSystem?: boolean;
   page?: number;
   pageSize?: number;
 }
 
-export function getQueryHistory(params: QueryHistoryParams = {}, options: RequestOptions = {}) {
+function historySearchParams(params: QueryHistoryParams): URLSearchParams {
   const q = new URLSearchParams();
   if (params.from) q.set("from", params.from);
   if (params.to) q.set("to", params.to);
@@ -164,10 +175,26 @@ export function getQueryHistory(params: QueryHistoryParams = {}, options: Reques
   if (params.maxDurationSec !== undefined) {
     q.set("max_duration_sec", String(params.maxDurationSec));
   }
+  if (params.resourceGroup) q.set("rsgname", params.resourceGroup);
+  const minimums: Record<string, number | undefined> = {
+    min_cpu_sec: params.minCpuSec,
+    min_peak_memory_kb: params.minPeakMemoryKb,
+    min_spill_bytes: params.minSpillBytes,
+    min_disk_read_bytes: params.minDiskReadBytes,
+    min_disk_write_bytes: params.minDiskWriteBytes,
+    min_plan_cost: params.minPlanCost,
+  };
+  for (const [name, value] of Object.entries(minimums)) {
+    if (value !== undefined) q.set(name, String(value));
+  }
   if (params.showSystem) q.set("show_system", "true");
   if (params.page) q.set("page", String(params.page));
   if (params.pageSize) q.set("page_size", String(params.pageSize));
-  const qs = q.toString();
+  return q;
+}
+
+export function getQueryHistory(params: QueryHistoryParams = {}, options: RequestOptions = {}) {
+  const qs = historySearchParams(params).toString();
   return get<QueryHistoryResponse>(`/api/history/queries${qs ? "?" + qs : ""}`, options);
 }
 

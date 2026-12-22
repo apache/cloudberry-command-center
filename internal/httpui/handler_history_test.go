@@ -60,6 +60,13 @@ func TestParseHistorySearchParams(t *testing.T) {
 	query.Set("min_duration_sec", "1.5")
 	query.Set("max_duration_sec", "60")
 	query.Set("show_system", "true")
+	query.Set("rsgname", "etl")
+	query.Set("min_cpu_sec", "0.5")
+	query.Set("min_plan_cost", "1000")
+	query.Set("min_peak_memory_kb", "1")
+	query.Set("min_spill_bytes", "2")
+	query.Set("min_disk_read_bytes", "3")
+	query.Set("min_disk_write_bytes", "4")
 	query.Set("page", "2")
 	query.Set("page_size", "25")
 	req := httptest.NewRequest(http.MethodGet, "/api/history/queries?"+query.Encode(), nil)
@@ -78,6 +85,13 @@ func TestParseHistorySearchParams(t *testing.T) {
 	assert.True(t, params.ShowSystem)
 	assert.Equal(t, 2, params.Page)
 	assert.Equal(t, 25, params.PageSize)
+	assert.Equal(t, "etl", params.ResourceGroup)
+	assert.Equal(t, 0.5, *params.MinCPUSeconds)
+	assert.Equal(t, 1000.0, *params.MinPlanCost)
+	assert.EqualValues(t, 1, *params.MinPeakMemoryKB)
+	assert.EqualValues(t, 2, *params.MinSpillBytes)
+	assert.EqualValues(t, 3, *params.MinDiskReadBytes)
+	assert.EqualValues(t, 4, *params.MinDiskWriteBytes)
 	assert.Equal(t, 2026, params.From.Year())
 	assert.Equal(t, time.December, params.From.Month())
 }
@@ -90,6 +104,10 @@ func TestParseHistorySearchParamsRejectsInvalidValues(t *testing.T) {
 		"min_duration_sec=-1",
 		"max_duration_sec=abc",
 		"min_duration_sec=10&max_duration_sec=1",
+		"min_cpu_sec=NaN",
+		"min_plan_cost=Inf",
+		"min_spill_bytes=1.5",
+		"min_disk_read_bytes=-1",
 		"show_system=maybe",
 		"page=0",
 		"page_size=nope",

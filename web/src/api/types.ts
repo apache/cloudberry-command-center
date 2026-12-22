@@ -130,6 +130,10 @@ export interface QueryInfo {
   state: string;
   waitEventType: string;
   waitEvent: string;
+  /** Seconds waiting for a resource group or queue; null when not queued. */
+  queuedSeconds?: number | null;
+  /** Work files of the running query; only in the running-queries list. */
+  spillBytes?: number;
   runningQueryLevel: number;
   runningQuerySlices: number;
   runningQueryError: string;

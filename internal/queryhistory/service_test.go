@@ -17,6 +17,7 @@
 package queryhistory
 
 import (
+	"regexp"
 	"testing"
 	"time"
 
@@ -71,6 +72,47 @@ func TestBuildWhereIncludesFilters(t *testing.T) {
 
 	where, _ = buildWhere(SearchParams{ShowSystem: true})
 	assert.Empty(t, where)
+}
+
+func TestBuildWhereBindsResourceFilters(t *testing.T) {
+	seconds, cost := 2.5, 1000.0
+	peak, spill, read, write := uint64(1), uint64(2), uint64(3), uint64(4)
+	group := "etl' OR 1=1 --"
+	where, args := buildWhere(SearchParams{
+		ResourceGroup:     group,
+		MinCPUSeconds:     &seconds,
+		MinPeakMemoryKB:   &peak,
+		MinSpillBytes:     &spill,
+		MinDiskReadBytes:  &read,
+		MinDiskWriteBytes: &write,
+		MinPlanCost:       &cost,
+		ShowSystem:        true,
+	})
+	assert.Equal(t, "WHERE positionCaseInsensitive(ifNull(rsgname, ''), ?) > 0"+
+		" AND ifNull(total_user_seconds, 0) + ifNull(total_kernel_seconds, 0) >= ?"+
+		" AND ifNull(total_vmpeakkb, 0) >= ?"+
+		" AND ifNull(total_spill_totalbytes, 0) >= ?"+
+		" AND ifNull(total_readbytes, 0) >= ?"+
+		" AND ifNull(total_writebytes, 0) >= ?"+
+		" AND "+planCostExpression+" >= ?", where)
+	assert.Equal(t, []any{group, seconds, peak, spill, read, write, cost}, args)
+	assert.NotContains(t, planCostExpression, "?", "the driver would take it for a parameter")
+
+	// A zero is a real bound for the caller, not "no filter".
+	zero := uint64(0)
+	_, args = buildWhere(SearchParams{MinSpillBytes: &zero})
+	assert.Len(t, args, 1)
+}
+
+// The expression runs in ClickHouse, which uses the same RE2 syntax as Go.
+func TestPlanCostPatternReadsTheRootNode(t *testing.T) {
+	pattern := regexp.MustCompile(`'(cost=[^']+)'`).FindStringSubmatch(planCostExpression)
+	require.Len(t, pattern, 2)
+	match := regexp.MustCompile(pattern[1]).FindStringSubmatch(
+		"Gather Motion 3:1  (slice1; segments: 3)  (cost=0.00..431.25 rows=1 width=8)\n" +
+			"  ->  Seq Scan on t  (cost=0.00..99999.00 rows=1 width=8)\n")
+	require.Len(t, match, 2)
+	assert.Equal(t, "431.25", match[1])
 }
 
 func TestNormalizeSearchParams(t *testing.T) {

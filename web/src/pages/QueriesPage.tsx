@@ -20,7 +20,7 @@ import { useResourceManager } from "../hooks/useResourceManager";
 import ResourceManagerNotice from "../components/ResourceManagerNotice";
 import { useState, useCallback, useEffect } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
-import { Table, Card, Typography, Button, Space, Input, message, Tabs, Tooltip } from "antd";
+import { Table, Card, Typography, Button, Space, Input, InputNumber, Select, message, Tabs, Tooltip } from "antd";
 import { ReloadOutlined, StopOutlined } from "@ant-design/icons";
 import { useApi } from "../hooks/useApi";
 import {
@@ -32,6 +32,7 @@ import {
   type GetQueriesParams,
 } from "../api/client";
 import { reportCancelError, summarizeCancelResults } from "../cancelQuery";
+import { formatBytes, formatDuration, megabytesToBytes } from "../format";
 import { confirmWithReason } from "../components/confirmWithReason";
 import ErrorAlert from "../components/ErrorAlert";
 import QueryStatusBadge from "../components/QueryStatusBadge";
@@ -60,6 +61,10 @@ function RunningQueriesPage() {
   });
   const [filterUser, setFilterUser] = useState("");
   const [filterDatabase, setFilterDatabase] = useState("");
+  const [filterRsg, setFilterRsg] = useState("");
+  const [activity, setActivity] = useState<string | undefined>();
+  const [minDuration, setMinDuration] = useState<number | null>(null);
+  const [minSpillMb, setMinSpillMb] = useState<number | null>(null);
   const [selectedKeys, setSelectedKeys] = useState<string[]>([]);
   const [page, setPage] = useState(1);
   const [pageTokens, setPageTokens] = useState<Record<number, string>>({ 1: "" });
@@ -73,13 +78,18 @@ function RunningQueriesPage() {
     const filters: Record<string, string> = {};
     if (filterUser) filters["filter_user"] = filterUser;
     if (filterDatabase) filters["filter_database"] = filterDatabase;
+    if (filterRsg) filters["filter_rsgname"] = filterRsg;
+    if (activity) filters["activity"] = activity;
+    if (minDuration) filters["min_duration_sec"] = String(minDuration);
+    if (minSpillMb) filters["min_spill_bytes"] = String(megabytesToBytes(minSpillMb));
     return { ...params, pageToken: pageTokens[page] ?? "", filters };
-  }, [params, filterUser, filterDatabase, page, pageTokens]);
+  }, [params, filterUser, filterDatabase, filterRsg, activity, minDuration, minSpillMb, page, pageTokens]);
 
+  const filtered = Boolean(filterUser || filterDatabase || filterRsg || activity || minDuration || minSpillMb);
   const canOperate = useCan("operate");
   const { data, loading, error, refresh } = useApi(
     (signal) => getQueries(buildParams(), { signal }),
-    [params, filterUser, filterDatabase, page, pageTokens],
+    [params, filterUser, filterDatabase, filterRsg, activity, minDuration, minSpillMb, page, pageTokens],
   );
 
   useEffect(() => {
@@ -187,6 +197,19 @@ function RunningQueriesPage() {
     ...(usesResourceGroups ? [
       { title: "Resource Group", dataIndex: "rsgName", width: 140, ellipsis: true },
     ] : []),
+    {
+      title: "Queued",
+      dataIndex: "queuedSeconds",
+      width: 110,
+      render: (v: number | null) => formatDuration(v),
+    },
+    {
+      title: "Spill",
+      dataIndex: "spillBytes",
+      width: 100,
+      render: (v: number) => formatBytes(v ?? 0),
+      sorter: (a: QueryInfo, b: QueryInfo) => (a.spillBytes ?? 0) - (b.spillBytes ?? 0),
+    },
     { title: "Host", dataIndex: "host", width: 140, ellipsis: true },
     { title: "PID", dataIndex: "pid", width: 80 },
     { title: "Session State", dataIndex: "state", width: 120, ellipsis: true },
@@ -261,6 +284,52 @@ function RunningQueriesPage() {
             }}
             style={{ width: 180 }}
           />
+          {usesResourceGroups && (
+            <Search
+              placeholder="Filter by resource group"
+              allowClear
+              onSearch={(v) => {
+                setFilterRsg(v.trim());
+                resetPagination();
+              }}
+              style={{ width: 210 }}
+            />
+          )}
+          <Select
+            allowClear
+            placeholder="Any state"
+            value={activity}
+            onChange={(v) => {
+              setActivity(v);
+              resetPagination();
+            }}
+            options={[
+              { label: "Running", value: "running" },
+              { label: "Queued", value: "queued" },
+              { label: "Blocked", value: "blocked" },
+            ]}
+            style={{ width: 130 }}
+          />
+          <InputNumber
+            min={0}
+            placeholder="Min duration (s)"
+            value={minDuration}
+            onChange={(v) => {
+              setMinDuration(v);
+              resetPagination();
+            }}
+            style={{ width: 150 }}
+          />
+          <InputNumber
+            min={0}
+            placeholder="Min spill (MB)"
+            value={minSpillMb}
+            onChange={(v) => {
+              setMinSpillMb(v);
+              resetPagination();
+            }}
+            style={{ width: 140 }}
+          />
           <Button icon={<ReloadOutlined />} onClick={refresh}>
             Refresh
           </Button>
@@ -309,7 +378,7 @@ function RunningQueriesPage() {
             },
           }}
           scroll={{ x: 2400 }}
-          locale={{ emptyText: "No queries are currently running." }}
+          locale={{ emptyText: filtered ? "No running queries match these filters." : "No queries are currently running." }}
         />
       </Card>
     </div>

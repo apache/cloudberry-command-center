@@ -17,8 +17,11 @@
 package grpc
 
 import (
+	"cmp"
 	"context"
 	"fmt"
+	"maps"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -275,9 +278,21 @@ func (s *GetCoordinatorInfoServer) GetTotalSessionsStat(ctx context.Context, in 
 func (s *GetCoordinatorInfoServer) GetGPQueries(ctx context.Context, in *pbm.GetGPQueriesReq) (*pbm.GetGPSessionsResponse, error) {
 	s.logger.Debugf("got running queries request %v", in)
 	start := time.Now()
+	if in.GetRunningFilter() != nil {
+		// These conditions use the session's state, which is otherwise only
+		// as fresh as session_refresh_interval.
+		if err := s.backgroundStorage.TryRefreshSessionsFromGP(ctx, true); err != nil {
+			s.logger.Errorf("error while refreshing session list: %v", err)
+		}
+	}
 	rQueries := s.backgroundStorage.RQStorage.GetQueries()
 	filteredState := make([]*pbc.SessionState, 0)
-	for qKeyI := range rQueries {
+	// Go through the queries in a fixed order. Otherwise rows change places on
+	// every refresh, and pages of an unsorted list overlap.
+	keys := slices.SortedFunc(maps.Keys(rQueries), func(a, b storage.QueryKey) int {
+		return cmp.Or(cmp.Compare(a.Ssid, b.Ssid), cmp.Compare(a.Ccnt, b.Ccnt))
+	})
+	for _, qKeyI := range keys {
 		sessionState, err := s.backgroundStorage.SessionStorage.GetQueryDesc(&qKeyI, true)
 		if err != nil {
 			s.logger.Errorf("Fail to get queryState %v", err)
@@ -287,6 +302,9 @@ func (s *GetCoordinatorInfoServer) GetGPQueries(ctx context.Context, in *pbm.Get
 			continue
 		}
 		if FilterOutSession(in.Filter, sessionState) {
+			continue
+		}
+		if !matchesRunningFilter(in.GetRunningFilter(), sessionState, start) {
 			continue
 		}
 		filteredState = append(filteredState, sessionState)

@@ -111,3 +111,8 @@ export function formatFractionAsPercent(fraction: number | null | undefined, dec
   if (isMissing(fraction)) return EMPTY;
   return formatPercent(fraction * 100, decimals);
 }
+
+/** Whole bytes for a size entered in MB. */
+export function megabytesToBytes(megabytes: number): number {
+  return Math.round(megabytes * 1024 * 1024);
+}

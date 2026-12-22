@@ -46,12 +46,13 @@ type historyDetailResponse struct {
 func parseHistorySearchParams(r *http.Request) (queryhistory.SearchParams, error) {
 	q := r.URL.Query()
 	p := queryhistory.SearchParams{
-		User:       strings.TrimSpace(q.Get("user")),
-		Database:   strings.TrimSpace(q.Get("database")),
-		Status:     strings.TrimSpace(q.Get("status")),
-		StatKind:   strings.TrimSpace(q.Get("stat_kind")),
-		QueryText:  strings.TrimSpace(q.Get("q")),
-		ShowSystem: false,
+		User:          strings.TrimSpace(q.Get("user")),
+		Database:      strings.TrimSpace(q.Get("database")),
+		Status:        strings.TrimSpace(q.Get("status")),
+		StatKind:      strings.TrimSpace(q.Get("stat_kind")),
+		QueryText:     strings.TrimSpace(q.Get("q")),
+		ResourceGroup: strings.TrimSpace(q.Get("rsgname")),
+		ShowSystem:    false,
 	}
 
 	var err error
@@ -71,22 +72,25 @@ func parseHistorySearchParams(r *http.Request) (queryhistory.SearchParams, error
 		return p, fmt.Errorf("from must not be after to")
 	}
 
-	parseFloat := func(name string) (*float64, error) {
-		value := strings.TrimSpace(q.Get(name))
-		if value == "" {
-			return nil, nil
+	for name, target := range map[string]**float64{
+		"min_duration_sec": &p.MinDurationSeconds,
+		"max_duration_sec": &p.MaxDurationSeconds,
+		"min_cpu_sec":      &p.MinCPUSeconds,
+		"min_plan_cost":    &p.MinPlanCost,
+	} {
+		if *target, err = parseNonNegativeFloat(q, name); err != nil {
+			return p, err
 		}
-		parsed, parseErr := strconv.ParseFloat(value, 64)
-		if parseErr != nil || parsed < 0 {
-			return nil, fmt.Errorf("%s must be a non-negative number", name)
+	}
+	for name, target := range map[string]**uint64{
+		"min_peak_memory_kb":   &p.MinPeakMemoryKB,
+		"min_spill_bytes":      &p.MinSpillBytes,
+		"min_disk_read_bytes":  &p.MinDiskReadBytes,
+		"min_disk_write_bytes": &p.MinDiskWriteBytes,
+	} {
+		if *target, err = parseNonNegativeInt(q, name); err != nil {
+			return p, err
 		}
-		return &parsed, nil
-	}
-	if p.MinDurationSeconds, err = parseFloat("min_duration_sec"); err != nil {
-		return p, err
-	}
-	if p.MaxDurationSeconds, err = parseFloat("max_duration_sec"); err != nil {
-		return p, err
 	}
 	if p.MinDurationSeconds != nil && p.MaxDurationSeconds != nil &&
 		*p.MinDurationSeconds > *p.MaxDurationSeconds {
