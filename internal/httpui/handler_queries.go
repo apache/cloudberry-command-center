@@ -149,42 +149,7 @@ func (s *Server) handleGetQueries(w http.ResponseWriter, r *http.Request) {
 			continue
 		}
 
-		var queryDurationSeconds float64
-		var queryStartStr string
-		if start := ygrpc.RunningQueryStart(sessionState); !start.IsZero() {
-			queryDurationSeconds = float64(time.Now().Unix() - start.Unix())
-			queryStartStr = start.Format(time.RFC3339)
-		}
-
-		query := map[string]interface{}{
-			"queryKey": map[string]interface{}{
-				"ssid": sessionState.RunningQuery.GetSsid(),
-				"ccnt": sessionState.RunningQuery.GetCcnt(),
-			},
-			"queryText":            sessionState.RunningQueryInfo.GetQueryText(),
-			"queryStart":           queryStartStr,
-			"queryDurationSeconds": queryDurationSeconds,
-			"status":               sessionState.RunningQueryStatus.String(),
-			"user":                 sessionState.SessionInfo.GetUser(),
-			"database":             sessionState.SessionInfo.GetDatabase(),
-			"rsgName":              sessionState.SessionInfo.GetRsgname(),
-			"host":                 sessionState.GetHostname(),
-			"pid":                  sessionState.SessionInfo.GetPid(),
-			"state":                sessionState.SessionInfo.GetState(),
-			"waitEventType":        sessionState.SessionInfo.GetWaitEventType(),
-			"waitEvent":            sessionState.SessionInfo.GetWaitEvent(),
-			"queuedSeconds":        queuedSeconds(sessionState),
-			"blockedBySessId":      sessionState.SessionInfo.GetBlockedBySessId(),
-			"spillBytes":           ygrpc.RunningQuerySpillBytes(sessionState),
-			"runningQueryLevel":    sessionState.GetRunningQueryLevel(),
-			"runningQuerySlices":   sessionState.GetRunningQuerySlices(),
-			"runningQueryError":    sessionState.GetRunningQueryError(),
-			"sessionKey": map[string]interface{}{
-				"sessId": fmt.Sprintf("%d", sessionState.SessionKey.GetSessId()),
-				"tmId":   fmt.Sprintf("%d", sessionState.SessionKey.GetTmId()),
-			},
-		}
-		queries = append(queries, query)
+		queries = append(queries, convertRunningQuery(sessionState))
 	}
 
 	response := map[string]interface{}{
@@ -194,6 +159,45 @@ func (s *Server) handleGetQueries(w http.ResponseWriter, r *http.Request) {
 	}
 
 	writeJSON(w, http.StatusOK, response)
+}
+
+// convertRunningQuery converts a running query to the shape the frontend uses.
+func convertRunningQuery(sessionState *pbc.SessionState) map[string]interface{} {
+	var queryDurationSeconds float64
+	var queryStartStr string
+	if start := ygrpc.RunningQueryStart(sessionState); !start.IsZero() {
+		queryDurationSeconds = float64(time.Now().Unix() - start.Unix())
+		queryStartStr = start.Format(time.RFC3339)
+	}
+
+	return map[string]interface{}{
+		"queryKey": map[string]interface{}{
+			"ssid": sessionState.RunningQuery.GetSsid(),
+			"ccnt": sessionState.RunningQuery.GetCcnt(),
+		},
+		"queryText":            sessionState.RunningQueryInfo.GetQueryText(),
+		"queryStart":           queryStartStr,
+		"queryDurationSeconds": queryDurationSeconds,
+		"status":               sessionState.RunningQueryStatus.String(),
+		"user":                 sessionState.SessionInfo.GetUser(),
+		"database":             sessionState.SessionInfo.GetDatabase(),
+		"rsgName":              sessionState.SessionInfo.GetRsgname(),
+		"host":                 sessionState.GetHostname(),
+		"pid":                  sessionState.SessionInfo.GetPid(),
+		"state":                sessionState.SessionInfo.GetState(),
+		"waitEventType":        sessionState.SessionInfo.GetWaitEventType(),
+		"waitEvent":            sessionState.SessionInfo.GetWaitEvent(),
+		"queuedSeconds":        queuedSeconds(sessionState),
+		"blockedBySessId":      sessionState.SessionInfo.GetBlockedBySessId(),
+		"spillBytes":           ygrpc.RunningQuerySpillBytes(sessionState),
+		"runningQueryLevel":    sessionState.GetRunningQueryLevel(),
+		"runningQuerySlices":   sessionState.GetRunningQuerySlices(),
+		"runningQueryError":    sessionState.GetRunningQueryError(),
+		"sessionKey": map[string]interface{}{
+			"sessId": fmt.Sprintf("%d", sessionState.SessionKey.GetSessId()),
+			"tmId":   fmt.Sprintf("%d", sessionState.SessionKey.GetTmId()),
+		},
+	}
 }
 
 // convertNetworkStat converts a proto NetworkStat to a map.

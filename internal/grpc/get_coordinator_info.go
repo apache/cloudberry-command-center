@@ -159,6 +159,31 @@ func (s *GetCoordinatorInfoServer) GetGPSessions(ctx context.Context, in *pbm.Ge
 			PageToken: in.PageToken,
 		})
 	}
+	filteredState, err := s.ListSessions(ctx, in)
+	if err != nil {
+		return nil, err
+	}
+	result := &pbm.GetGPSessionsResponse{
+		SessionsState: make([]*pbc.SessionState, 0),
+	}
+	result.SessionsState, result.NextPageToken, err = paginateProtoMessages(filteredState, in.PageSize, in.PageToken, 100, s.maxMessageSize)
+	if err != nil {
+		return nil, err
+	}
+	if len(result.SessionsState) > 0 {
+		s.logger.Debugf("first result state data is %v", result.SessionsState[0])
+	}
+	s.logger.Debugf("Get session total processing time took %v", time.Since(start))
+	if metrics.AgentMetrics != nil {
+		metrics.AgentMetrics.HandleLatencies.With(map[string]string{"method": "GetGPSessions"}).Observe(time.Since(start).Seconds())
+	}
+	return result, nil
+}
+
+// ListSessions returns every session that matches the request, sorted. Page
+// fields and hide_empty_queries are ignored.
+func (s *GetCoordinatorInfoServer) ListSessions(ctx context.Context, in *pbm.GetGPSessionsReq) ([]*pbc.SessionState, error) {
+	start := time.Now()
 	queryType := in.ShowQueryType
 	if queryType == pbm.RunningQueryType_RQT_UNSPECIFIED {
 		// by default show top queries
@@ -189,9 +214,6 @@ func (s *GetCoordinatorInfoServer) GetGPSessions(ctx context.Context, in *pbm.Ge
 		s.logger.Debugf("first filtered state data is %v len is %v", filteredState[0], len(filteredState))
 	}
 	s.logger.Debugf("Get session data took %v", time.Since(start))
-	result := &pbm.GetGPSessionsResponse{
-		SessionsState: make([]*pbc.SessionState, 0),
-	}
 	err = SortResult(&filteredState, in.Field)
 	if err != nil {
 		s.logger.Debugf("data not sorted: no sort field specified %v", err)
@@ -199,18 +221,7 @@ func (s *GetCoordinatorInfoServer) GetGPSessions(ctx context.Context, in *pbm.Ge
 	if len(filteredState) > 0 {
 		s.logger.Debugf("first filtered state data is %v", filteredState[0])
 	}
-	result.SessionsState, result.NextPageToken, err = paginateProtoMessages(filteredState, in.PageSize, in.PageToken, 100, s.maxMessageSize)
-	if err != nil {
-		return nil, err
-	}
-	if len(result.SessionsState) > 0 {
-		s.logger.Debugf("first result state data is %v", result.SessionsState[0])
-	}
-	s.logger.Debugf("Get session total processing time took %v", time.Since(start))
-	if metrics.AgentMetrics != nil {
-		metrics.AgentMetrics.HandleLatencies.With(map[string]string{"method": "GetGPSessions"}).Observe(time.Since(start).Seconds())
-	}
-	return result, nil
+	return filteredState, nil
 }
 
 func (s *GetCoordinatorInfoServer) GetGPSession(ctx context.Context, in *pbm.GetGPSessionReq) (*pbm.GetGPSessionResponse, error) {
@@ -278,6 +289,27 @@ func (s *GetCoordinatorInfoServer) GetTotalSessionsStat(ctx context.Context, in 
 func (s *GetCoordinatorInfoServer) GetGPQueries(ctx context.Context, in *pbm.GetGPQueriesReq) (*pbm.GetGPSessionsResponse, error) {
 	s.logger.Debugf("got running queries request %v", in)
 	start := time.Now()
+	filteredState := s.ListQueries(ctx, in)
+	result := &pbm.GetGPSessionsResponse{
+		SessionsState: make([]*pbc.SessionState, 0),
+	}
+	var err error
+	result.SessionsState, result.NextPageToken, err = paginateProtoMessages(filteredState, in.PageSize, in.PageToken, 100, s.maxMessageSize)
+	if err != nil {
+		return nil, err
+	}
+	s.logger.Debugf("Result dataset size is %v", len(result.SessionsState))
+	s.logger.Debugf("Get running queries took %v", time.Since(start))
+	if metrics.AgentMetrics != nil {
+		metrics.AgentMetrics.HandleLatencies.With(map[string]string{"method": "GetGPQueries"}).Observe(time.Since(start).Seconds())
+	}
+	return result, nil
+}
+
+// ListQueries returns every query that matches the request, sorted. Page
+// fields are ignored.
+func (s *GetCoordinatorInfoServer) ListQueries(ctx context.Context, in *pbm.GetGPQueriesReq) []*pbc.SessionState {
+	start := time.Now()
 	if in.GetRunningFilter() != nil {
 		// These conditions use the session's state, which is otherwise only
 		// as fresh as session_refresh_interval.
@@ -310,24 +342,12 @@ func (s *GetCoordinatorInfoServer) GetGPQueries(ctx context.Context, in *pbm.Get
 		filteredState = append(filteredState, sessionState)
 	}
 	s.logger.Debugf("Get session data len %v of running queries took %v", len(filteredState), time.Since(start))
-	result := &pbm.GetGPSessionsResponse{
-		SessionsState: make([]*pbc.SessionState, 0),
-	}
 	err := SortResult(&filteredState, in.Field)
 	if err != nil {
 		s.logger.Debugf("data not sorted: no sort field specified")
 	}
 	s.logger.Debugf("Sort data len %v took %v", len(filteredState), time.Since(start))
-	result.SessionsState, result.NextPageToken, err = paginateProtoMessages(filteredState, in.PageSize, in.PageToken, 100, s.maxMessageSize)
-	if err != nil {
-		return nil, err
-	}
-	s.logger.Debugf("Result dataset size is %v", len(result.SessionsState))
-	s.logger.Debugf("Get running queries took %v", time.Since(start))
-	if metrics.AgentMetrics != nil {
-		metrics.AgentMetrics.HandleLatencies.With(map[string]string{"method": "GetGPQueries"}).Observe(time.Since(start).Seconds())
-	}
-	return result, nil
+	return filteredState
 }
 
 func (s *GetCoordinatorInfoServer) GetGPQuery(ctx context.Context, in *pbm.GetGPQueryReq) (*pbm.GetGPQueryResponse, error) {

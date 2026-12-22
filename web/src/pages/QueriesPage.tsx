@@ -25,6 +25,7 @@ import { ReloadOutlined, StopOutlined } from "@ant-design/icons";
 import { useApi } from "../hooks/useApi";
 import {
   getQueries,
+  queriesExportUrl,
   terminateQueries,
   terminateQuery,
   MAX_BATCH_CANCEL,
@@ -35,6 +36,7 @@ import { reportCancelError, summarizeCancelResults } from "../cancelQuery";
 import { formatBytes, formatDuration, megabytesToBytes } from "../format";
 import { confirmWithReason } from "../components/confirmWithReason";
 import ErrorAlert from "../components/ErrorAlert";
+import ExportButton from "../components/ExportButton";
 import QueryStatusBadge from "../components/QueryStatusBadge";
 import QueryHistoryTab from "./QueryHistoryTab";
 import { useCan } from "../hooks/useCan";
@@ -333,6 +335,7 @@ function RunningQueriesPage() {
           <Button icon={<ReloadOutlined />} onClick={refresh}>
             Refresh
           </Button>
+          <ExportButton urlFor={(format) => queriesExportUrl(buildParams(), format)} />
           {canOperate && (
             <Button
               danger

@@ -17,6 +17,7 @@
  */
 
 import { encodePathSegment, get, type RequestOptions } from "./http";
+import type { ExportFormat } from "./exports";
 import type {
   LocksResponse,
   PidProcInfoResponse,
@@ -42,7 +43,7 @@ export interface GetSessionsParams {
   filters?: Record<string, string>;
 }
 
-export function getSessions(params: GetSessionsParams = {}, options: RequestOptions = {}) {
+function sessionsSearchParams(params: GetSessionsParams): URLSearchParams {
   const q = new URLSearchParams();
   if (params.showSystem) q.set("show_system", "true");
   if (params.showQueryType) q.set("show_query_type", params.showQueryType);
@@ -54,8 +55,31 @@ export function getSessions(params: GetSessionsParams = {}, options: RequestOpti
       q.set(k, v);
     }
   }
-  const qs = q.toString();
+  return q;
+}
+
+export function getSessions(params: GetSessionsParams = {}, options: RequestOptions = {}) {
+  const qs = sessionsSearchParams(params).toString();
   return get<SessionsResponse>(`/api/sessions${qs ? "?" + qs : ""}`, options);
+}
+
+/** Exports take the filters of a list, but always return every page. */
+function exportUrl(path: string, query: URLSearchParams, format: ExportFormat): string {
+  for (const name of ["page", "page_size", "page_token"]) query.delete(name);
+  query.set("format", format);
+  return `${path}?${query.toString()}`;
+}
+
+export function sessionsExportUrl(params: GetSessionsParams, format: ExportFormat): string {
+  return exportUrl("/api/sessions/export", sessionsSearchParams(params), format);
+}
+
+export function queriesExportUrl(params: GetQueriesParams, format: ExportFormat): string {
+  return exportUrl("/api/queries/export", queriesSearchParams(params), format);
+}
+
+export function historyExportUrl(params: QueryHistoryParams, format: ExportFormat): string {
+  return exportUrl("/api/history/export", historySearchParams(params), format);
 }
 
 export function getSession(sessId: number, options: RequestOptions = {}) {
