@@ -152,3 +152,8 @@ func TestOwnerIsExactInThisClusterAndReplacesTheUserFilter(t *testing.T) {
 	assert.Equal(t, []any{"east", "Bob"}, args[7:])
 	assert.Equal(t, len(args), strings.Count(where, "?"))
 }
+
+func TestOnlyUsageRowsAreReadWithFinal(t *testing.T) {
+	assert.Equal(t, "t", source("t", SearchParams{User: "ann"}))
+	assert.Equal(t, "t FINAL", source("t", SearchParams{Scope: "user_name = ?"}))
+}

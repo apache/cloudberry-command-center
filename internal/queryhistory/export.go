@@ -75,13 +75,13 @@ func (s *Service) Export(ctx context.Context, p SearchParams, limit int) (*Expor
 
 	var countRows []countRow
 	if err = conn.Select(ctx, &countRows,
-		fmt.Sprintf("SELECT count() AS total FROM (SELECT 1 FROM %s %s LIMIT ?)", table, where), args...); err != nil {
+		fmt.Sprintf("SELECT count() AS total FROM (SELECT 1 FROM %s %s LIMIT ?)", source(table, p), where), args...); err != nil {
 		return nil, fmt.Errorf("count statements: %w", err)
 	}
 	truncated := len(countRows) > 0 && countRows[0].Total > uint64(limit)
 
 	rows, err := conn.Query(ctx, fmt.Sprintf("SELECT %s FROM %s %s%s LIMIT ?",
-		exportSelectColumns, table, where, orderNewestFirst), args...)
+		exportSelectColumns, source(table, p), where, orderNewestFirst), args...)
 	if err != nil {
 		return nil, fmt.Errorf("select statements: %w", err)
 	}
