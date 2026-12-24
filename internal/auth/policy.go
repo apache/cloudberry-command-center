@@ -121,6 +121,8 @@ var policies = map[string]Policy{
 	"/api/hosts/running-queries":        readAll,
 	"/api/locks":                        readAll,
 	"/api/metrics/trends":               readAll,
+	"/api/probes":                       readAll,
+	"/api/probes/history":               readAll,
 	"/api/procfs/pid-proc-info":         readAll,
 	"/api/pxf":                          readAll,
 	"/api/recommendations":              readAll,
@@ -140,6 +142,8 @@ var policies = map[string]Policy{
 	"/api/action/terminate-sessions": operate,
 	"/api/alerts/ack":                operate,
 
+	"/api/probes/save":              {Method: http.MethodPost, MinRole: RoleAdmin},
+	"/api/probes/delete":            {Method: http.MethodPost, MinRole: RoleAdmin},
 	"/api/alerts/test-notification": {Method: http.MethodPost, MinRole: RoleAdmin},
 	"/api/audit-log":                readAdmin,
 	"/api/roles":                    readAdmin,
