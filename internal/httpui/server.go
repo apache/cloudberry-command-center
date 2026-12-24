@@ -37,6 +37,7 @@ import (
 	authn "github.com/apache/cloudberry-command-center/internal/auth"
 	"github.com/apache/cloudberry-command-center/internal/config"
 	ygrpc "github.com/apache/cloudberry-command-center/internal/grpc"
+	"github.com/apache/cloudberry-command-center/internal/hba"
 	"github.com/apache/cloudberry-command-center/internal/metricshistory"
 	"github.com/apache/cloudberry-command-center/internal/queryhistory"
 	"github.com/apache/cloudberry-command-center/internal/recommendations"
@@ -65,6 +66,7 @@ type Server struct {
 	sqlEditor             *sqleditor.Service
 	workloadRules         *workload.RuleService
 	settings              *settingsSnapshot
+	hba                   *hba.Service
 	loginLimiter          *loginLimiter
 	// authenticateLogin checks a login password; tests replace it.
 	authenticateLogin func(ctx context.Context, pg config.PGConfig, authConfig config.AuthConfig, username, password string) (*authn.Identity, error)
@@ -173,6 +175,12 @@ func (s *Server) RegisterRoutes(mux routeMux) {
 	handle("/api/cluster/vacuum", s.handleGetClusterVacuum)
 	handle("/api/cluster/failover-history", s.handleGetFailoverHistory)
 	handle("/api/configuration", s.handleGetConfiguration)
+	handle("/api/configuration/hba", s.handleGetHBA)
+	handle("/api/configuration/hba/match", s.handleMatchHBA)
+	handle("/api/configuration/hba/preview", s.handlePreviewHBA)
+	handle("/api/configuration/hba/standby", s.handleGetHBAStandby)
+	handle("/api/configuration/hba/version", s.handleGetHBAVersion)
+	handle("/api/configuration/hba/versions", s.handleGetHBAVersions)
 	handle("/api/storage", s.handleGetStorage)
 	handle("/api/recommendations", s.handleGetRecommendations)
 	handle("/api/config-advisor", s.handleGetConfigAdvisor)
@@ -196,6 +204,7 @@ func (s *Server) RegisterRoutes(mux routeMux) {
 	action("/api/action/terminate-sessions", "terminate-sessions", s.handleTerminateSessions)
 	action("/api/action/move-query-rsg", "move-query-rsg", s.handleMoveQueryToResourceGroup)
 	action("/api/alerts/ack", "ack-alert", s.handleAckAlert)
+	action("/api/configuration/hba/save", "save-pg-hba", s.handleSaveHBA)
 	action("/api/alerts/test-notification", "test-notification", s.handleTestNotification)
 	handle("/api/sql/meta", s.handleGetSQLMeta)
 	handle("/api/sql/history", s.handleGetSQLHistory)
