@@ -44,6 +44,7 @@ type settingsInstanceResponse struct {
 	CSVPort           uint32                `json:"csvPort"`
 	GRPCListenAddress string                `json:"grpcListenAddress"`
 	CSVListenAddress  string                `json:"csvListenAddress"`
+	UIListenAddress   string                `json:"uiListenAddress"`
 	Build             settingsBuildResponse `json:"build"`
 }
 
@@ -107,6 +108,7 @@ type settingsSnapshot struct {
 	csvPort           uint32
 	grpcListenAddress string
 	csvListenAddress  string
+	uiListenAddress   string
 	security          settingsSecurityResponse
 	monitoring        settingsMonitoringResponse
 	sqlEditor         settingsSQLEditorResponse
@@ -155,6 +157,7 @@ func buildSettingsSnapshot(cfg *config.Config) *settingsSnapshot {
 		csvPort:           cfg.CSVPort,
 		grpcListenAddress: cfg.GRPCListenAddress,
 		csvListenAddress:  cfg.CSVListenAddress,
+		uiListenAddress:   cfg.UIListenAddress,
 		security: settingsSecurityResponse{
 			AuthEnabled:            cfg.Auth.Enabled,
 			SessionTTLSeconds:      cfg.Auth.SessionTTL.Seconds(),
@@ -259,6 +262,7 @@ func (s *Server) handleGetSettings(w http.ResponseWriter, r *http.Request) {
 			CSVPort:           s.settings.csvPort,
 			GRPCListenAddress: s.settings.grpcListenAddress,
 			CSVListenAddress:  s.settings.csvListenAddress,
+			UIListenAddress:   s.settings.uiListenAddress,
 			Build:             settingsBuildInfo(),
 		},
 		Security:   s.settings.security,
