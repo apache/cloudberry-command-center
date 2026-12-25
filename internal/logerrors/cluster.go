@@ -73,6 +73,10 @@ type Cluster struct {
 	cursors map[string]cursor
 	hosts   map[string]*HostStatus
 	dropped uint64
+	// expected has the hosts of the cluster, also those not asked yet.
+	expected map[string]Instances
+	// minutes counts the recent errors per host and minute, see countRecords.
+	minutes map[string]map[int64]int64
 }
 
 func NewCluster(maxGroups int, retention time.Duration) *Cluster {
@@ -82,6 +86,7 @@ func NewCluster(maxGroups int, retention time.Duration) *Cluster {
 		groups:    make(map[clusterKey]*pb.LogErrorGroup),
 		cursors:   make(map[string]cursor),
 		hosts:     make(map[string]*HostStatus),
+		minutes:   make(map[string]map[int64]int64),
 	}
 }
 
@@ -103,6 +108,10 @@ func (c *Cluster) Apply(host string, response *pb.GetLogErrorsResponse, want Ins
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	status := &HostStatus{Host: host, State: HostOK, PulledAt: now, DroppedGroups: response.DroppedGroups}
+	var lastPull time.Time
+	if last := c.hosts[host]; last != nil {
+		lastPull = last.PulledAt
+	}
 	c.hosts[host] = status
 	if !response.Enabled {
 		status.State = HostDisabled
@@ -114,6 +123,8 @@ func (c *Cluster) Apply(host string, response *pb.GetLogErrorsResponse, want Ins
 				delete(c.groups, key)
 			}
 		}
+		// The agent sends everything again.
+		delete(c.minutes, host)
 	}
 	c.cursors[host] = cursor{response.Epoch, response.LastSeq}
 	ours := func(dir string) bool {
@@ -122,7 +133,9 @@ func (c *Cluster) Apply(host string, response *pb.GetLogErrorsResponse, want Ins
 	}
 	for _, g := range response.Groups {
 		if ours(g.DataDir) && g.FirstTime != nil && g.LastTime != nil {
-			c.groups[clusterKey{host, g.Id}] = g
+			key := clusterKey{host, g.Id}
+			c.countRecords(host, c.groups[key], g, lastPull, now)
+			c.groups[key] = g
 		}
 	}
 	for _, source := range response.Sources {
@@ -167,14 +180,17 @@ func (c *Cluster) SetFailed(host string, state HostState, message string) {
 	c.hosts[host] = status
 }
 
-// KeepHosts forgets the status of hosts that left the cluster.
+// KeepHosts sets the hosts of the cluster and forgets the status of those that
+// left it.
 func (c *Cluster) KeepHosts(hosts map[string]Instances) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
+	c.expected = hosts
 	for host := range c.hosts {
 		if _, ok := hosts[host]; !ok {
 			delete(c.hosts, host)
 			delete(c.cursors, host)
+			delete(c.minutes, host)
 		}
 	}
 }

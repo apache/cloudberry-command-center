@@ -105,6 +105,15 @@ var ruleCatalog = map[string]ruleMetadata{
 		Description: "A filesystem on a host is filled to the threshold percent or more. Replaces the host_disk_high alert of the same filesystem.",
 		Unit:        "percent",
 	},
+	"log_panic": {
+		Name:        "PANIC in a server log",
+		Description: "A server log has a PANIC record from the last 10 minutes. One alert per host and segment. Needs log_errors; paused for a host whose logs cannot be read.",
+	},
+	"log_error_burst": {
+		Name:        "Many errors in the server logs",
+		Description: "The server logs of a host have the threshold number of ERROR, FATAL and PANIC records or more in the last 10 minutes. Needs log_errors; paused for a host whose logs cannot be read.",
+		Unit:        "records",
+	},
 	"data_collection_error": {
 		Name:        "Alert data collection failed",
 		Description: "A data source used by alert evaluation failed; other rules continue on the available sources.",
@@ -115,7 +124,7 @@ var ruleOrder = []string{
 	"coordinator_unreachable", "segment_down", "mirror_not_in_sync", "xid_age_high", "replication_lag", "cluster_unbalanced", "query_long_running",
 	"query_spill_large", "blocked_session", "host_cpu_high", "host_memory_high",
 	"host_disk_high", "host_disk_critical", "connections_high",
-	"query_queued_long", "data_collection_error",
+	"query_queued_long", "log_panic", "log_error_burst", "data_collection_error",
 }
 
 func ruleConfig(cfg config.AlertsConfig, id string) config.AlertRuleConfig {
@@ -152,6 +161,10 @@ func ruleConfig(cfg config.AlertsConfig, id string) config.AlertRuleConfig {
 		return cfg.HostDiskCritical
 	case "coordinator_unreachable":
 		return cfg.CoordinatorUnreachable
+	case "log_panic":
+		return cfg.LogPanic
+	case "log_error_burst":
+		return cfg.LogErrorBurst
 	}
 	return config.AlertRuleConfig{}
 }
@@ -472,6 +485,7 @@ func EvaluateSnapshot(snapshot Snapshot, cfg config.AlertsConfig) []Finding {
 	// at the lower rule of the same filesystem.
 	findings = append(findings, diskFindings(snapshot, "host_disk_critical", cfg.HostDiskCritical)...)
 	findings = append(findings, diskFindings(snapshot, "host_disk_high", cfg.HostDiskHigh)...)
+	findings = append(findings, logErrorFindings(snapshot, cfg)...)
 	if rule := cfg.DataCollectionError; rule.Enabled {
 		for _, dataErr := range snapshot.DataErrors {
 			findings = append(findings, Finding{
@@ -485,6 +499,48 @@ func EvaluateSnapshot(snapshot Snapshot, cfg config.AlertsConfig) []Finding {
 				For:         rule.For,
 			})
 		}
+	}
+	return findings
+}
+
+func logErrorFindings(snapshot Snapshot, cfg config.AlertsConfig) []Finding {
+	var findings []Finding
+	for _, host := range snapshot.LogErrors {
+		if rule := cfg.LogPanic; rule.Enabled && !snapshot.RuleSuppressed("log_panic") {
+			for _, record := range host.Panics {
+				segment := fmt.Sprintf("segment %d", record.Segindex)
+				if record.Segindex < 0 {
+					segment = "the coordinator"
+				}
+				findings = append(findings, Finding{
+					RuleID:      "log_panic",
+					Fingerprint: fmt.Sprintf("log_panic:host=%s,segment=%d", host.Hostname, record.Segindex),
+					Severity:    rule.Severity,
+					Title:       fmt.Sprintf("PANIC in the log of %s on host %s", segment, host.Hostname),
+					Detail:      fmt.Sprintf("sqlstate=%s: %s", record.SQLState, record.Message),
+					Target:      fmt.Sprintf("host=%s segment=%d", host.Hostname, record.Segindex),
+					Value:       1,
+					For:         rule.For,
+				})
+			}
+		}
+		rule := cfg.LogErrorBurst
+		// Old numbers must not start an alert. An active one stays, see unknown.
+		if !host.Reporting || !rule.Enabled || rule.Threshold <= 0 || float64(host.Errors) < rule.Threshold || snapshot.RuleSuppressed("log_error_burst") {
+			continue
+		}
+		findings = append(findings, Finding{
+			RuleID:      "log_error_burst",
+			Fingerprint: "log_error_burst:host=" + host.Hostname,
+			Severity:    rule.Severity,
+			Title:       fmt.Sprintf("Host %s logged %d errors in 10 minutes", host.Hostname, host.Errors),
+			Detail:      "ERROR, FATAL and PANIC records in the server logs; see the Errors page",
+			Target:      "host=" + host.Hostname,
+			Value:       float64(host.Errors),
+			Threshold:   rule.Threshold,
+			Unit:        "records",
+			For:         rule.For,
+		})
 	}
 	return findings
 }
@@ -556,7 +612,17 @@ func (s Snapshot) unknown(fingerprint string, cfg config.AlertsConfig, lastSeen,
 	if s.RuleSuppressed(ruleID) {
 		return true
 	}
-	if (ruleID != "host_disk_high" && ruleID != "host_disk_critical") || !ruleConfig(cfg, ruleID).Enabled {
+	if !ruleConfig(cfg, ruleID).Enabled {
+		return false
+	}
+	switch ruleID {
+	case "log_panic", "log_error_burst":
+		hostname, _, _ := strings.Cut(strings.TrimPrefix(object, "host="), ",segment=")
+		return slices.ContainsFunc(s.LogErrors, func(host LogErrorSample) bool {
+			return host.Hostname == hostname && !host.Reporting
+		})
+	case "host_disk_high", "host_disk_critical":
+	default:
 		return false
 	}
 	hostname, mountPoint, _ := strings.Cut(strings.TrimPrefix(object, "host="), ",mount=")

@@ -367,6 +367,8 @@ alerts:
     threshold: 50       # percent of transaction ID (XID or MXID) wraparound limit
   replication_lag:
     threshold: 60       # seconds
+  log_error_burst:
+    threshold: 100      # ERROR, FATAL and PANIC records of one host in 10 minutes
 ```
 
 Every built-in rule accepts `enabled`, `severity` (`warning` or `critical`),
@@ -375,7 +377,7 @@ Rule IDs are `coordinator_unreachable`, `segment_down`, `mirror_not_in_sync`, `x
 `replication_lag`, `cluster_unbalanced`, `query_long_running`, `query_spill_large`,
 `blocked_session`, `host_cpu_high`, `host_memory_high`,
 `host_disk_high`, `host_disk_critical`, `connections_high`,
-`query_queued_long`, and `data_collection_error`. Defaults:
+`query_queued_long`, `log_panic`, `log_error_burst`, and `data_collection_error`. Defaults:
 segment/mirror/unbalance rules are critical or warning without a numeric
 threshold; query long-running 3600s, spill 10 GiB, blocked 300s, transaction ID
 (XID or MXID) age 50% of the wraparound limit, replication lag 60s, host CPU/memory
@@ -412,6 +414,15 @@ a restart resolves its alerts.
 `query_queued_long` (warning) covers queries that wait for a resource group or a
 resource queue. The wait is counted from the start of the query, and queries of
 superusers are included.
+
+`log_panic` (critical) and `log_error_burst` (warning) look at the last 10 minutes of
+the [server logs](#errors-from-the-server-logs) and need `log_errors.enabled`.
+`log_panic` raises one alert per host and segment, with the SQLSTATE and the message of
+the latest PANIC. `log_error_burst` counts the ERROR, FATAL and PANIC records of each
+host. Older records that arrive late, for example after a restart, are not counted.
+While `log_errors` is off on the coordinator, both rules are paused. For a host that is
+unreachable, has the collection disabled or cannot read any log, active alerts stay as
+they are until the host reports again.
 
 If one alert data source fails (for example the XID or replication query), the
 remaining sources are still evaluated, the existing alerts for the unavailable
