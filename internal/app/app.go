@@ -768,6 +768,7 @@ func Run(ctx context.Context, configFile string) error {
 		defer ctxF()
 		agentApp.RunAlerts(ctxC)
 		agentApp.RunWorkloadRules(ctxC)
+		backgroundStorage.LogErrors = agentApp.clusterLogErrors
 		if agentApp.clusterLogErrors != nil {
 			go coordinator.PullLogErrors(ctxC, logger, cfg, agentApp.clusterLogErrors)
 		}

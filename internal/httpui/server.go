@@ -67,6 +67,7 @@ type Server struct {
 	workloadRules         *workload.RuleService
 	settings              *settingsSnapshot
 	logErrors             *logerrors.Cluster
+	logErrorArchive       logErrorArchive
 	loginLimiter          *loginLimiter
 	// authenticateLogin checks a login password; tests replace it.
 	authenticateLogin func(ctx context.Context, pg config.PGConfig, authConfig config.AuthConfig, username, password string) (*authn.Identity, error)
@@ -116,6 +117,7 @@ func (s *Server) SetHistoryService(history *queryhistory.Service) {
 func (s *Server) SetMetricsHistory(service *metricshistory.Service) {
 	if service != nil {
 		s.metricsHistory = service
+		s.logErrorArchive = service
 	}
 }
 

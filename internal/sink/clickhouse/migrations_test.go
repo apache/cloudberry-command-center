@@ -408,3 +408,24 @@ func TestRenderEmbeddedUpMigration(t *testing.T) {
 		t.Errorf("rendered up migration still contains template syntax")
 	}
 }
+
+func TestRenderEmbeddedLogErrorsMigration(t *testing.T) {
+	up := renderMigration(t, 4, "up", false)
+	if !strings.Contains(up, "ENGINE = ReplacingMergeTree(seq)") || strings.Contains(up, "ON CLUSTER") || strings.Contains(up, "Distributed") {
+		t.Errorf("unexpected standalone 0004 up:\n%s", up)
+	}
+	for _, name := range LogErrorColumns {
+		if !strings.Contains(up, "    `"+name+"` ") {
+			t.Errorf("0004 has no column %s", name)
+		}
+	}
+	replicated := renderMigration(t, 4, "up", true)
+	for _, want := range []string{"/log_errors_cdc1', '{replica}', seq)", "Distributed('{cluster}', cloudberry_command_center, log_errors_part,"} {
+		if !strings.Contains(replicated, want) {
+			t.Errorf("replicated 0004 up missing %q", want)
+		}
+	}
+	if n := strings.Count(renderMigration(t, 4, "down", true), "DROP TABLE"); n != 2 {
+		t.Errorf("replicated 0004 down drops %d tables, want 2", n)
+	}
+}

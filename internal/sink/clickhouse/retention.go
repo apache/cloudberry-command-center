@@ -30,7 +30,8 @@ type Retention struct {
 	// RetentionDays covers the sessions, statements and segments tables.
 	RetentionDays int
 	// MetricsRetentionDays covers the host, cluster and resource group metric
-	// tables, FilesystemRetentionDays the filesystem usage table.
+	// tables and the log errors, FilesystemRetentionDays the filesystem usage
+	// table.
 	MetricsRetentionDays    int
 	FilesystemRetentionDays int
 }
@@ -57,6 +58,7 @@ func (r Retention) tables() []tableRetention {
 		{TableHostMetrics, r.MetricsRetentionDays},
 		{TableClusterMetrics, r.MetricsRetentionDays},
 		{TableResgroupMetrics, r.MetricsRetentionDays},
+		{TableLogErrors, r.MetricsRetentionDays},
 		{TableHostFilesystem, r.FilesystemRetentionDays},
 	}
 }

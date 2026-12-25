@@ -611,6 +611,13 @@ log_errors:
   skips the oldest part of its log. Skipped bytes are counted and shown. When a
   group limit is reached, the least severe and oldest groups go first.
 - An agent of an older version is shown as such; everything else keeps working.
+- **Archive**: with a `clickhouse` target in `writers.targets` and schema version 4
+  (run `--migrate-only` first), the coordinator also writes the errors to ClickHouse,
+  with the same fields and under the same `capture_statement` rule. The page then offers
+  ranges longer than `retention`, and the query details find the errors of older queries.
+  The page says whether the errors come from memory or from the archive. While
+  ClickHouse is down, up to 50,000 changed groups wait and are written later. The
+  archive keeps `clickhouse.metrics_retention_days`.
 
 ### SQL Editor
 
@@ -717,11 +724,12 @@ The binary exposes schema-management subcommands (they exit after running, and a
 
 Exit codes: `0` on success, `2` on failure. The `--migrate-only`/`--verify-schema` commands always render the standalone (non-clustered) DDL; the clustered variant is bootstrapped out of band.
 
-The current schema version is **3**. Version 2 added the `plan_json` / `analyze_json` columns to
+The current schema version is **4**. Version 2 added the `plan_json` / `analyze_json` columns to
 `statements_part` and `segments_part` (empty string when the extension sends no payload,
 `NULL` only for rows written before the upgrade). Version 3 adds the metric history of hosts,
 the cluster, file systems and resource groups, which the trend charts use for ranges over 30 minutes.
-Without ClickHouse the charts show the last 30 minutes, kept in memory.
+Without ClickHouse the charts show the last 30 minutes, kept in memory. Version 4 adds the archive
+of the [errors from the server logs](#errors-from-the-server-logs).
 
 Upgrade the agents on the segment hosts too: older agents do not send the CPU, network, disk and
 swap counters, and those charts stay empty for their hosts.
@@ -739,8 +747,8 @@ cloudberry-command-center --config-path /etc/cloudberry-command-center --migrate
 tables keep. The default is `0`: leave the TTL the tables already have. New tables start with
 60 days for sessions and 180 days for statements and segments.
 
-The metric history has its own options: `metrics_retention_days` (default 30) for hosts, cluster
-and resource groups, and `filesystem_retention_days` (default 400). `0` leaves the TTL unchanged.
+The metric history has its own options: `metrics_retention_days` (default 30) for hosts, cluster,
+resource groups and log errors, and `filesystem_retention_days` (default 400). `0` leaves the TTL unchanged.
 Use these options instead of changing the TTL by hand, because `--migrate-only` sets it back.
 
 A value above 0 makes `--migrate-only` run `ALTER TABLE ... MODIFY TTL` on tables with a
