@@ -41,6 +41,11 @@ message MoveQueryToResourceGroupRequest {
 message TerminateQueryRequest {
 
     QueryKey query_key   =  1;
+
+    // Why, and who asked. Optional; shown to the session's client as
+    // "CC <requested_by>: <reason>", cut to 127 bytes.
+    string reason        = 2;
+    string requested_by  = 3;
 }
 
 message TerminateResponse {
@@ -64,6 +69,11 @@ enum TerminateResponseStatusCode {
 message TerminateSessionRequest {
 
     SessionKey session_key   =  1;
+
+    // Why, and who asked. Optional; shown to the session's client as
+    // "CC <requested_by>: <reason>", cut to 127 bytes.
+    string reason        = 2;
+    string requested_by  = 3;
 }
 
 message TerminateSessionsRequest {
@@ -72,4 +82,8 @@ message TerminateSessionsRequest {
     string username  = 2;
     uint64 query_id  = 3;
 
+    // Why, and who asked. Optional; shown to the session's client as
+    // "CC <requested_by>: <reason>", cut to 127 bytes.
+    string reason        = 4;
+    string requested_by  = 5;
 }

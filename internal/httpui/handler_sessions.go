@@ -130,6 +130,7 @@ func convertSessionState(sessionState *pbc.SessionState) map[string]interface{} 
 		"rsgId":                   si.GetRsgid(),
 		"rsgName":                 si.GetRsgname(),
 		"rsgQueueDuration":        si.GetRsgqueueduration(),
+		"queuedSeconds":           si.QueuedSeconds, // null when not queued
 		"blockedBySessId":         si.GetBlockedBySessId(),
 		"waitMode":                si.GetWaitMode(),
 		"lockedItem":              si.GetLockedItem(),
@@ -174,25 +175,9 @@ func convertSessionState(sessionState *pbc.SessionState) map[string]interface{} 
 	return session
 }
 
-// handleGetSessions handles GET /api/sessions
-//
-// Query parameters (same as CSV endpoint):
-//   - show_system: bool (default false)
-//   - show_query_type: RQT_TOP|RQT_LAST (default RQT_UNSPECIFIED)
-//   - page_size: int (default 100)
-//   - page_token: string
-//   - sort: FIELD_NAME:ASC|DESC (repeatable)
-//   - filter_host, filter_user, filter_database, filter_application_name,
-//     filter_client_hostname, filter_state, filter_rsgname, filter_sess_id, filter_tm_id
-func (s *Server) handleGetSessions(w http.ResponseWriter, r *http.Request) {
-	if r.Method != http.MethodGet {
-		writeJSONError(w, http.StatusMethodNotAllowed, "method not allowed")
-		return
-	}
-	if !s.grpcServerReady(w) {
-		return
-	}
-
+// parseSessionsRequest builds the session request from the query parameters of
+// handleGetSessions.
+func parseSessionsRequest(r *http.Request) *pbm.GetGPSessionsReq {
 	q := r.URL.Query()
 
 	showSystem, _ := strconv.ParseBool(q.Get("show_system"))
@@ -215,7 +200,7 @@ func (s *Server) handleGetSessions(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
-	req := &pbm.GetGPSessionsReq{
+	return &pbm.GetGPSessionsReq{
 		ShowSystem:    showSystem,
 		Field:         sortFields,
 		Filter:        filters,
@@ -223,7 +208,28 @@ func (s *Server) handleGetSessions(w http.ResponseWriter, r *http.Request) {
 		PageToken:     pageToken,
 		ShowQueryType: queryType,
 	}
+}
 
+// handleGetSessions handles GET /api/sessions
+//
+// Query parameters (same as CSV endpoint):
+//   - show_system: bool (default false)
+//   - show_query_type: RQT_TOP|RQT_LAST (default RQT_UNSPECIFIED)
+//   - page_size: int (default 100)
+//   - page_token: string
+//   - sort: FIELD_NAME:ASC|DESC (repeatable)
+//   - filter_host, filter_user, filter_database, filter_application_name,
+//     filter_client_hostname, filter_state, filter_rsgname, filter_sess_id, filter_tm_id
+func (s *Server) handleGetSessions(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodGet {
+		writeJSONError(w, http.StatusMethodNotAllowed, "method not allowed")
+		return
+	}
+	if !s.grpcServerReady(w) {
+		return
+	}
+
+	req := parseSessionsRequest(r)
 	resp, err := s.grpcServer.GetGPSessions(r.Context(), req)
 	if err != nil {
 		s.logger.Errorf("UI GetGPSessions error: %v", err)

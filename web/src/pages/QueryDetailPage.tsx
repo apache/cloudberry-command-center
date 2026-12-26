@@ -47,6 +47,8 @@ import {
   type RuntimeMetricsCell,
   type SegmentMetricsInfo,
 } from "../api/client";
+import { reportCancelError } from "../cancelQuery";
+import { confirmWithReason } from "../components/confirmWithReason";
 import ErrorAlert from "../components/ErrorAlert";
 import QueryStatusBadge from "../components/QueryStatusBadge";
 import { GPMetricsCard, AggregatedMetricsCard } from "../components/MetricsDisplay";
@@ -268,19 +270,18 @@ export default function QueryDetailPage() {
   const query = data?.query;
 
   const handleTerminate = () => {
-    Modal.confirm({
+    confirmWithReason({
       title: "Cancel query",
       content: `Cancel query ${ssid}/${ccnt}? The query stops; the session stays connected.`,
       okText: "Cancel query",
       cancelText: "Keep running",
-      okType: "danger",
-      onOk: async () => {
+      onOk: async (reason) => {
         try {
-          await terminateQuery(Number(ssid), Number(ccnt));
+          await terminateQuery(Number(ssid), Number(ccnt), reason);
           message.success("Cancel request sent");
           refresh();
         } catch (err) {
-          message.error(`Failed: ${err instanceof Error ? err.message : String(err)}`);
+          reportCancelError(err, refresh, message);
         }
       },
     });

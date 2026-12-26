@@ -41,10 +41,12 @@ import { useApi } from "../hooks/useApi";
 import {
   getQueryHistory,
   getQueryHistoryDetail,
+  historyExportUrl,
   type HistoryQuery,
   type QueryHistoryParams,
 } from "../api/client";
 import ErrorAlert from "../components/ErrorAlert";
+import ExportButton from "../components/ExportButton";
 import PlanText from "../components/PlanText";
 import PlanReplayPanel from "../components/PlanReplayPanel";
 import QueryDiagnosisPanel from "../components/QueryDiagnosisPanel";
@@ -53,7 +55,7 @@ import QueryStatusBadge from "../components/QueryStatusBadge";
 import { useTheme } from "../contexts/ThemeContext";
 import { useTimeRange } from "../contexts/TimeRangeContext";
 import { getCodeBlockStyle } from "../theme";
-import { formatBytes, formatDurationNs } from "../format";
+import { formatBytes, formatDurationNs, megabytesToBytes } from "../format";
 
 const { Text } = Typography;
 const { RangePicker } = DatePicker;
@@ -70,6 +72,30 @@ const statKindOptions = [
   { label: "Precise", value: "SK_PRECISE" },
   { label: "Aggregated", value: "SK_AGGREGATED" },
 ];
+
+const minimumFields = [
+  { key: "minCpuSec", placeholder: "Min CPU time (s)" },
+  { key: "minPeakMemoryKb", placeholder: "Min peak memory (MB)" },
+  { key: "minSpillBytes", placeholder: "Min spill (MB)" },
+  { key: "minDiskReadBytes", placeholder: "Min disk read (MB)" },
+  { key: "minDiskWriteBytes", placeholder: "Min disk write (MB)" },
+  { key: "minPlanCost", placeholder: "Min plan cost" },
+] as const;
+
+type MinimumKey = (typeof minimumFields)[number]["key"];
+
+/** Convert the entered values, sizes in MB, to the units the API uses. */
+function minimumParams(values: Partial<Record<MinimumKey, number | null>>): QueryHistoryParams {
+  const bytes = (value?: number | null) => (value == null ? undefined : megabytesToBytes(value));
+  return {
+    minCpuSec: values.minCpuSec ?? undefined,
+    minPeakMemoryKb: values.minPeakMemoryKb == null ? undefined : Math.round(values.minPeakMemoryKb * 1024),
+    minSpillBytes: bytes(values.minSpillBytes),
+    minDiskReadBytes: bytes(values.minDiskReadBytes),
+    minDiskWriteBytes: bytes(values.minDiskWriteBytes),
+    minPlanCost: values.minPlanCost ?? undefined,
+  };
+}
 
 function formatTime(value?: string): string {
   if (!value) return "—";
@@ -240,6 +266,8 @@ export default function QueryHistoryTab() {
   const [queryTextFilter, setQueryTextFilter] = useState("");
   const [minDuration, setMinDuration] = useState<number | null>(null);
   const [maxDuration, setMaxDuration] = useState<number | null>(null);
+  const [resourceGroup, setResourceGroup] = useState("");
+  const [minimums, setMinimums] = useState<Partial<Record<MinimumKey, number | null>>>({});
   const [showSystem, setShowSystem] = useState(false);
   const [selectedQuery, setSelectedQuery] = useState<HistoryQuery | null>(null);
   const [queryParams, setQueryParams] = useState<QueryHistoryParams>(() => ({
@@ -283,6 +311,8 @@ export default function QueryHistoryTab() {
       queryText: queryTextFilter.trim() || undefined,
       minDurationSec: minDuration ?? undefined,
       maxDurationSec: maxDuration ?? undefined,
+      resourceGroup: resourceGroup.trim() || undefined,
+      ...minimumParams(minimums),
       showSystem,
       page: 1,
       pageSize: queryParams.pageSize ?? 20,
@@ -424,6 +454,25 @@ export default function QueryHistoryTab() {
                 onChange={(value) => setMaxDuration(value)}
                 style={{ width: 150 }}
               />
+              <Input
+                allowClear
+                placeholder="Resource group contains"
+                value={resourceGroup}
+                onChange={(event) => setResourceGroup(event.target.value)}
+                onPressEnter={handleSearch}
+                style={{ width: 200 }}
+              />
+              {minimumFields.map(({ key, placeholder }) => (
+                <InputNumber
+                  key={key}
+                  min={0}
+                  placeholder={placeholder}
+                  value={minimums[key]}
+                  onChange={(value) => setMinimums((previous) => ({ ...previous, [key]: value }))}
+                  onPressEnter={handleSearch}
+                  style={{ width: 180 }}
+                />
+              ))}
               <Space size={4}>
                 <Switch
                   checked={showSystem}
@@ -438,6 +487,7 @@ export default function QueryHistoryTab() {
               <Button icon={<ReloadOutlined />} onClick={refresh} loading={loading || refreshing}>
                 Refresh
               </Button>
+              <ExportButton urlFor={(format) => historyExportUrl(queryParams, format)} />
             </Space>
           </Card>
 

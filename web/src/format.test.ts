@@ -17,11 +17,13 @@
 
 import { describe, expect, it } from "vitest";
 import {
+  compareNullsFirst,
   formatBytes,
   formatDuration,
   formatDurationNs,
   formatFractionAsPercent,
   formatPercent,
+  megabytesToBytes,
 } from "./format";
 
 describe("formatBytes", () => {
@@ -108,5 +110,19 @@ describe("percent formatters", () => {
     expect(formatFractionAsPercent(0.4213)).toBe("42.1%");
     expect(formatFractionAsPercent(1)).toBe("100.0%");
     expect(formatFractionAsPercent(undefined)).toBe("—");
+  });
+});
+
+describe("compareNullsFirst", () => {
+  it("sorts by value and puts missing values before zero", () => {
+    expect([10, null, 2, 0].sort(compareNullsFirst)).toEqual([null, 0, 2, 10]);
+    expect(compareNullsFirst(null, undefined)).toBe(0);
+  });
+});
+
+describe("megabytesToBytes", () => {
+  it("returns whole bytes", () => {
+    expect(megabytesToBytes(1)).toBe(1048576);
+    expect(megabytesToBytes(0.1)).toBe(104858);
   });
 });

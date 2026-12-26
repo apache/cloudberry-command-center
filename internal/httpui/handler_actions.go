@@ -32,14 +32,16 @@ import (
 
 // terminateSessionRequest is the JSON request body for POST /api/action/terminate-session.
 type terminateSessionRequest struct {
-	SessID int64 `json:"sess_id"`
-	TmID   int64 `json:"tm_id"`
+	SessID int64  `json:"sess_id"`
+	TmID   int64  `json:"tm_id"`
+	Reason string `json:"reason"`
 }
 
 // terminateQueryRequest is the JSON request body for POST /api/action/terminate-query.
 type terminateQueryRequest struct {
-	SSID int32 `json:"ssid"`
-	CCNT int32 `json:"ccnt"`
+	SSID   int32  `json:"ssid"`
+	CCNT   int32  `json:"ccnt"`
+	Reason string `json:"reason"`
 }
 
 // terminateSessionsRequest is the JSON request body for POST /api/action/terminate-sessions.
@@ -47,6 +49,7 @@ type terminateSessionsRequest struct {
 	Database string `json:"database"`
 	Username string `json:"username"`
 	QueryID  uint64 `json:"query_id"`
+	Reason   string `json:"reason"`
 }
 
 // moveQueryRSGRequest is the JSON request body for POST /api/action/move-query-rsg.
@@ -54,6 +57,14 @@ type moveQueryRSGRequest struct {
 	SSID              int32  `json:"ssid"`
 	CCNT              int32  `json:"ccnt"`
 	ResourceGroupName string `json:"resource_group_name"`
+}
+
+// requestUser returns the signed-in user, or "" when authentication is off.
+func requestUser(r *http.Request) string {
+	if identity, ok := authIdentityFromContext(r.Context()); ok {
+		return identity.Username
+	}
+	return ""
 }
 
 func validateActionRequest(w http.ResponseWriter, r *http.Request) bool {
@@ -110,6 +121,8 @@ func (s *Server) handleTerminateSession(w http.ResponseWriter, r *http.Request) 
 			SessId: body.SessID,
 			TmId:   body.TmID,
 		},
+		Reason:      body.Reason,
+		RequestedBy: requestUser(r),
 	}
 
 	resp, err := s.actionServer.TerminateSession(r.Context(), req)
@@ -154,6 +167,8 @@ func (s *Server) handleTerminateQuery(w http.ResponseWriter, r *http.Request) {
 			Ssid: body.SSID,
 			Ccnt: body.CCNT,
 		},
+		Reason:      body.Reason,
+		RequestedBy: requestUser(r),
 	}
 
 	resp, err := s.actionServer.TerminateQuery(r.Context(), req)
@@ -161,6 +176,10 @@ func (s *Server) handleTerminateQuery(w http.ResponseWriter, r *http.Request) {
 		s.logger.Errorf("UI TerminateQuery error: %v", err)
 		if status.Code(err) == codes.NotFound {
 			writeJSONError(w, http.StatusNotFound, status.Convert(err).Message())
+			return
+		}
+		if status.Code(err) == codes.FailedPrecondition {
+			writeJSONError(w, http.StatusConflict, status.Convert(err).Message())
 			return
 		}
 		writeJSONError(w, http.StatusInternalServerError, fmt.Sprintf("error: %v", err))
@@ -189,9 +208,11 @@ func (s *Server) handleTerminateSessions(w http.ResponseWriter, r *http.Request)
 	}
 
 	req := &pbm.TerminateSessionsRequest{
-		Database: body.Database,
-		Username: body.Username,
-		QueryId:  body.QueryID,
+		Database:    body.Database,
+		Username:    body.Username,
+		QueryId:     body.QueryID,
+		Reason:      body.Reason,
+		RequestedBy: requestUser(r),
 	}
 
 	resp, err := s.actionServer.TerminateSessions(r.Context(), req)

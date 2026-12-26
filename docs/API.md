@@ -85,6 +85,8 @@ Service for querying Apache Cloudberry sessions, queries, and aggregate statisti
 | `filter` | `repeated SessionFilter` | Filters. |
 | `page_size` | `int64` | Page size. |
 | `page_token` | `string` | Pagination token. |
+| `running_only` | `bool` | Keep only queries that are submitted, started or cancelling. |
+| `running_filter` | `RunningQueryFilter` | Extra conditions, applied before pagination: `activity` (running, queued or blocked), `min_duration_seconds`, `min_spill_bytes`. |
 
 #### GetGPQueryReq / GetGPQueryResponse
 
@@ -276,7 +278,7 @@ Service for terminating sessions/queries and moving a query to a resource group.
 | RPC | Request | Response | Description |
 |-----|---------|----------|-------------|
 | **MoveQueryToResourceGroup** | `MoveQueryToResourceGroupRequest` | `google.protobuf.Empty` | Move the given query to the specified resource group. |
-| **TerminateQuery** | `TerminateQueryRequest` | `TerminateResponse` | Terminate a query by query key. |
+| **TerminateQuery** | `TerminateQueryRequest` | `TerminateResponse` | Cancel a running query by query key. Returns `FailedPrecondition`, and sends no signal, when that query is no longer the one its session runs. |
 | **TerminateSession** | `TerminateSessionRequest` | `TerminateResponse` | Terminate a session by session key. |
 
 ### Request/response types
@@ -293,12 +295,14 @@ Service for terminating sessions/queries and moving a query to a resource group.
 | Field | Type | Description |
 |-------|------|-------------|
 | `query_key` | `QueryKey` | Query to terminate. |
+| `reason`, `requested_by` | `string` | Optional. Why, and who asked. The session's client sees `CC <requested_by>: <reason>`, cut to 127 bytes. |
 
 #### TerminateSessionRequest
 
 | Field | Type | Description |
 |-------|------|-------------|
 | `session_key` | `SessionKey` | Session to terminate. |
+| `reason`, `requested_by` | `string` | Optional. Why, and who asked. The session's client sees `CC <requested_by>: <reason>`, cut to 127 bytes. |
 
 #### TerminateResponse
 
@@ -348,11 +352,12 @@ Session attributes (aligned with `pg_stat_activity`).
 | `backend_xmin` | `string` | Session xmin. |
 | `rsgid` | `int64` | Resource group OID. |
 | `rsgname` | `string` | Resource group name. |
-| `rsgqueueduration` | `string` | Time queued in resource group. |
+| `rsgqueueduration` | `string` | Time queued, as text. Empty when not queued. `SESSION_FIELD_RSGQUEUEDURATION` sorts by `queued_seconds`. |
 | `blocked_by_sess_id` | `int64` | Session ID blocking this one. |
 | `wait_mode` | `string` | Desired lock mode. |
 | `locked_item` | `string` | Locked relation/object. |
 | `locked_mode` | `string` | Lock mode held by blocker. |
+| `queued_seconds` | `optional double` | Seconds spent waiting for a resource group or resource queue so far. Not set when not queued (`queuedSeconds: null` in `/api/sessions`). Estimated from `query_start` on Cloudberry. |
 
 ### SessionState
 
@@ -794,7 +799,9 @@ serialized using `protojson` with camelCase field names and zero-value fields in
 | `GET` | `/api/resource-manager` | Read `gp_resource_manager` from the active coordinator. Returns `{ "resourceManager": "queue" }`, `group`, or `group-v2`; returns HTTP 503 when detection fails. |
 | `GET` | `/api/sessions` | List sessions (same query params as CSV: `show_system`, `show_query_type`, `hide_empty_queries`, `page_size`, `page_token`, `sort`, `filter_*`) |
 | `GET` | `/api/session/{sess_id}` | Get a single session by session ID |
-| `GET` | `/api/queries` | List currently running queries (SUBMIT/START/CANCELLING only; query params: `page_size`, `page_token`, `sort`, `filter_*`) |
+| `GET` | `/api/queries` | List currently running queries (SUBMIT/START/CANCELLING only; query params: `page_size`, `page_token`, `sort`, `filter_*`, `activity` (`running`, `queued` or `blocked`), `min_duration_sec`, `min_spill_bytes`) |
+| `GET` | `/api/history/queries` | Search the ClickHouse archive. Query params: `from`, `to`, `user`, `database`, `rsgname`, `q` (`user`, `database`, `rsgname` and `q` match substrings), `status`, `stat_kind`, `min_duration_sec`, `max_duration_sec`, `min_cpu_sec`, `min_peak_memory_kb` (peak virtual memory), `min_spill_bytes`, `min_disk_read_bytes`, `min_disk_write_bytes`, `min_plan_cost`, `show_system`, `page`, `page_size`. The plan cost is the planner's total from the first line of the archived plan text, so rows without a plan never match a positive `min_plan_cost`. |
+| `GET` | `/api/sessions/export`, `/api/queries/export`, `/api/history/export` | Download everything that matches the filters of `/api/sessions`, `/api/queries` or `/api/history/queries`. See "Exports" below. |
 | `GET` | `/api/query/{ssid}/{ccnt}` | Get a single query by SSID and CCNT |
 | `GET` | `/api/query/{ssid}/{ccnt}/running-metrics` | Get procfs runtime metrics matrix cells for a query. Returns `cellMetrics[]` with `sliceId`, `segindex`, and `runtimeMetrics` (`utime`, `stime`, `vmPeak`, `vmRss`, `state`, `procIo`, `procSpill`), plus `skew` and `dataQuality`. Idle cells can be rendered separately using `runtimeMetrics.state == "idle"`. |
 | `GET` | `/api/hosts/running-queries` | Get aggregated host-level statistics for all hosts with running queries. Returns `hosts[]` with `hostName`, `segindex[]`, `activeQueries`, `activeSlices`, `cpuUsage`, `memoryUsage`, `diskUsage`, `spillBytes`, `skew`, `dataQuality`, `avg5`, `diskReads`, `diskWrites`, `totalSessions`. |
@@ -917,19 +924,60 @@ warning is raised while its source is failing.
 | `POST` | `/api/alerts/ack` | Acknowledge an active alert: `{"id": "alert-000123"}`. Requires operator or admin. |
 | `POST` | `/api/alerts/test-notification` | Send a test message: `{"channel": "oncall"}`. Requires admin and is audited. Only a configured channel name is accepted; other fields return HTTP 400. Returns `{"ok": true}`, HTTP 404 for an unknown channel, or HTTP 502 when delivery fails. |
 
+### Exports
+
+The export endpoints take the query params of their list endpoint, ignore the page
+params, and add `format`: `csv` (default) or `json`; any other value returns HTTP 400.
+Any signed-in user may export, and each export is written to the audit log.
+
+- **JSON**: `{"generatedAt": "...", "truncated": false, "rows": [...]}`. Rows have the
+  field names of the list endpoint, and history rows also have `totalUserSeconds`,
+  `totalKernelSeconds`, `totalVmPeakKb`, `totalReadBytes`, `totalWriteBytes` and
+  `planCost` (0 when no plan was archived). `queryId` and `planId` are strings.
+- **CSV**: a flat selection of the same fields. Nested fields have a dotted name, such
+  as `queryKey.ssid`. Text that starts with `=`, `+`, `-`, `@`, a tab or a carriage
+  return gets a leading `'`, so that a spreadsheet does not run it as a formula.
+  Numbers are never changed. `null` is an empty cell.
+
+`totalRss` is in memory pages, as archived, not in bytes.
+
+A history export has at most the newest 10000 rows. When more rows match, the response
+has the header `X-Truncated: true`, and JSON has `"truncated": true`. When an export
+fails after it has started, the server aborts the connection, so an incomplete download
+is reported as failed.
+
 ### Action Endpoints
 
 | Method | Path | Request Body | Description |
 |--------|------|-------------|-------------|
-| `POST` | `/api/action/terminate-session` | `{"sess_id": 123, "tm_id": 0}` | Terminate a session |
-| `POST` | `/api/action/terminate-query` | `{"ssid": 42, "ccnt": 1}` | Terminate a query |
-| `POST` | `/api/action/terminate-sessions` | `{"database": "mydb", "username": "user", "query_id": 0}` | Bulk terminate sessions |
+| `POST` | `/api/action/terminate-session` | `{"sess_id": 123, "tm_id": 0, "reason": "maintenance"}` | Terminate a session |
+| `POST` | `/api/action/terminate-query` | `{"ssid": 42, "ccnt": 1, "reason": "maintenance"}` | Terminate a query |
+| `POST` | `/api/action/terminate-queries` | `{"queries": [{"ssid": 42, "ccnt": 1}], "reason": "maintenance"}` | Cancel up to 100 queries |
+| `POST` | `/api/action/terminate-sessions` | `{"database": "mydb", "username": "user", "query_id": 0, "reason": "maintenance"}` | Bulk terminate sessions |
 | `POST` | `/api/action/move-query-rsg` | `{"ssid": 42, "ccnt": 1, "resource_group_name": "rg1"}` | Move query to resource group |
 
 Single-session termination and query cancellation return gRPC `NotFound` (HTTP 404)
 when the database lookup finds no session. Bulk termination also returns `NotFound`
 when no sessions match the filters. A session that disappears after bulk selection
 is reported as a per-session error, alongside the other bulk results.
+
+Query cancellation checks `ccnt`. When the query has already ended, or the session
+runs another one, the call returns gRPC `FailedPrecondition` (HTTP 409) and cancels
+nothing. Refresh the list before trying again. Utility statements are not reported
+by default (`gpsc.enable_utility`), so they can only be stopped by terminating the
+session.
+
+`terminate-queries` checks every query the same way and returns HTTP 200 with one
+result per query, in request order: `{"results": [{"ssid": 42, "ccnt": 1, "status":
+"cancelled"}]}`. `status` is `cancelled`, `changed` (ended or replaced, nothing was
+cancelled), `not_found` (no such session) or `failed`; `message` explains the last
+three. Up to four queries are cancelled at a time, duplicates are ignored, and a batch
+is given up after one minute. The audit log gets one entry per query.
+
+`reason` is optional. The session's client sees it as `CC <user>: <reason>`. Control
+characters are removed, line breaks become spaces, and the text is cut to 127 bytes,
+the size the server keeps, without splitting a character. gRPC requests have the same
+`reason` field, and `requested_by` for the user name.
 
 ### Static Assets
 

@@ -62,12 +62,16 @@ type (
 		Rsgid            *int       `json:",omitempty"`
 		Rsgname          *string    `json:",omitempty"`
 		Rsgqueueduration *string    `json:",omitempty"`
+		QueuedSeconds    *float64   `json:",omitempty"`
 		BlockedBySessID  *int       `json:",omitempty"`
 		WaitMode         *string    `json:",omitempty"`
 		LockedItem       *string    `json:",omitempty"`
 		LockedMode       *string    `json:",omitempty"`
 		WaitEvent        *string    `json:",omitempty"`
 		WaitEventType    *string    `json:",omitempty"`
+
+		// ListedAt is when the query that returned this row was sent.
+		ListedAt time.Time `json:"-"`
 	}
 	GpSegmentConfiguration struct {
 		DBID          int

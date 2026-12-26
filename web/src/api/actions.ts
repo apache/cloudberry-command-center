@@ -17,33 +17,49 @@
  */
 
 import { post, type RequestOptions } from "./http";
-import type { TerminateResponse, TerminateResponses } from "./types";
+import type { CancelQueriesResponse, TerminateResponse, TerminateResponses } from "./types";
 
 // ─── Action endpoints ────────────────────────────────────────────
 
-export function terminateSession(sessId: number, tmId?: number, options: RequestOptions = {}) {
+export function terminateSession(sessId: number, tmId?: number, reason?: string, options: RequestOptions = {}) {
   return post<TerminateResponse>("/api/action/terminate-session", {
     sess_id: sessId,
     tm_id: tmId ?? 0,
+    reason,
   }, options);
 }
 
-export function terminateQuery(ssid: number, ccnt: number, options: RequestOptions = {}) {
+export function terminateQuery(ssid: number, ccnt: number, reason?: string, options: RequestOptions = {}) {
   return post<TerminateResponse>("/api/action/terminate-query", {
     ssid,
     ccnt,
+    reason,
   }, options);
+}
+
+/** The server accepts at most this many queries in one terminateQueries call. */
+export const MAX_BATCH_CANCEL = 100;
+
+/** Cancel several queries. Resolves with one result per query, even if some failed. */
+export function terminateQueries(
+  queries: { ssid: number; ccnt: number }[],
+  reason?: string,
+  options: RequestOptions = {},
+) {
+  return post<CancelQueriesResponse>("/api/action/terminate-queries", { queries, reason }, options);
 }
 
 export function terminateSessions(params: {
   database?: string;
   username?: string;
   queryId?: number;
+  reason?: string;
 }, options: RequestOptions = {}) {
   return post<TerminateResponses>("/api/action/terminate-sessions", {
     database: params.database ?? "",
     username: params.username ?? "",
     query_id: params.queryId ?? 0,
+    reason: params.reason,
   }, options);
 }
 

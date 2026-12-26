@@ -44,6 +44,14 @@ const (
 
 	durationExpression = "dateDiff('millisecond', ifNull(start_time, collect_time), ifNull(end_time, collect_time)) / 1000.0"
 
+	cpuExpression = "ifNull(total_user_seconds, 0) + ifNull(total_kernel_seconds, 0)"
+
+	// The planner's estimate is archived only inside the plan text; the first
+	// line has the total for the whole plan, as in "(cost=0.00..431.00 ...".
+	// total_totalcost is not a cost: it is execution time, summed over all
+	// processes of the query.
+	planCostExpression = "toFloat64OrZero(extract(ifNull(plan_text, ''), 'cost=[0-9.]+[.][.]([0-9.]+)'))"
+
 	// A system user query is hidden from history by default, matching the
 	// Sessions page behaviour. Callers can opt in with ShowSystem.
 	systemUserFilter = "user_name NOT IN ('gpadmin', 'repl', 'monitor')"
@@ -95,6 +103,13 @@ type SearchParams struct {
 	QueryText          string
 	MinDurationSeconds *float64
 	MaxDurationSeconds *float64
+	ResourceGroup      string
+	MinCPUSeconds      *float64
+	MinPeakMemoryKB    *uint64
+	MinSpillBytes      *uint64
+	MinDiskReadBytes   *uint64
+	MinDiskWriteBytes  *uint64
+	MinPlanCost        *float64
 	ShowSystem         bool
 	Page               int
 	PageSize           int
@@ -349,6 +364,32 @@ func buildWhere(p SearchParams) (string, []any) {
 		clauses = append(clauses, durationExpression+" <= ?")
 		args = append(args, *p.MaxDurationSeconds)
 	}
+	if p.ResourceGroup != "" {
+		clauses = append(clauses, "positionCaseInsensitive(ifNull(rsgname, ''), ?) > 0")
+		args = append(args, p.ResourceGroup)
+	}
+	if p.MinCPUSeconds != nil {
+		clauses = append(clauses, cpuExpression+" >= ?")
+		args = append(args, *p.MinCPUSeconds)
+	}
+	for _, minimum := range []struct {
+		column string
+		value  *uint64
+	}{
+		{"total_vmpeakkb", p.MinPeakMemoryKB},
+		{"total_spill_totalbytes", p.MinSpillBytes},
+		{"total_readbytes", p.MinDiskReadBytes},
+		{"total_writebytes", p.MinDiskWriteBytes},
+	} {
+		if minimum.value != nil {
+			clauses = append(clauses, "ifNull("+minimum.column+", 0) >= ?")
+			args = append(args, *minimum.value)
+		}
+	}
+	if p.MinPlanCost != nil {
+		clauses = append(clauses, planCostExpression+" >= ?")
+		args = append(args, *p.MinPlanCost)
+	}
 	if !p.ShowSystem {
 		clauses = append(clauses, systemUserFilter)
 	}
@@ -377,6 +418,8 @@ func normalizeSearchParams(p SearchParams, now time.Time) SearchParams {
 	return p
 }
 
+const orderNewestFirst = " ORDER BY ifNull(start_time, collect_time) DESC, collect_time DESC, sess_id DESC, ccnt DESC"
+
 // Search returns a page of archived queries matching p.
 func (s *Service) Search(ctx context.Context, p SearchParams) (*SearchResult, error) {
 	p = normalizeSearchParams(p, time.Now())
@@ -403,9 +446,8 @@ func (s *Service) Search(ctx context.Context, p SearchParams) (*SearchResult, er
 		return result, nil
 	}
 
-	query := fmt.Sprintf(`SELECT %s FROM %s %s
-		ORDER BY ifNull(start_time, collect_time) DESC, collect_time DESC, sess_id DESC, ccnt DESC
-		LIMIT ? OFFSET ?`, summarySelectColumns, table, where)
+	query := fmt.Sprintf("SELECT %s FROM %s %s%s LIMIT ? OFFSET ?",
+		summarySelectColumns, table, where, orderNewestFirst)
 	listArgs := make([]any, 0, len(args)+2)
 	listArgs = append(listArgs, args...)
 	listArgs = append(listArgs, pageSize, (page-1)*pageSize)
