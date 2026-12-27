@@ -408,6 +408,10 @@ that wait for a lock before they start, and their alerts stay active when Comman
 Center restarts. `query_spill_large` uses data that Command Center keeps in memory, so
 a restart resolves its alerts.
 
+`blocked_session` counts from when the session began to wait for the lock, not from the
+start of its statement. Servers before PostgreSQL 14, such as Greenplum 6, do not report
+that time, so there the wait counts from when Command Center first saw it.
+
 `query_queued_long` (warning) covers queries that wait for a resource group or a
 resource queue. The wait is counted from the start of the query, and queries of
 superusers are included.

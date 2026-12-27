@@ -147,6 +147,11 @@ message SessionInfo {
     // queued_seconds: how long the query has been waiting for a resource group or a resource queue.
     // Not set when the query is not queued. On Cloudberry it is an estimate, counted from query_start.
     optional double queued_seconds          = 26;
+
+    // wait_start: time the session began to wait for the lock held by `blocked_by_sess_id`.
+    // Same as pg_locks.waitstart. If the server does not report it, as before PostgreSQL 14, the time when
+    // the wait was first seen. Not set when the session is not blocked.
+    google.protobuf.Timestamp wait_start    = 27;
 }
 
 // QueryDesc: contains detailed information about a query,

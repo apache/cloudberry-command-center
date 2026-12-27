@@ -186,6 +186,10 @@ type SessionInfo struct {
 	// queued_seconds: how long the query has been waiting for a resource group or a resource queue.
 	// Not set when the query is not queued. On Cloudberry it is an estimate, counted from query_start.
 	QueuedSeconds *float64 `protobuf:"fixed64,26,opt,name=queued_seconds,json=queuedSeconds,proto3,oneof" json:"queued_seconds,omitempty"`
+	// wait_start: time the session began to wait for the lock held by `blocked_by_sess_id`.
+	// Same as pg_locks.waitstart. If the server does not report it, as before PostgreSQL 14, the time when
+	// the wait was first seen. Not set when the session is not blocked.
+	WaitStart     *timestamppb.Timestamp `protobuf:"bytes,27,opt,name=wait_start,json=waitStart,proto3" json:"wait_start,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -400,6 +404,13 @@ func (x *SessionInfo) GetQueuedSeconds() float64 {
 		return *x.QueuedSeconds
 	}
 	return 0
+}
+
+func (x *SessionInfo) GetWaitStart() *timestamppb.Timestamp {
+	if x != nil {
+		return x.WaitStart
+	}
+	return nil
 }
 
 // QueryDesc: contains detailed information about a query,
@@ -701,7 +712,7 @@ const file_api_proto_common_session_proto_rawDesc = "" +
 	"\n" +
 	"SessionKey\x12\x17\n" +
 	"\asess_id\x18\x01 \x01(\x03R\x06sessId\x12\x13\n" +
-	"\x05tm_id\x18\x02 \x01(\x03R\x04tmId\"\xe6\a\n" +
+	"\x05tm_id\x18\x02 \x01(\x03R\x04tmId\"\xa1\b\n" +
 	"\vSessionInfo\x12\x10\n" +
 	"\x03pid\x18\x01 \x01(\x03R\x03pid\x12\x1a\n" +
 	"\bdatabase\x18\x02 \x01(\tR\bdatabase\x12\x12\n" +
@@ -737,7 +748,9 @@ const file_api_proto_common_session_proto_rawDesc = "" +
 	"\n" +
 	"wait_event\x18\x18 \x01(\tR\twaitEvent\x12&\n" +
 	"\x0fwait_event_type\x18\x19 \x01(\tR\rwaitEventType\x12*\n" +
-	"\x0equeued_seconds\x18\x1a \x01(\x01H\x00R\rqueuedSeconds\x88\x01\x01B\x11\n" +
+	"\x0equeued_seconds\x18\x1a \x01(\x01H\x00R\rqueuedSeconds\x88\x01\x01\x129\n" +
+	"\n" +
+	"wait_start\x18\x1b \x01(\v2\x1a.google.protobuf.TimestampR\twaitStartB\x11\n" +
 	"\x0f_queued_seconds\"\xd6\x02\n" +
 	"\tQueryDesc\x12I\n" +
 	"\tquery_key\x18\x01 \x01(\v2,.apache.cloudberry.commandcenter.v1.QueryKeyR\bqueryKey\x12L\n" +
@@ -805,28 +818,29 @@ var file_api_proto_common_session_proto_depIdxs = []int32{
 	4,  // 1: apache.cloudberry.commandcenter.v1.SessionInfo.xact_start:type_name -> google.protobuf.Timestamp
 	4,  // 2: apache.cloudberry.commandcenter.v1.SessionInfo.query_start:type_name -> google.protobuf.Timestamp
 	4,  // 3: apache.cloudberry.commandcenter.v1.SessionInfo.state_change:type_name -> google.protobuf.Timestamp
-	5,  // 4: apache.cloudberry.commandcenter.v1.QueryDesc.query_key:type_name -> apache.cloudberry.commandcenter.v1.QueryKey
-	6,  // 5: apache.cloudberry.commandcenter.v1.QueryDesc.query_info:type_name -> apache.cloudberry.commandcenter.v1.QueryInfo
-	7,  // 6: apache.cloudberry.commandcenter.v1.QueryDesc.query_status:type_name -> apache.cloudberry.commandcenter.v1.QueryStatus
-	4,  // 7: apache.cloudberry.commandcenter.v1.QueryDesc.query_start:type_name -> google.protobuf.Timestamp
-	4,  // 8: apache.cloudberry.commandcenter.v1.SessionState.time:type_name -> google.protobuf.Timestamp
-	0,  // 9: apache.cloudberry.commandcenter.v1.SessionState.session_key:type_name -> apache.cloudberry.commandcenter.v1.SessionKey
-	1,  // 10: apache.cloudberry.commandcenter.v1.SessionState.session_info:type_name -> apache.cloudberry.commandcenter.v1.SessionInfo
-	5,  // 11: apache.cloudberry.commandcenter.v1.SessionState.running_query:type_name -> apache.cloudberry.commandcenter.v1.QueryKey
-	6,  // 12: apache.cloudberry.commandcenter.v1.SessionState.running_query_info:type_name -> apache.cloudberry.commandcenter.v1.QueryInfo
-	7,  // 13: apache.cloudberry.commandcenter.v1.SessionState.running_query_status:type_name -> apache.cloudberry.commandcenter.v1.QueryStatus
-	8,  // 14: apache.cloudberry.commandcenter.v1.SessionState.total_metrics:type_name -> apache.cloudberry.commandcenter.v1.GPMetrics
-	8,  // 15: apache.cloudberry.commandcenter.v1.SessionState.last_metrics:type_name -> apache.cloudberry.commandcenter.v1.GPMetrics
-	8,  // 16: apache.cloudberry.commandcenter.v1.SessionState.query_metrics:type_name -> apache.cloudberry.commandcenter.v1.GPMetrics
-	2,  // 17: apache.cloudberry.commandcenter.v1.SessionState.running_queries_stack:type_name -> apache.cloudberry.commandcenter.v1.QueryDesc
-	9,  // 18: apache.cloudberry.commandcenter.v1.SessionState.aggregated_metrics:type_name -> apache.cloudberry.commandcenter.v1.AggregatedMetrics
-	10, // 19: apache.cloudberry.commandcenter.v1.SessionState.runtime_metrics:type_name -> apache.cloudberry.commandcenter.v1.RuntimeMetrics
-	11, // 20: apache.cloudberry.commandcenter.v1.SessionState.data_quality:type_name -> apache.cloudberry.commandcenter.v1.DataQuality
-	21, // [21:21] is the sub-list for method output_type
-	21, // [21:21] is the sub-list for method input_type
-	21, // [21:21] is the sub-list for extension type_name
-	21, // [21:21] is the sub-list for extension extendee
-	0,  // [0:21] is the sub-list for field type_name
+	4,  // 4: apache.cloudberry.commandcenter.v1.SessionInfo.wait_start:type_name -> google.protobuf.Timestamp
+	5,  // 5: apache.cloudberry.commandcenter.v1.QueryDesc.query_key:type_name -> apache.cloudberry.commandcenter.v1.QueryKey
+	6,  // 6: apache.cloudberry.commandcenter.v1.QueryDesc.query_info:type_name -> apache.cloudberry.commandcenter.v1.QueryInfo
+	7,  // 7: apache.cloudberry.commandcenter.v1.QueryDesc.query_status:type_name -> apache.cloudberry.commandcenter.v1.QueryStatus
+	4,  // 8: apache.cloudberry.commandcenter.v1.QueryDesc.query_start:type_name -> google.protobuf.Timestamp
+	4,  // 9: apache.cloudberry.commandcenter.v1.SessionState.time:type_name -> google.protobuf.Timestamp
+	0,  // 10: apache.cloudberry.commandcenter.v1.SessionState.session_key:type_name -> apache.cloudberry.commandcenter.v1.SessionKey
+	1,  // 11: apache.cloudberry.commandcenter.v1.SessionState.session_info:type_name -> apache.cloudberry.commandcenter.v1.SessionInfo
+	5,  // 12: apache.cloudberry.commandcenter.v1.SessionState.running_query:type_name -> apache.cloudberry.commandcenter.v1.QueryKey
+	6,  // 13: apache.cloudberry.commandcenter.v1.SessionState.running_query_info:type_name -> apache.cloudberry.commandcenter.v1.QueryInfo
+	7,  // 14: apache.cloudberry.commandcenter.v1.SessionState.running_query_status:type_name -> apache.cloudberry.commandcenter.v1.QueryStatus
+	8,  // 15: apache.cloudberry.commandcenter.v1.SessionState.total_metrics:type_name -> apache.cloudberry.commandcenter.v1.GPMetrics
+	8,  // 16: apache.cloudberry.commandcenter.v1.SessionState.last_metrics:type_name -> apache.cloudberry.commandcenter.v1.GPMetrics
+	8,  // 17: apache.cloudberry.commandcenter.v1.SessionState.query_metrics:type_name -> apache.cloudberry.commandcenter.v1.GPMetrics
+	2,  // 18: apache.cloudberry.commandcenter.v1.SessionState.running_queries_stack:type_name -> apache.cloudberry.commandcenter.v1.QueryDesc
+	9,  // 19: apache.cloudberry.commandcenter.v1.SessionState.aggregated_metrics:type_name -> apache.cloudberry.commandcenter.v1.AggregatedMetrics
+	10, // 20: apache.cloudberry.commandcenter.v1.SessionState.runtime_metrics:type_name -> apache.cloudberry.commandcenter.v1.RuntimeMetrics
+	11, // 21: apache.cloudberry.commandcenter.v1.SessionState.data_quality:type_name -> apache.cloudberry.commandcenter.v1.DataQuality
+	22, // [22:22] is the sub-list for method output_type
+	22, // [22:22] is the sub-list for method input_type
+	22, // [22:22] is the sub-list for extension type_name
+	22, // [22:22] is the sub-list for extension extendee
+	0,  // [0:22] is the sub-list for field type_name
 }
 
 func init() { file_api_proto_common_session_proto_init() }

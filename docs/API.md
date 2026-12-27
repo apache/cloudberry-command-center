@@ -357,6 +357,7 @@ Session attributes (aligned with `pg_stat_activity`).
 | `wait_mode` | `string` | Desired lock mode. |
 | `locked_item` | `string` | Locked relation/object. |
 | `locked_mode` | `string` | Lock mode held by blocker. |
+| `wait_start` | `Timestamp` | When the session began to wait for the lock, or was first seen waiting if the server does not report it. Not set when not blocked. |
 | `queued_seconds` | `optional double` | Seconds spent waiting for a resource group or resource queue so far. Not set when not queued (`queuedSeconds: null` in `/api/sessions`). Estimated from `query_start` on Cloudberry. |
 
 ### SessionState

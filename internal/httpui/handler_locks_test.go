@@ -50,7 +50,10 @@ func lockTestSession(id, blockedBy int64, blockedFor time.Duration, now time.Tim
 	}
 	if blockedBy > 0 {
 		si.State = "blocked"
-		state.SessionInfo.StateChange = timestamppb.New(now.Add(-blockedFor))
+		// The statement ran for an hour before it had to wait.
+		si.StateChange = timestamppb.New(now.Add(-blockedFor - time.Hour))
+		si.QueryStart = si.StateChange
+		si.WaitStart = timestamppb.New(now.Add(-blockedFor))
 	}
 	return state
 }
