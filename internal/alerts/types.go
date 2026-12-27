@@ -19,13 +19,28 @@ package alerts
 import "time"
 
 type Snapshot struct {
-	Time        time.Time
-	Segments    []SegmentSample
-	Queries     []QuerySample
+	Time     time.Time
+	Segments []SegmentSample
+	// Queries holds the queries the collector reported. Command Center keeps
+	// them in memory, so they are gone after a restart.
+	Queries []QuerySample
+	// Statements holds what the sessions run now, read from the database. It
+	// also has statements the collector does not report, such as one that
+	// waits for a lock before it starts.
+	Statements  []QuerySample
 	Hosts       []HostSample
 	XIDAge      []XIDAgeSample
 	Replication []ReplicationSample
-	DataErrors  []DataError
+	// Queued holds the sessions that wait for a resource group or queue.
+	Queued []QueuedSample
+	// Connections is nil when it was not read.
+	Connections *ConnectionSample
+	// Disks holds the filesystems of the hosts that reported recently.
+	Disks      []DiskSample
+	DataErrors []DataError
+	// CoordinatorError says why the coordinator did not answer the probe. It is
+	// empty when it answered or was not probed.
+	CoordinatorError string
 	// UnavailableRules are skipped for both firing and resolution so that a
 	// failed data source cannot clear alerts based on its empty slice.
 	UnavailableRules []string
@@ -57,9 +72,12 @@ type SegmentSample struct {
 }
 
 type QuerySample struct {
-	SessID          int64
-	SSID            int32
-	CCNT            int32
+	SessID int64
+	SSID   int32
+	// CCNT is 0 in a statement that the collector did not report.
+	CCNT int32
+	// Start identifies a statement within its session, also after a restart.
+	Start           time.Time
 	User            string
 	Database        string
 	QueryText       string
@@ -75,6 +93,43 @@ type HostSample struct {
 	Hostname      string
 	CPUPercent    float64
 	MemoryPercent float64
+}
+
+// QueuedSample is a session whose query waits for a resource group or queue.
+type QueuedSample struct {
+	SessID        int64
+	User          string
+	Database      string
+	ResourceGroup string
+	// Reason is resgroup or resqueue.
+	Reason     string
+	QueryStart time.Time
+	QueryText  string
+}
+
+// ConnectionSample is the use of connection slots on the coordinator.
+type ConnectionSample struct {
+	Clients        int64
+	MaxConnections int64
+	// Reserved slots are kept for superusers.
+	Reserved int64
+}
+
+// DiskSample is the space of one mounted filesystem.
+type DiskSample struct {
+	Hostname       string
+	MountPoint     string
+	UsedBytes      uint64
+	AvailableBytes uint64
+}
+
+// UsedPercent matches df: space reserved for root does not count as available.
+func (d DiskSample) UsedPercent() float64 {
+	total := float64(d.UsedBytes) + float64(d.AvailableBytes)
+	if total <= 0 {
+		return 0
+	}
+	return float64(d.UsedBytes) / total * 100
 }
 
 // XIDAgeSample is the worst XID/MXID age for one database across the cluster.
@@ -106,11 +161,14 @@ type Finding struct {
 	Severity    string
 	Title       string
 	Detail      string
-	Target      string
-	Value       float64
-	Threshold   float64
-	Unit        string
-	For         time.Duration
+	// QueryText is the (shortened) SQL text. It may hold business data, so it
+	// must stay out of Title, Detail and Target.
+	QueryText string
+	Target    string
+	Value     float64
+	Threshold float64
+	Unit      string
+	For       time.Duration
 
 	// content is the segment content id for segment rules; used to
 	// de-duplicate pair rules against segment_down.
@@ -125,6 +183,7 @@ type Alert struct {
 	Fingerprint    string     `json:"fingerprint"`
 	Title          string     `json:"title"`
 	Detail         string     `json:"detail"`
+	QueryText      string     `json:"queryText,omitempty"`
 	Target         string     `json:"target"`
 	Value          float64    `json:"value,omitempty"`
 	Threshold      float64    `json:"threshold,omitempty"`
@@ -164,4 +223,22 @@ type View struct {
 	History                   []Alert    `json:"history"`
 	Rules                     []RuleView `json:"rules"`
 	Summary                   Summary    `json:"summary"`
+	// Notifications lists the state of every configured channel.
+	Notifications []ChannelStatus `json:"notifications"`
+}
+
+// ChannelStatus is the delivery state of one notification channel. It never
+// holds the target address or credentials.
+type ChannelStatus struct {
+	Name          string     `json:"name"`
+	Type          string     `json:"type"`
+	LastSuccessAt *time.Time `json:"lastSuccessAt,omitempty"`
+	// LastError is a sanitized message; it is cleared by a successful send.
+	LastError   string     `json:"lastError,omitempty"`
+	LastErrorAt *time.Time `json:"lastErrorAt,omitempty"`
+	// Pending is the number of events waiting for delivery.
+	Pending int `json:"pending"`
+	// Dropped counts events given up on: expired, rejected by the receiver,
+	// or removed because the queue was full.
+	Dropped uint64 `json:"dropped"`
 }
