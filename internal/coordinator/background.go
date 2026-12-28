@@ -579,18 +579,18 @@ func forwardGCQueries(ctx context.Context, l *zap.SugaredLogger, rqStorage *stor
 	}
 }
 
-func (bs *BackgroundStorage) GetQueryRunningMetrics(queryKey *pbc.QueryKey) ([]*storage.ProcfsCellMetric, *pbc.Skew, *pbc.DataQuality, error) {
+func (bs *BackgroundStorage) GetQueryRunningMetrics(queryKey *pbc.QueryKey, since time.Time) ([]*storage.ProcfsCellMetric, *pbc.Skew, *pbc.DataQuality, error) {
 	if bs.procfsStorage == nil {
 		return nil, nil, nil, fmt.Errorf("procfs storage is nil")
 	}
-	return bs.procfsStorage.GetQueryRunningMetrics(queryKey)
+	return bs.procfsStorage.GetQueryRunningMetrics(queryKey, since)
 }
 
-func (bs *BackgroundStorage) GetQueryRuntimeReplay(queryKey *pbc.QueryKey) (*storage.QueryRuntimeReplay, error) {
+func (bs *BackgroundStorage) GetQueryRuntimeReplay(queryKey *pbc.QueryKey, since time.Time) (*storage.QueryRuntimeReplay, error) {
 	if bs.procfsStorage == nil {
 		return nil, fmt.Errorf("procfs storage is nil")
 	}
-	return bs.procfsStorage.GetQueryRuntimeReplay(queryKey)
+	return bs.procfsStorage.GetQueryRuntimeReplaySince(queryKey, since)
 }
 
 func (bs *BackgroundStorage) GetHostsRunningQueries() ([]*storage.HostRunningQueriesInfo, error) {

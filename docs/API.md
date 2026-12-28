@@ -69,6 +69,7 @@ Service for querying Apache Cloudberry sessions, queries, and aggregate statisti
 | `page_size` | `int64` | Page size for pagination. |
 | `page_token` | `string` | Token for next page (from previous response). |
 | `show_query_type` | `RunningQueryType` | `RQT_TOP` = top query, `RQT_LAST` = last executed query. |
+| `owner` | `string` | Exact user name. Only that user's data is returned, a user filter is ignored and the blocking session is hidden. Empty means everyone. The client chooses the value, so this is not access control. |
 
 #### GetGPSessionsResponse
 
@@ -87,20 +88,21 @@ Service for querying Apache Cloudberry sessions, queries, and aggregate statisti
 | `page_token` | `string` | Pagination token. |
 | `running_only` | `bool` | Keep only queries that are submitted, started or cancelling. |
 | `running_filter` | `RunningQueryFilter` | Extra conditions, applied before pagination: `activity` (running, queued or blocked), `min_duration_seconds`, `min_spill_bytes`. |
+| `owner` | `string` | As in `GetGPSessionsReq`. |
 
 #### GetGPQueryReq / GetGPQueryResponse
 
-- **GetGPQueryReq**: `query_key` (`QueryKey`) — identifies the query.
+- **GetGPQueryReq**: `query_key` (`QueryKey`) — identifies the query; `owner` — optional, a query of another user then gives an empty response.
 - **GetGPQueryResponse**: `queries_data` (`TotalQueryData`) — `QueryStat` plus `repeated SegmentMetrics`.
 
 #### GetGPSessionReq / GetGPSessionResponse
 
-- **GetGPSessionReq**: `session_key` (`SessionKey`).
+- **GetGPSessionReq**: `session_key` (`SessionKey`); `owner` — optional, a session of another user then gives an empty response.
 - **GetGPSessionResponse**: `sessions_state` (`SessionState`).
 
 #### GetTotalSessionsReq / GetTotalSessionsResponse
 
-- **GetTotalSessionsReq**: empty.
+- **GetTotalSessionsReq**: `owner` — optional, count only sessions of this user.
 - **GetTotalSessionsResponse**: `sessions_stat` — `repeated SessionStat` (each has `state` string and `count` double).
 
 #### GetResourceManagerReq / GetResourceManagerResponse
@@ -296,6 +298,7 @@ Service for terminating sessions/queries and moving a query to a resource group.
 |-------|------|-------------|
 | `query_key` | `QueryKey` | Query to terminate. |
 | `reason`, `requested_by` | `string` | Optional. Why, and who asked. The session's client sees `CC <requested_by>: <reason>`, cut to 127 bytes. |
+| `owner` | `string` | Optional. Cancel only a session of this user, checked in the database; any other session is `NotFound`. |
 
 #### TerminateSessionRequest
 
@@ -353,7 +356,7 @@ Session attributes (aligned with `pg_stat_activity`).
 | `rsgid` | `int64` | Resource group OID. |
 | `rsgname` | `string` | Resource group name. |
 | `rsgqueueduration` | `string` | Time queued, as text. Empty when not queued. `SESSION_FIELD_RSGQUEUEDURATION` sorts by `queued_seconds`. |
-| `blocked_by_sess_id` | `int64` | Session ID blocking this one. |
+| `blocked_by_sess_id` | `int64` | Session ID blocking this one. `-1` when the caller may not see it. |
 | `wait_mode` | `string` | Desired lock mode. |
 | `locked_item` | `string` | Locked relation/object. |
 | `locked_mode` | `string` | Lock mode held by blocker. |
@@ -758,6 +761,8 @@ curl 'http://[::1]:1440/csv/extensions'
 | HTTP Status | Condition |
 |-------------|-----------|
 | `400 Bad Request` | Missing or invalid required parameters. |
+| `401 Unauthorized` | No valid session (when `auth.enabled`). |
+| `403 Forbidden` | The role is below `basic`. |
 | `405 Method Not Allowed` | Non-GET request. |
 | `500 Internal Server Error` | gRPC method returned an error. |
 
@@ -792,6 +797,32 @@ designed for consumption by the browser-based web UI. It is served on the port c
 All responses use `Content-Type: application/json; charset=utf-8`. Protobuf messages are
 serialized using `protojson` with camelCase field names and zero-value fields included.
 
+### Roles
+
+When `auth.enabled` is true, every route has a lowest role in one table
+(`internal/auth/policy.go`). A route without an entry is denied to everyone.
+
+| Routes | self | basic | operator | admin |
+|--------|------|-------|----------|-------|
+| `/api/auth/*` (no login needed), `/api/events` | yes | yes | yes | yes |
+| `/api/sessions`, `/api/session/*`, `/api/stats/sessions`, `/api/queries`, `/api/query/*`, `/api/history/*` and the exports | own | yes | yes | yes |
+| `/api/action/terminate-query`, `/api/action/terminate-queries` | own | own | yes | yes |
+| Other read endpoints, `/api/sql/*` (see also `sql_editor.allowed_roles`), `/csv/*` | no | yes | yes | yes |
+| Other `/api/action/*`, `/api/alerts/ack` | no | no | yes | yes |
+| `/api/audit-log`, `/api/roles`, `/api/settings`, `/api/alerts/test-notification` | no | no | no | yes |
+
+"Own" means that the server adds the user name to the request:
+
+- Lists, counts, pages and exports have only the user's own rows. `filter_user` and the
+  history `user` parameter are ignored.
+- The detail, replay and running metrics of another user's object return 404, like a
+  missing object. For other roles a missing object is still 200 with `null` or empty data.
+- `blockedBySessId` is `-1` when another session blocks this one, and `lockedMode` is empty.
+- Replay and running metrics need a session that is still connected.
+- HTTP 500 responses have no details; they are in the server log.
+
+`/api/events` sends only the time of each new snapshot.
+
 ### Read Endpoints
 
 | Method | Path | Description |
@@ -816,10 +847,11 @@ serialized using `protojson` with camelCase field names and zero-value fields in
 | `GET` | `/api/cluster/info` | Database identity parsed from the coordinator `SELECT version()` string: `system`, `version`, `postgresVersion`, `build`, `platform`, and the raw `raw` value. |
 | `GET` | `/api/cluster/xid-age` | Worst per-database XID/MXID age across the coordinator and all segments, plus wraparound percentage and remaining transactions. |
 | `GET` | `/api/cluster/replication` | Per-content primary/mirror WAL stream state, sync state/error, write/flush/replay lag, and LSN positions. |
-| `GET` | `/api/cluster/vacuum` | Current per-segment VACUUM progress, autovacuum worker count, and VACUUM backlog from the Recommendations snapshot. Add `?refresh=true` to force a recommendations rescan. |
+| `GET` | `/api/cluster/vacuum` | Current per-segment VACUUM progress, autovacuum worker count, and the VACUUM backlog of the last maintenance scan. |
 | `GET` | `/api/cluster/failover-history` | Segment changes from `gp_configuration_history`, newest first. Query params: `from` and `to` (RFC 3339, both optional), `page` (default 1), `page_size` (default 50, at most 200). |
-| `GET` | `/api/storage` | Storage overview, cached for 2 minutes and shared by concurrent requests (`fromCache`, `stale`). Skew comes from a background job over the `recommendations.skew_max_tables` largest tables per database (`skewPending`, `skewCollectedAt`, `skewErrors`). Unreadable databases are listed in `databaseErrors`. `?refresh=true` reloads now. |
-| `GET` | `/api/recommendations` | Cached maintenance recommendations; an expired snapshot is returned while a background refresh runs. Skipped databases are listed in `databaseErrors`. `?refresh=true` waits for a new scan. |
+| `GET` | `/api/storage` | Database sizes and spill files, cached for 2 minutes and shared by concurrent requests (`fromCache`, `stale`; `?refresh=true` reloads now), and disk use with `forecasts[]`. `schemas[]`, `tables[]` and `skew[]` come from the last maintenance scan (`scannedAt`, `skewCheckedAt`, `databaseErrors`). |
+| `GET` | `/api/tables/activity`, `/api/tables/growth`, `/api/tables/history` | Use and size of tables, see [Table insights](#table-insights). |
+| `GET` | `/api/recommendations` | Result, schedule and state of the maintenance scan. It never starts one, see [Maintenance scan](#maintenance-scan). |
 | `GET` | `/api/databases/tree` | Databases, schemas and top-level tables, cached for 1 minute (`?refresh=true` reloads). Leaf partitions are collapsed under their root (`partitionCount`); use `/api/databases/table` to list them. An unreadable database keeps its entry with `error` and is listed in `databaseErrors`. |
 
 ### Metric trends
@@ -837,13 +869,50 @@ frame covers several samples. A metric that is missing is not known; it does not
 are fractions from 0 to 1. `hostReadBytesPerSec` / `hostWriteBytesPerSec` cover all disk I/O of the
 host, `queryReadBytesPerSec` / `queryWriteBytesPerSec` only the query processes.
 
+### Maintenance scan
+
+| Method | Path | Role | Description |
+|--------|------|------|-------------|
+| `GET` | `/api/recommendations` | basic | `recommendations[]`, `counts` by kind, `thresholds`, `databases[]` (`scannedAt`, `durationMs`, `tables`, `warnings[]`), `databaseErrors[]` and `scan` |
+| `POST` | `/api/recommendations/run` | operator | Start a full scan. `202` with the state; `409` when one is running. |
+| `POST` | `/api/recommendations/schedule` | admin | `{"enabled": true, "start": "01:00", "end": "05:00", "version": 0}`. `version` is `scan.version` of the schedule that was edited; `409` when it was changed meanwhile or when `recommendations.state_file` is not set. |
+
+`scan` has `schedule`, `fromConfig`, `version`, `editable`, `timeZone`, `nextRun`, `running` and
+`lastRun`. The `outcome` of a run is `completed`, `partial` (some databases failed), `failed`,
+`out_of_time` or `interrupted`.
+
+A recommendation has `kind` (`VACUUM`, `FREEZE`, `ANALYZE`, `REINDEX`, `SKEW`), `severity`, `score`
+(100 is the threshold), `reason`, `measurements[]`, `suggestion` (SQL), `lock` and `cost`. A finding
+about partitions is reported once for the table, with `partitionCount` and the worst `partitions[]`.
+
+### Table insights
+
+All three are read-only and need the basic role. Bad parameters return `400`.
+
+- `GET /api/tables/activity?database=&search=&use=&days=30&minBytes=&sort=size&order=desc&page=1&pageSize=20`
+  lists the largest tables of each database. `use` is `cold` (no read for `days`, and observed for at
+  least as long), `unclear` (no known read, but observed for a shorter time) or `read`. `sort` is
+  `size`, `lastRead`, `lastWrite` or `name`. The answer has the sums `cold`, `unclear`, `read` and
+  `other` (tables that are not listed). `databases[]` says where the data comes from: `source` is
+  `gp_relaccess_stats` or `counters`, and `relaccess` is `active`, `disabled`, `not_installed`,
+  `not_loaded`, `not_available` or `failed`. With `counters`, `lastRead` and `lastWrite` are the time
+  of the scan that saw the change, and `reads` and `writes` are `null`.
+- `GET /api/tables/growth?days=30&database=&search=&page=1&pageSize=20` returns `databases[]`,
+  `points[]` for a chart and `items[]`, the fastest growing tables first. `bytesPerDay` is `null` when
+  the sizes span less than a day.
+- `GET /api/tables/history?database=&schema=&table=&days=30` returns `use` and the size `points[]` of
+  one table. `use` is `null` when the last scan does not list the table.
+
+`growth` and `history` read ClickHouse. `history.available` is `false`, with a `reason`, when it is
+not configured or its schema is too old; `502` means that it did not answer.
+
 ### Settings Endpoint
 
 #### GET /api/settings
 
 Returns a read-only snapshot of the running Command Center instance and its
 effective configuration. When authentication is enabled, the caller must be an
-admin: unauthenticated requests return `401` and basic/operator roles return
+admin: unauthenticated requests return `401` and all other roles return
 `403`. The endpoint never returns passwords, session secrets, or certificate and
 key file paths.
 
@@ -873,6 +942,8 @@ key file paths.
     "sessionTtlSeconds": 43200,
     "adminRoles": ["gpadmin"],
     "operatorRoles": ["cc_operator"],
+    "defaultRole": "basic",
+    "basicRoles": [],
     "auditLogLimit": 1000,
     "uiTlsEnabled": true,
     "grpcTlsEnabled": true,
@@ -910,7 +981,7 @@ key file paths.
 
 Durations are returned as seconds. `instance.build.revision` and `buildTime`
 come from Go build metadata and may be empty for builds without VCS info.
-`security.adminRoles` / `operatorRoles`, `sqlEditor.allowedRoles` / `writeRoles` and all count
+`security.adminRoles` / `operatorRoles` / `defaultRole` / `basicRoles`, `sqlEditor.allowedRoles` / `writeRoles` and all count
 fields reflect the effective startup configuration. The `Settings` page in the
 UI renders this response as a read-only view; changing values requires editing
 `cloudberry-command-center.yaml` and restarting the service.
@@ -921,7 +992,7 @@ UI renders this response as a read-only view; changing values requires editing
 |--------|------|-------------|
 | `GET` | `/api/cluster/xid-age` | `databases[]` entries have `database`, `xidAge`, `mxidAge`, `xidWraparoundPercent`, `mxidWraparoundPercent`, `wraparoundPercent` (worst of XID/MXID), and `remaining`. `age()` and `mxid_age()` are evaluated locally on the coordinator and each segment before taking the worst value. `maxXidAge`, `maxMxidAge`, `maxXidWraparoundPercent`, `maxMxidWraparoundPercent`, and `maxWraparoundPercent` are the report maxima. All databases (including templates) are included; ages are cumulative, not time-window values. `wraparoundLimit` is `2147483647`. |
 | `GET` | `/api/cluster/replication` | `summary` contains `streams`, `streaming`, `synchronized`, `notSynchronized`, and `maxReplayLagSeconds`. Each `streams[]` entry has `content` (`-1` = coordinator standby), `primaryHost`, `mirrorHost`, `state`, `syncState`, `syncError`, `writeLagSeconds`, `flushLagSeconds`, `replayLagSeconds` (nullable), and `sentLsn`/`writeLsn`/`flushLsn`/`replayLsn`. |
-| `GET` | `/api/cluster/vacuum` | `progress[]` unions coordinator-local `pg_stat_progress_vacuum` (segmentId `-1`) with `gp_dist_random('pg_stat_progress_vacuum')` and includes `segmentId`, `pid`, `database`, `relation`, `phase`, and heap-block/dead-tuple counters. `inProgress` and `autovacuumWorkers` are summary counts. `backlog[]` is the VACUUM subset of the Recommendations snapshot, with `backlogTotal`, `backlogFromCache`, and an optional non-fatal `backlogError`. |
+| `GET` | `/api/cluster/vacuum` | `progress[]` unions coordinator-local `pg_stat_progress_vacuum` (segmentId `-1`) with `gp_dist_random('pg_stat_progress_vacuum')` and includes `segmentId`, `pid`, `database`, `relation`, `phase`, and heap-block/dead-tuple counters. `inProgress` and `autovacuumWorkers` are summary counts. `backlog[]` has the VACUUM recommendations of the last maintenance scan, with `backlogTotal` and an optional non-fatal `backlogError`. |
 | `GET` | `/api/cluster/failover-history` | `events[]` with `total`, `page` and `pageSize`. `current` counts the segments that are `down` or in `notPreferredRole` now. Each entry has `time`, `dbid`, `content` (null if the segment no longer exists), `hostname` and `port` (the current ones, because the history records only the dbid; empty and `0` if unknown), and the original `description`. Rows written by the fault tolerance service (FTS) also have `state` (`role`, `status`, `mode`, as in `gp_segment_configuration`) and `event`: `promoted`, `demoted`, `down`, `up`, `in_sync`, `out_of_sync`, or `state_reported` if the earlier state is not known. |
 
 The XID and replication responses also feed built-in alert rules `xid_age_high`
@@ -946,7 +1017,7 @@ warning is raised while its source is failing.
 
 The export endpoints take the query params of their list endpoint, ignore the page
 params, and add `format`: `csv` (default) or `json`; any other value returns HTTP 400.
-Any signed-in user may export, and each export is written to the audit log.
+Any signed-in user may export (the `self` role only its own rows), and each export is written to the audit log.
 
 - **JSON**: `{"generatedAt": "...", "truncated": false, "rows": [...]}`. Rows have the
   field names of the list endpoint, and history rows also have `totalUserSeconds`,
@@ -1007,6 +1078,9 @@ for client-side routing.
 | HTTP Status | Condition |
 |-------------|-----------|
 | `400 Bad Request` | Missing or invalid required parameters / invalid JSON body. |
+| `401 Unauthorized` | No valid session. |
+| `403 Forbidden` | The role may not use the route. |
+| `404 Not Found` | Unknown route or object; also an object of another user for the `self` role. |
 | `405 Method Not Allowed` | Wrong HTTP method (e.g., POST to a GET endpoint). |
 | `500 Internal Server Error` | gRPC method returned an error. |
 | `503 Service Unavailable` | Coordinator or action server not initialized. |
