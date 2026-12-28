@@ -18,6 +18,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import dayjs, { type Dayjs } from "dayjs";
+import { useSearchParams } from "react-router-dom";
 import {
   Alert,
   Button,
@@ -38,6 +39,7 @@ import {
 } from "antd";
 import { ReloadOutlined, SearchOutlined } from "@ant-design/icons";
 import { useApi } from "../hooks/useApi";
+import { useCan } from "../hooks/useCan";
 import {
   getQueryHistory,
   getQueryHistoryDetail,
@@ -56,6 +58,8 @@ import { useTheme } from "../contexts/ThemeContext";
 import { useTimeRange } from "../contexts/TimeRangeContext";
 import { getCodeBlockStyle } from "../theme";
 import { formatBytes, formatDurationNs, megabytesToBytes } from "../format";
+import { readUsageFilter, writeUsageFilter, USAGE_FILTERS, type UsageFilter } from "../api/usage";
+import { groupLabels, usageName } from "../usage";
 
 const { Text } = Typography;
 const { RangePicker } = DatePicker;
@@ -127,6 +131,7 @@ function QueryHistoryDetailDrawer({
         queryId: query.queryId,
         planId: query.planId,
         statKind: query.statKind,
+        aggKey: query.aggKey,
       }),
     [query],
   );
@@ -259,6 +264,12 @@ export default function QueryHistoryTab() {
     () => [dayjs(globalRange.from), dayjs(globalRange.to)],
     [globalRange.from, globalRange.to],
   );
+  const canViewAll = useCan("viewAll");
+  const [searchParams, setSearchParams] = useSearchParams();
+  const usageKey = canViewAll && searchParams.get("usage") === "true"
+    ? JSON.stringify(readUsageFilter(searchParams, "usage_"))
+    : "";
+  const usage = useMemo(() => (usageKey ? (JSON.parse(usageKey) as UsageFilter) : undefined), [usageKey]);
   const [userFilter, setUserFilter] = useState("");
   const [databaseFilter, setDatabaseFilter] = useState("");
   const [statusFilter, setStatusFilter] = useState<string | undefined>();
@@ -274,6 +285,7 @@ export default function QueryHistoryTab() {
     from: globalRange.from,
     to: globalRange.to,
     showSystem: false,
+    usage,
     page: 1,
     pageSize: 20,
   }));
@@ -295,6 +307,21 @@ export default function QueryHistoryTab() {
     setQueryParams((previous) => ({ ...previous, from, to, page: 1 }));
   }, [selectionKey]);
 
+  // A link from the Usage page can also arrive while this tab is open.
+  const appliedUsageKey = useRef(usageKey);
+  useEffect(() => {
+    if (appliedUsageKey.current === usageKey) return;
+    appliedUsageKey.current = usageKey;
+    setQueryParams((previous) => ({ ...previous, usage, page: 1 }));
+  }, [usageKey, usage]);
+
+  const leaveUsage = () => {
+    const next = new URLSearchParams(searchParams);
+    next.delete("usage");
+    writeUsageFilter(next, {}, "usage_");
+    setSearchParams(next, { replace: true });
+  };
+
   const { data, loading, refreshing, error, refresh } = useApi(
     () => getQueryHistory(queryParams),
     [queryParams],
@@ -314,6 +341,7 @@ export default function QueryHistoryTab() {
       resourceGroup: resourceGroup.trim() || undefined,
       ...minimumParams(minimums),
       showSystem,
+      usage,
       page: 1,
       pageSize: queryParams.pageSize ?? 20,
     });
@@ -387,6 +415,18 @@ export default function QueryHistoryTab() {
         />
       ) : (
         <>
+          {usage && (
+            <Alert
+              type="info"
+              showIcon
+              closable
+              onClose={leaveUsage}
+              style={{ marginBottom: 16 }}
+              message={`Queries from the Usage page${USAGE_FILTERS.filter((name) => usage[name] !== undefined)
+                .map((name) => `, ${groupLabels[name].toLowerCase()}: ${usageName(name, usage[name] ?? "")}`).join("")}`}
+              description="Shows the queries that finished in the time range, also those of system users and those that queries ran inside functions. Short queries are combined: one row can stand for many calls. Close this box for a normal search."
+            />
+          )}
           <Card style={{ marginBottom: 16 }}>
             <Space wrap align="center">
               <RangePicker
@@ -400,14 +440,16 @@ export default function QueryHistoryTab() {
                 }}
                 style={{ width: 360 }}
               />
-              <Input
-                allowClear
-                placeholder="User contains"
-                value={userFilter}
-                onChange={(event) => setUserFilter(event.target.value)}
-                onPressEnter={handleSearch}
-                style={{ width: 150 }}
-              />
+              {canViewAll && (
+                <Input
+                  allowClear
+                  placeholder="User contains"
+                  value={userFilter}
+                  onChange={(event) => setUserFilter(event.target.value)}
+                  onPressEnter={handleSearch}
+                  style={{ width: 150 }}
+                />
+              )}
               <Input
                 allowClear
                 placeholder="Database contains"
@@ -505,7 +547,7 @@ export default function QueryHistoryTab() {
               columns={columns}
               size="small"
               rowKey={(row) =>
-                `${row.ssid}-${row.tmId}-${row.ccnt}-${row.collectTime}-${row.statKind}-${row.queryId}-${row.planId}`
+                `${row.ssid}-${row.tmId}-${row.ccnt}-${row.collectTime}-${row.statKind}-${row.queryId}-${row.planId}-${row.aggKey}`
               }
               scroll={{ x: 1500 }}
               locale={{ emptyText: <Empty description="No archived queries match these filters" /> }}

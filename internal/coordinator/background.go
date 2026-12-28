@@ -579,18 +579,18 @@ func forwardGCQueries(ctx context.Context, l *zap.SugaredLogger, rqStorage *stor
 	}
 }
 
-func (bs *BackgroundStorage) GetQueryRunningMetrics(queryKey *pbc.QueryKey) ([]*storage.ProcfsCellMetric, *pbc.Skew, *pbc.DataQuality, error) {
+func (bs *BackgroundStorage) GetQueryRunningMetrics(queryKey *pbc.QueryKey, since time.Time) ([]*storage.ProcfsCellMetric, *pbc.Skew, *pbc.DataQuality, error) {
 	if bs.procfsStorage == nil {
 		return nil, nil, nil, fmt.Errorf("procfs storage is nil")
 	}
-	return bs.procfsStorage.GetQueryRunningMetrics(queryKey)
+	return bs.procfsStorage.GetQueryRunningMetrics(queryKey, since)
 }
 
-func (bs *BackgroundStorage) GetQueryRuntimeReplay(queryKey *pbc.QueryKey) (*storage.QueryRuntimeReplay, error) {
+func (bs *BackgroundStorage) GetQueryRuntimeReplay(queryKey *pbc.QueryKey, since time.Time) (*storage.QueryRuntimeReplay, error) {
 	if bs.procfsStorage == nil {
 		return nil, fmt.Errorf("procfs storage is nil")
 	}
-	return bs.procfsStorage.GetQueryRuntimeReplay(queryKey)
+	return bs.procfsStorage.GetQueryRuntimeReplaySince(queryKey, since)
 }
 
 func (bs *BackgroundStorage) GetHostsRunningQueries() ([]*storage.HostRunningQueriesInfo, error) {
@@ -882,6 +882,9 @@ func (bs *BackgroundStorage) RefreshQueries(ctx context.Context,
 			return fmt.Errorf("done context with %w", ctx.Err())
 		case <-ticker.C:
 			currTime := time.Now()
+			if sessions, err := bs.ListStatActivity(ctx); err == nil {
+				bs.SessionStorage.NoteSessions(sessions)
+			}
 			bs.l.Debug("Clear queries list")
 			err := bs.ClearCompletedQueries(
 				ctx,

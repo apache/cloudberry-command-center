@@ -97,6 +97,12 @@ type (
 		LongRunningGPMetrics *pbc.GPMetrics
 		QueryGPMetrics       *pbc.GPMetrics
 		AggregatedMetrics    *pbc.AggregatedMetrics
+
+		// LoginUser is the user who logged in to the session, as listed in
+		// pg_stat_activity. It is empty until the session is listed, and for
+		// processes without a user. Access checks use it and not
+		// GpStatInfo.Usename, which query events can change.
+		LoginUser string
 	}
 
 	SessionInfo struct {
@@ -121,6 +127,7 @@ type (
 		sessMap       SessionMapT
 		rqStorage     *storage.RunningQueriesStorage
 		procfsStorage *storage.ProcfsStorage
+		notes         sessionNotes
 	}
 )
 
@@ -140,6 +147,7 @@ func NewSessionsStorage(l *zap.SugaredLogger, rqStorage *storage.RunningQueriesS
 		l:             l,
 		rqStorage:     rqStorage,
 		procfsStorage: procfsStorage,
+		notes:         sessionNotes{bySession: make(map[int]*sessionNote)},
 	}
 }
 
@@ -211,6 +219,18 @@ func (rq *RunningQueriesInfo) EndCurrentQuery(ccnt int32, level int) {
 	for newLevel = level - 1; newLevel > 0 && rq.Ccnts[newLevel] == -1; newLevel-- {
 	}
 	rq.Ccnts = rq.Ccnts[:newLevel+1]
+}
+
+// hasCaller reports whether a query at this level runs inside another reported
+// query. The collector does not report utility statements, so a query in a DO
+// block has a level above 0 but no caller.
+func (rq *RunningQueriesInfo) hasCaller(level int) bool {
+	for i := 0; i < level && i < len(rq.Ccnts); i++ {
+		if rq.Ccnts[i] != -1 {
+			return true
+		}
+	}
+	return false
 }
 
 func (rq *RunningQueriesInfo) GetCurrentQuery() int32 {
@@ -321,6 +341,16 @@ func NotSystemSession(sessInfo *SessionInfo) bool {
 		return false
 	}
 	return true
+}
+
+// loginUser returns the name of the session's user, or "" for a process that
+// has none. The listing query names such a process "system", which can also be
+// the name of a real user, so the name alone is not enough.
+func loginUser(info *GpStatActivity) string {
+	if info == nil || info.UsesysID == 0 {
+		return ""
+	}
+	return info.Usename
 }
 
 func getRunningQKey(key *storage.QueryKey) *pbc.QueryKey {
@@ -667,6 +697,20 @@ func (s *SessionsStorage) RecalculateProcfsUsage() error {
 	return nil
 }
 
+// lastQueryOfOther reports whether the session's last query is recorded for a
+// user other than user. It is not when the new session has already sent a query.
+func (s *SessionsStorage) lastQueryOfOther(key SessionKey, data *SessionData, user string) bool {
+	if data.LastQuery == 0 {
+		return false
+	}
+	query, err := s.rqStorage.GetQueryInfo(storage.QueryKey{Ssid: int32(key.SessID), Ccnt: data.LastQuery}, 0)
+	if err != nil {
+		return false
+	}
+	recorded := query.GetQueryStat().GetQueryInfo().GetUserName()
+	return recorded != "" && recorded != user
+}
+
 func (s *SessionsStorage) RefreshSessionList(newList []*GpStatActivity, clearDeletedSessions bool) error {
 	s.l.Debug("Refreshing session list")
 	refreshedSessID := make(map[SessionKey]bool, 0)
@@ -700,6 +744,19 @@ func (s *SessionsStorage) RefreshSessionList(newList []*GpStatActivity, clearDel
 		if okS {
 			valS.SessionLock.Lock()
 			valS.SessionData.GpStatInfo = valN
+			if old := valS.SessionData.LoginUser; old != "" && old != loginUser(valN) {
+				// The database was restarted and gave the session ID to
+				// another user. The totals belong to the old session.
+				valS.SessionData.TotalGPMetrics = &pbc.GPMetrics{}
+				valS.SessionData.LongRunningGPMetrics = &pbc.GPMetrics{}
+				valS.SessionData.QueryGPMetrics = &pbc.GPMetrics{}
+				valS.SessionData.AggregatedMetrics = &pbc.AggregatedMetrics{}
+				if s.lastQueryOfOther(sKey, &valS.SessionData, loginUser(valN)) {
+					valS.SessionData.RunningQueries = NewRunningQueriesInfo()
+					valS.SessionData.LastQuery = 0
+				}
+			}
+			valS.SessionData.LoginUser = loginUser(valN)
 			valS.SessionLock.Unlock()
 		} else {
 			newSessI := SessionInfo{
@@ -710,6 +767,7 @@ func (s *SessionsStorage) RefreshSessionList(newList []*GpStatActivity, clearDel
 					LongRunningGPMetrics: &pbc.GPMetrics{},
 					QueryGPMetrics:       &pbc.GPMetrics{},
 					AggregatedMetrics:    &pbc.AggregatedMetrics{},
+					LoginUser:            loginUser(valN),
 				},
 				RefCounter: 0,
 			}
@@ -871,6 +929,8 @@ func (s *SessionsStorage) UpdateSessionQuery(
 	if valS != nil {
 		valS.SessionLock.Lock()
 		defer valS.SessionLock.Unlock()
+
+		s.noteQuery(qKey, qStatus, newQuery && valS.SessionData.RunningQueries.hasCaller(level), level <= 0)
 
 		// register last running query
 		valS.SessionData.LastQuery = qKey.Ccnt

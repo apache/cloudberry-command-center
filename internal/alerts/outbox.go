@@ -140,7 +140,15 @@ type channel struct {
 	inFlight      map[string]struct{}
 }
 
+// takesAlerts is false for an email channel that is only for reports.
+func (c *channel) takesAlerts() bool {
+	return c.cfg.Type != config.NotificationEmail || len(c.cfg.To) > 0
+}
+
 func (c *channel) matches(alert *Alert) bool {
+	if !c.takesAlerts() {
+		return false
+	}
 	if c.cfg.MinSeverity == "critical" && alert.Severity != "critical" {
 		return false
 	}
@@ -204,11 +212,11 @@ func (s *Service) ConfigureNotifications(clusterID string, lookupEnv func(string
 // alerts that are no longer active.
 func (s *Service) pruneNotifyStateLocked() {
 	for name, events := range s.notify.Outbox {
-		if s.channelLocked(name) != nil {
+		if c := s.channelLocked(name); c != nil && c.takesAlerts() {
 			continue
 		}
 		if len(events) > 0 {
-			s.logger.Warnf("alerts: discarding %d undelivered notifications of removed channel %q", len(events), name)
+			s.logger.Warnf("alerts: discarding %d undelivered notifications of channel %q, which is removed or only for reports", len(events), name)
 		}
 		delete(s.notify.Outbox, name)
 	}
@@ -223,7 +231,7 @@ func (s *Service) pruneNotifyStateLocked() {
 	}
 	for id, records := range s.notify.Notified {
 		for name := range records {
-			if s.channelLocked(name) == nil {
+			if c := s.channelLocked(name); c == nil || !c.takesAlerts() {
 				delete(records, name)
 			}
 		}
@@ -588,11 +596,11 @@ func (s *Service) TestNotification(ctx context.Context, name string) error {
 	return err
 }
 
-// HasChannels reports whether any notification channel is configured.
-func (s *Service) HasChannels() bool {
+// HasAlertChannels reports whether any notification channel takes alerts.
+func (s *Service) HasAlertChannels() bool {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	return len(s.channels) > 0
+	return slices.ContainsFunc(s.channels, (*channel).takesAlerts)
 }
 
 // OutageReported reports whether a coordinator_unreachable alert is active and

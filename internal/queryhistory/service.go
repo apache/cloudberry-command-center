@@ -61,7 +61,8 @@ const (
 // the enabled ClickHouse writer target. A nil Service means no archive target
 // is configured.
 type Service struct {
-	cfg config.ClickhouseConfig
+	cfg       config.ClickhouseConfig
+	clusterID string
 
 	// mu guards conn and table. The ClickHouse driver keeps its own pool and
 	// is safe for concurrent use, so one client serves all requests.
@@ -85,7 +86,7 @@ func NewService(cfg *config.Config) *Service {
 		target := &cfg.Writers.Targets[i]
 		if target.Enabled && target.Type == "clickhouse" {
 			chCfg := target.ClickhouseConfig()
-			return &Service{cfg: chCfg}
+			return &Service{cfg: chCfg, clusterID: cfg.ClusterID}
 		}
 	}
 	return nil
@@ -111,25 +112,35 @@ type SearchParams struct {
 	MinDiskWriteBytes  *uint64
 	MinPlanCost        *float64
 	ShowSystem         bool
-	Page               int
-	PageSize           int
+	// Owner limits the result to one user of this cluster, compared exactly.
+	// User is then ignored: it matches a part of the name.
+	Owner string
+	// Scope is an extra condition with its arguments, see usage.HistoryScope.
+	// It has its own time range.
+	Scope     string
+	ScopeArgs []any
+	Page      int
+	PageSize  int
 }
 
 // QuerySummary is one row in the historical query list. QueryID and PlanID are
 // strings because ClickHouse stores them as UInt64 and JavaScript cannot
 // safely represent all 64-bit integers.
 type QuerySummary struct {
-	ClusterID            string    `json:"clusterId" ch:"cluster_id"`
-	Hostname             string    `json:"hostname" ch:"hostname"`
-	SessID               uint64    `json:"ssid" ch:"sess_id"`
-	TmID                 uint64    `json:"tmId" ch:"tm_id"`
-	Ccnt                 uint64    `json:"ccnt" ch:"ccnt"`
-	QueryID              string    `json:"queryId" ch:"query_id"`
-	PlanID               string    `json:"planId" ch:"plan_id"`
-	UserName             string    `json:"user" ch:"user_name"`
-	DatabaseName         string    `json:"database" ch:"database_name"`
-	RsgName              string    `json:"rsgName" ch:"rsgname"`
-	StatKind             string    `json:"statKind" ch:"stat_kind"`
+	ClusterID    string `json:"clusterId" ch:"cluster_id"`
+	Hostname     string `json:"hostname" ch:"hostname"`
+	SessID       uint64 `json:"ssid" ch:"sess_id"`
+	TmID         uint64 `json:"tmId" ch:"tm_id"`
+	Ccnt         uint64 `json:"ccnt" ch:"ccnt"`
+	QueryID      string `json:"queryId" ch:"query_id"`
+	PlanID       string `json:"planId" ch:"plan_id"`
+	UserName     string `json:"user" ch:"user_name"`
+	DatabaseName string `json:"database" ch:"database_name"`
+	RsgName      string `json:"rsgName" ch:"rsgname"`
+	StatKind     string `json:"statKind" ch:"stat_kind"`
+	// AggKey tells aggregated rows apart that differ only in resource group or
+	// application.
+	AggKey               string    `json:"aggKey" ch:"agg_key"`
 	QueryStatus          string    `json:"queryStatus" ch:"query_status"`
 	StartTime            time.Time `json:"startTime" ch:"start_time"`
 	EndTime              time.Time `json:"endTime" ch:"end_time"`
@@ -195,10 +206,9 @@ type DetailParams struct {
 	QueryID     string
 	PlanID      string
 	StatKind    string
-}
-
-type tableExistsRow struct {
-	Count uint64 `ch:"c"`
+	AggKey      string
+	// Owner limits the lookup to one user, as in SearchParams.
+	Owner string
 }
 
 type countRow struct {
@@ -218,6 +228,7 @@ const summarySelectColumns = `
   database_name,
   ifNull(rsgname, '') AS rsgname,
   ifNull(stat_kind, '') AS stat_kind,
+  toString(agg_key) AS agg_key,
   ifNull(query_status, '') AS query_status,
   ifNull(start_time, collect_time) AS start_time,
   ifNull(end_time, collect_time) AS end_time,
@@ -280,7 +291,7 @@ func (s *Service) connect(ctx context.Context) (driver.Conn, string, error) {
 	}
 	final := s.table == s.cfg.Database+".statements"
 	if s.table == "" || (!final && time.Since(s.tableTime) > tableRecheckInterval) {
-		table, err := s.statementsTable(ctx, s.conn)
+		table, err := clickhouse.StatementsTable(ctx, s.conn, s.cfg.Database)
 		if err != nil {
 			return nil, "", fmt.Errorf("resolve statements table: %w", err)
 		}
@@ -307,24 +318,11 @@ func (s *Service) Close() error {
 	return err
 }
 
-// statementsTable returns the distributed statements table when the archive was
-// deployed with the replicated/clustered schema; otherwise it returns the
-// standalone statements_part table.
-func (s *Service) statementsTable(ctx context.Context, conn driver.Conn) (string, error) {
-	var rows []tableExistsRow
-	err := conn.Select(ctx, &rows,
-		"SELECT count() AS c FROM system.tables WHERE database = ? AND name = 'statements'",
-		s.cfg.Database)
-	if err != nil {
-		return "", err
-	}
-	if len(rows) > 0 && rows[0].Count > 0 {
-		return s.cfg.Database + ".statements", nil
-	}
-	return s.cfg.Database + ".statements_part", nil
-}
-
-func buildWhere(p SearchParams) (string, []any) {
+// buildWhere returns the conditions for p. Only a request with an owner is
+// limited to this cluster: clusters can share an archive, and the same name is
+// another user there. Other requests keep the rows of every cluster, also those
+// written before cluster_id was changed.
+func (s *Service) buildWhere(p SearchParams) (string, []any) {
 	clauses := make([]string, 0, 10)
 	args := make([]any, 0, 10)
 
@@ -336,7 +334,10 @@ func buildWhere(p SearchParams) (string, []any) {
 		clauses = append(clauses, "ifNull(start_time, collect_time) <= ?")
 		args = append(args, p.To)
 	}
-	if p.User != "" {
+	if p.Owner != "" {
+		clauses = append(clauses, "cluster_id = ?", "user_name = ?")
+		args = append(args, s.clusterID, p.Owner)
+	} else if p.User != "" {
 		clauses = append(clauses, "positionCaseInsensitive(user_name, ?) > 0")
 		args = append(args, p.User)
 	}
@@ -393,6 +394,10 @@ func buildWhere(p SearchParams) (string, []any) {
 	if !p.ShowSystem {
 		clauses = append(clauses, systemUserFilter)
 	}
+	if p.Scope != "" {
+		clauses = append(clauses, p.Scope)
+		args = append(args, p.ScopeArgs...)
+	}
 
 	if len(clauses) == 0 {
 		return "", args
@@ -412,10 +417,20 @@ func normalizeSearchParams(p SearchParams, now time.Time) SearchParams {
 	if p.PageSize > maxPageSize {
 		p.PageSize = maxPageSize
 	}
-	if p.From.IsZero() && p.To.IsZero() {
+	if p.From.IsZero() && p.To.IsZero() && p.Scope == "" {
 		p.From = now.Add(-defaultSearchWindow)
 	}
 	return p
+}
+
+// source returns the FROM operand. FINAL counts a row once that was written
+// twice. It is slow, so only the rows behind a usage number, which must agree
+// with that number, use it.
+func source(table string, p SearchParams) string {
+	if p.Scope != "" {
+		return table + " FINAL"
+	}
+	return table
 }
 
 const orderNewestFirst = " ORDER BY ifNull(start_time, collect_time) DESC, collect_time DESC, sess_id DESC, ccnt DESC"
@@ -429,11 +444,11 @@ func (s *Service) Search(ctx context.Context, p SearchParams) (*SearchResult, er
 	if err != nil {
 		return nil, err
 	}
-	where, args := buildWhere(p)
+	where, args := s.buildWhere(p)
 
 	var countRows []countRow
 	if err := conn.Select(ctx, &countRows,
-		fmt.Sprintf("SELECT count() AS total FROM %s %s", table, where), args...); err != nil {
+		fmt.Sprintf("SELECT count() AS total FROM %s %s", source(table, p), where), args...); err != nil {
 		return nil, fmt.Errorf("count statements: %w", err)
 	}
 	total := uint64(0)
@@ -447,7 +462,7 @@ func (s *Service) Search(ctx context.Context, p SearchParams) (*SearchResult, er
 	}
 
 	query := fmt.Sprintf("SELECT %s FROM %s %s%s LIMIT ? OFFSET ?",
-		summarySelectColumns, table, where, orderNewestFirst)
+		summarySelectColumns, source(table, p), where, orderNewestFirst)
 	listArgs := make([]any, 0, len(args)+2)
 	listArgs = append(listArgs, args...)
 	listArgs = append(listArgs, pageSize, (page-1)*pageSize)
@@ -465,12 +480,7 @@ func (s *Service) Detail(ctx context.Context, p DetailParams) (*QueryDetail, err
 		return nil, err
 	}
 
-	where := `WHERE sess_id = ? AND tm_id = ? AND ccnt = ? AND collect_time = ? AND toString(query_id) = ? AND toString(plan_id) = ?`
-	args := []any{p.SessID, p.TmID, p.Ccnt, p.CollectTime, p.QueryID, p.PlanID}
-	if p.StatKind != "" {
-		where += " AND ifNull(stat_kind, '') = ?"
-		args = append(args, p.StatKind)
-	}
+	where, args := s.buildDetailWhere(p)
 	query := fmt.Sprintf("SELECT %s, %s FROM %s %s LIMIT 1", summarySelectColumns, detailSelectColumns, table, where)
 	rows := make([]QueryDetail, 0, 1)
 	if err := conn.Select(ctx, &rows, query, args...); err != nil {
@@ -480,4 +490,22 @@ func (s *Service) Detail(ctx context.Context, p DetailParams) (*QueryDetail, err
 		return nil, ErrNotFound
 	}
 	return &rows[0], nil
+}
+
+func (s *Service) buildDetailWhere(p DetailParams) (string, []any) {
+	where := `WHERE sess_id = ? AND tm_id = ? AND ccnt = ? AND collect_time = ? AND toString(query_id) = ? AND toString(plan_id) = ?`
+	args := []any{p.SessID, p.TmID, p.Ccnt, p.CollectTime, p.QueryID, p.PlanID}
+	if p.StatKind != "" {
+		where += " AND ifNull(stat_kind, '') = ?"
+		args = append(args, p.StatKind)
+	}
+	if p.AggKey != "" {
+		where += " AND toString(agg_key) = ?"
+		args = append(args, p.AggKey)
+	}
+	if p.Owner != "" {
+		where += " AND cluster_id = ? AND user_name = ?"
+		args = append(args, s.clusterID, p.Owner)
+	}
+	return where, args
 }

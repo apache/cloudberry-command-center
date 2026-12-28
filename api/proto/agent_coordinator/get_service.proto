@@ -143,6 +143,8 @@ message GetGPHostRunningQueriesResponse {
 }
 
 message GetTotalSessionsReq {
+    // Count only sessions of this user, compared exactly. Empty means all.
+    string owner = 1;
 }
 
 message GetGPQueriesReq {
@@ -155,6 +157,10 @@ message GetGPQueriesReq {
     bool running_only                               =  5;
     // Extra conditions, all of which must hold. Applied before pagination.
     RunningQueryFilter running_filter               =  6;
+    // Return only data of this user, compared exactly. A SESSION_FILTER_USER
+    // filter is then ignored and the blocking session is hidden. Empty means
+    // all users. The caller chooses the value: this is not access control.
+    string owner                                    =  7;
 }
 
 enum QueryActivity
@@ -204,6 +210,10 @@ message GetGPSessionsReq {
     string page_token                               =  5;
     bool hide_empty_queries                         =  6;
     RunningQueryType show_query_type                =  7;
+    // Return only data of this user, compared exactly. A SESSION_FILTER_USER
+    // filter is then ignored and the blocking session is hidden. Empty means
+    // all users. The caller chooses the value: this is not access control.
+    string owner                                    =  8;
 }
 
 message GetGPSessionsResponse {
@@ -213,6 +223,8 @@ message GetGPSessionsResponse {
 
 message GetGPQueryReq {
     QueryKey query_key  = 1;
+    // When set, a query of another user gives an empty response.
+    string owner        = 2;
 }
 
 message GetGPQueryResponse {
@@ -221,6 +233,9 @@ message GetGPQueryResponse {
 
 message GetGPSessionReq {
     SessionKey session_key  = 1;
+    // When set, a session of another user gives an empty response, as if it
+    // did not exist.
+    string owner            = 2;
 }
 
 message GetGPSessionResponse {
@@ -265,6 +280,24 @@ message QueryStat {
     int64 slices                                    = 19; // the number of registered slices for a query
     Skew skew                                       = 20; // calculated query skew
     DataQuality data_quality                        = 21;
+    UsageStat usage                                 = 22;
+}
+
+// UsageStat holds the numbers of the usage report for one query, or their sums
+// for aggregated queries. A query that runs inside another reported query (for
+// example in a function) is not a statement of its own. The coordinator work of
+// such a query is left out, because the calling query already contains it.
+message UsageStat {
+    optional string application_name = 1; // not set when it is not known
+    uint64 statements                = 2;
+    double run_seconds               = 3; // from start to end, statements only
+    double queue_seconds             = 4; // as seen in pg_stat_activity, so short waits are missed
+    uint64 errors                    = 5;
+    uint64 canceled                  = 6;
+    double cpu_seconds               = 7; // user and kernel time on all hosts
+    uint64 read_bytes                = 8;
+    uint64 write_bytes               = 9;
+    uint64 spill_bytes               = 10;
 }
 
 message QueryStatWrite {
@@ -287,6 +320,10 @@ message QueryStatWrite {
     string session_state                            = 17;
     string message                                  = 18;
     int64 slices                                    = 19; // the number of registered slices for a query
+    UsageStat usage                                 = 20;
+    // Tells apart aggregated rows that differ only in resource group or
+    // application. 0 for single queries.
+    uint64 agg_key                                  = 21;
 }
 
 message SegmentMetrics {

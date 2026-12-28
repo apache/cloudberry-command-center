@@ -18,6 +18,7 @@ package queryhistory
 
 import (
 	"regexp"
+	"strings"
 	"testing"
 	"time"
 
@@ -27,11 +28,14 @@ import (
 	"github.com/apache/cloudberry-command-center/internal/config"
 )
 
+var testService = &Service{clusterID: "east"}
+
 func TestNewService(t *testing.T) {
 	cfg, err := config.DefaultConfig()
 	require.NoError(t, err)
 	assert.Nil(t, NewService(cfg))
 
+	cfg.ClusterID = "east"
 	cfg.Writers.Targets = append(cfg.Writers.Targets, config.WriterTarget{
 		Type:     "clickhouse",
 		Enabled:  true,
@@ -41,6 +45,7 @@ func TestNewService(t *testing.T) {
 	service := NewService(cfg)
 	require.NotNil(t, service)
 	assert.Equal(t, "clickhouse:9000", service.cfg.Addrs[0])
+	assert.Equal(t, "east", service.clusterID)
 }
 
 func TestBuildWhereIncludesFilters(t *testing.T) {
@@ -57,7 +62,7 @@ func TestBuildWhereIncludesFilters(t *testing.T) {
 		MinDurationSeconds: &min,
 		MaxDurationSeconds: &max,
 	}
-	where, args := buildWhere(p)
+	where, args := testService.buildWhere(p)
 	assert.Contains(t, where, "start_time")
 	assert.Contains(t, where, "positionCaseInsensitive(user_name")
 	assert.Contains(t, where, "positionCaseInsensitive(database_name")
@@ -66,11 +71,11 @@ func TestBuildWhereIncludesFilters(t *testing.T) {
 	assert.Contains(t, where, "positionCaseInsensitive(ifNull(query_text")
 	assert.Len(t, args, 9)
 
-	where, args = buildWhere(SearchParams{})
+	where, args = testService.buildWhere(SearchParams{})
 	assert.Contains(t, where, "user_name NOT IN")
 	assert.Empty(t, args)
 
-	where, _ = buildWhere(SearchParams{ShowSystem: true})
+	where, _ = testService.buildWhere(SearchParams{ShowSystem: true})
 	assert.Empty(t, where)
 }
 
@@ -78,7 +83,7 @@ func TestBuildWhereBindsResourceFilters(t *testing.T) {
 	seconds, cost := 2.5, 1000.0
 	peak, spill, read, write := uint64(1), uint64(2), uint64(3), uint64(4)
 	group := "etl' OR 1=1 --"
-	where, args := buildWhere(SearchParams{
+	where, args := testService.buildWhere(SearchParams{
 		ResourceGroup:     group,
 		MinCPUSeconds:     &seconds,
 		MinPeakMemoryKB:   &peak,
@@ -100,7 +105,7 @@ func TestBuildWhereBindsResourceFilters(t *testing.T) {
 
 	// A zero is a real bound for the caller, not "no filter".
 	zero := uint64(0)
-	_, args = buildWhere(SearchParams{MinSpillBytes: &zero})
+	_, args = testService.buildWhere(SearchParams{MinSpillBytes: &zero})
 	assert.Len(t, args, 1)
 }
 
@@ -129,4 +134,26 @@ func TestNormalizeSearchParams(t *testing.T) {
 	assert.True(t, p.From.IsZero(), "an explicit bound turns off the default window")
 	assert.Equal(t, to, p.To)
 	assert.Equal(t, defaultPageSize, p.PageSize)
+}
+
+func TestOwnerIsExactInThisClusterAndReplacesTheUserFilter(t *testing.T) {
+	where, args := testService.buildWhere(SearchParams{Owner: "Bob", User: "ali", ShowSystem: true})
+	assert.Equal(t, "WHERE cluster_id = ? AND user_name = ?", where)
+	assert.Equal(t, []any{"east", "Bob"}, args)
+
+	params := DetailParams{SessID: 1, StatKind: "x"}
+	where, args = testService.buildDetailWhere(params)
+	assert.NotContains(t, where, "user_name")
+	assert.NotContains(t, where, "cluster_id", "others see every cluster in the archive")
+	assert.Len(t, args, 7)
+	params.Owner = "Bob"
+	where, args = testService.buildDetailWhere(params)
+	assert.Contains(t, where, " AND cluster_id = ? AND user_name = ?")
+	assert.Equal(t, []any{"east", "Bob"}, args[7:])
+	assert.Equal(t, len(args), strings.Count(where, "?"))
+}
+
+func TestOnlyUsageRowsAreReadWithFinal(t *testing.T) {
+	assert.Equal(t, "t", source("t", SearchParams{User: "ann"}))
+	assert.Equal(t, "t FINAL", source("t", SearchParams{Scope: "user_name = ?"}))
 }

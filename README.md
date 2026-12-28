@@ -10,6 +10,7 @@
 - Provides an HTTP CSV export API mirroring the gRPC GetGPInfo service for easy scripting and spreadsheet integration.
 - Optionally archives telemetry (sessions, statements, segments) to **ClickHouse** via native batch inserts, running as a fan-out target alongside the file archive writer.
 - **Web UI** — a browser-based Command Center for monitoring sessions, queries, cluster health, and managing resources (terminate sessions/queries, move queries between resource groups).
+- **Usage reports** — CPU time, queries, queue time, spill and disk use per role, role group, database, resource group or application, also sent by e-mail on a schedule. Needs the ClickHouse archive.
 
 ## Documentation
 
@@ -189,15 +190,51 @@ auth:
   session_ttl: 12h
   admin_roles: [gpadmin]
   operator_roles: [cc_operator]
+  default_role: basic   # basic | self
+  basic_roles: []       # only used with default_role: self
   audit_log_file: /opt/cc/audit.log
   audit_log_limit: 1000
 ```
 
 Role mapping:
 
-- **basic** — read-only monitoring APIs.
+- **self** — only the user's own queries, sessions and history, and cancelling the user's own queries.
+- **basic** — read-only monitoring of the whole cluster, with the SQL text of every user, and cancelling the user's own queries.
 - **operator** — basic plus management actions (terminate session/query, move query to resource group).
 - **admin** — operator plus the Audit Log view. Superusers and members of `admin_roles` are admins.
+
+#### Users who must not see each other's SQL
+
+By default every database role that can log in gets `basic`, and so sees the SQL
+text of all users, which can contain personal data or secrets. We recommend
+`default_role: self` where users should not see each other's SQL:
+
+```yaml
+auth:
+  default_role: self
+  basic_roles: [cc_viewers]   # members still get basic
+```
+
+- The server applies the limit; the UI only hides what would be denied. An object of
+  another user gives the same 404 as a missing one, and the user name has to match
+  exactly. A blocked query says only that another session blocks it.
+- `self` cannot use the cluster pages, alerts, settings, the SQL editor
+  (`sql_editor.allowed_roles` cannot change that), the CSV service or session
+  termination.
+- The owner of a live session is the user who logged in to it. The owner of an archived
+  query is the user recorded with it. When an administrator runs a query under
+  `SET SESSION AUTHORIZATION bob`, the archived query is one of bob's.
+  The archive knows only the name: a new role with the name of a dropped one sees its history.
+- `self` sees only archived queries with the configured `cluster_id`. Give each cluster that
+  writes to the same ClickHouse database its own `cluster_id`. After a change of
+  `cluster_id`, `self` no longer sees the older queries; the other roles still do.
+- A new session shows up for `self` after the next read of `pg_stat_activity`.
+- `default_role: self` needs `auth.enabled: true`; Command Center does not start
+  otherwise.
+- The limit is only for the Web UI, its JSON API and the CSV service. The gRPC API uses
+  mTLS between services and knows no end user, so anyone who can call it sees and
+  cancels everything. The metrics and pprof address
+  (`app.instrumentation.addr`) has no login either. Do not open these ports to users.
 
 Management actions and login/logout are written to the Audit Log page with user,
 role, target, outcome, HTTP status and client IP. When `session_secret` is empty,
@@ -243,7 +280,7 @@ with `~/.pgpass` and `coordinator_connection.password`.
 
 The **Admin → Users & Roles** page lists non-system database roles and the UI
 permission each role would receive: superuser and `admin_roles` members are Admin,
-`operator_roles` members are Operator, and all other login roles are Basic. It
+`operator_roles` members are Operator, and all other login roles get `default_role`. It
 uses PostgreSQL role membership (`pg_has_role`) and is read-only; manage role
 membership in the database or change the configured role lists and restart.
 
@@ -290,7 +327,8 @@ Certificates are loaded at startup; rotate them by replacing the files and
 restarting the processes. `grpc_listen_address` restricts the gRPC listener to
 a specific interface, for example `127.0.0.1` or `::1`.
 
-gRPC authentication is transport-level mTLS, not per-user RBAC.
+gRPC authentication is transport-level mTLS, not per-user RBAC: the UI roles, `self`
+included, do not limit a gRPC client.
 
 ### CSV API authentication and TLS
 
@@ -299,6 +337,7 @@ The CSV listener is loopback-only by default (`csv_listen_address: "::1"`). When
 UI. Log in through `POST /api/auth/login` with a database role and reuse the
 `cc_session` cookie, or send the token as `Authorization: Bearer <token>`. A
 `basic` (read-only) role is enough because every CSV endpoint is a read-only GET.
+The `self` role gets HTTP 403: CSV endpoints return data of all users.
 
 ```yaml
 csv_listen_address: 0.0.0.0   # default "::1"; expose only when needed
@@ -452,6 +491,7 @@ alerts:
         password_env: CC_SMTP_PASSWORD
         from: "cc@example.com"
         to: ["dba@example.com"]
+        report_to: ["finance@example.com"] # optional; may only get scheduled usage reports
 ```
 
 **Secrets.** The webhook URL, the token and the SMTP credentials are read only from
@@ -643,6 +683,68 @@ sessions unless the rule sets `include_superusers: true`. Every enforced action
 (success or failure) is written to the admin Audit Log as user
 `workload-rule:<id>`. The first slice does not include CPU/memory/planner-cost
 conditions, query-tag scope, or editing rules in the UI.
+
+### Usage reports
+
+The **Workload → Usage** page shows who used the cluster: CPU time, queries, run time,
+queue time, spill, disk read and write, failed and canceled queries for a time range,
+grouped by role, role group, database, resource group or application, with the change
+to the previous period of the same length. Every row links to its queries in Query
+History. The numbers come from the ClickHouse archive of this cluster, so the page
+needs `clickhouse.enabled`, an enabled ClickHouse writer target and schema version 7
+(run `--migrate-only` before you start a new version). Everybody but the `self` role sees it.
+
+To charge departments, create one group role per department and grant it to its
+members. The page uses the current membership, including groups in groups:
+
+```sql
+CREATE ROLE finance NOLOGIN;
+GRANT finance TO alice, bob;
+```
+
+A role in two groups counts in both.
+
+What the numbers mean:
+
+- Only finished statements count, in the period in which they ended. Statements inside
+  functions count to the statement that called the function. Long statements that ended
+  in the period count in full, also when they began earlier.
+- CPU time, spill and disk use are sums over the coordinator and all segments. Run time
+  is the sum over the statements, so parallel statements add up.
+- Queue time is read every 2 seconds. Shorter waits, and the application of sessions
+  shorter than that, are often not recorded.
+- Short statements reach the archive in batches. The page says until when a period is complete.
+- Not captured: utility statements, statements that fail while they are planned, and
+  statements that ran while Command Center was down. Rows written before schema version 7
+  have no application and queue time; the page says how many there are.
+
+**Scheduled reports.** On the **Scheduled reports** tab admins define daily, weekly or
+monthly reports. Command Center sends each one as an e-mail with a summary and a CSV
+file, without SQL text. This needs a state file and an e-mail channel:
+
+```yaml
+usage_reports:
+  state_file: /var/lib/cloudberry-command-center/usage_reports.json
+alerts:
+  enabled: true
+  notifications:
+    channels:
+      - name: reports
+        type: email
+        smtp_addr: "smtp.example.com:587"
+        username_env: CC_SMTP_USER
+        password_env: CC_SMTP_PASSWORD
+        from: "cc@example.com"
+        report_to: ["finance@example.com", "head-of-it@example.com"]
+```
+
+- An admin can only choose addresses from `to` and `report_to` of the channel. A channel
+  with only `report_to` gets no alerts.
+- Reports that were due while Command Center was down are sent once after the start, but
+  not those older than 7 days, except the latest one. A temporary failure is tried again. When the
+  connection breaks before the mail server confirms the mail, the result is "Unknown" and
+  the mail is not sent again, because it may have arrived.
+- A standby coordinator has its own state file. Copy the file after a failover to keep the reports.
 
 ### ClickHouse archiving
 
