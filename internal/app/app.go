@@ -48,6 +48,7 @@ import (
 	"github.com/apache/cloudberry-command-center/internal/grpc"
 	"github.com/apache/cloudberry-command-center/internal/httpcsv"
 	"github.com/apache/cloudberry-command-center/internal/httpui"
+	"github.com/apache/cloudberry-command-center/internal/logerrors"
 	"github.com/apache/cloudberry-command-center/internal/metrics"
 	"github.com/apache/cloudberry-command-center/internal/metricshistory"
 	"github.com/apache/cloudberry-command-center/internal/queryhistory"
@@ -78,6 +79,8 @@ type AgentApp struct {
 	alertService         *alerts.Service
 	sqlEditorService     *sqleditor.Service
 	workloadRuleService  *workload.RuleService
+	logErrors            *logerrors.Collector // logs of this host
+	clusterLogErrors     *logerrors.Cluster   // all hosts, on the coordinator
 	filelock             *flock.Flock
 }
 
@@ -372,16 +375,22 @@ func NewApp(
 			return nil, err
 		}
 	}
+	if config.LogErrors.Enabled {
+		agentApp.logErrors = logerrors.NewCollector(config.LogErrors, baseApp.L())
+		if config.Role == "coordinator" {
+			agentApp.clusterLogErrors = logerrors.NewCluster(config.LogErrors.MaxClusterGroups, config.LogErrors.Retention)
+		}
+	}
 	if config.Role == "segment" {
 		agentApp.SetQIServer = &grpc.SetQueryInfoServer{Logger: baseApp.L(), LogWorkAmount: config.SegmentLogWorkAmount, RQStorage: backgroundStorage.RQStorage, SessionsStorage: backgroundStorage.SessionStorage}
 		pb.RegisterSetQueryInfoServer(s, agentApp.SetQIServer)
-		pb.RegisterGetQueryInfoServer(s, &grpc.GetQueryInfoServer{Logger: baseApp.L(), MaxMessageSize: int(config.MaxMessageSize), RQStorage: backgroundStorage.RQStorage})
+		pb.RegisterGetQueryInfoServer(s, &grpc.GetQueryInfoServer{Logger: baseApp.L(), MaxMessageSize: int(config.MaxMessageSize), RQStorage: backgroundStorage.RQStorage, LogErrors: agentApp.logErrors})
 		pb.RegisterAgentControlServer(s, &grpc.AgentControlServer{Logger: baseApp.L(), RQStorage: backgroundStorage.RQStorage})
 	}
 	if config.Role == "coordinator" {
 		agentApp.SetQIServer = &grpc.SetQueryInfoServer{Logger: baseApp.L(), UpdateSessionMetrics: true, RQStorage: backgroundStorage.RQStorage, SessionsStorage: backgroundStorage.SessionStorage}
 		pb.RegisterSetQueryInfoServer(s, agentApp.SetQIServer)
-		pb.RegisterGetQueryInfoServer(s, &grpc.GetQueryInfoServer{Logger: baseApp.L(), MaxMessageSize: int(config.MaxOuterMessageSize), RQStorage: backgroundStorage.RQStorage})
+		pb.RegisterGetQueryInfoServer(s, &grpc.GetQueryInfoServer{Logger: baseApp.L(), MaxMessageSize: int(config.MaxOuterMessageSize), RQStorage: backgroundStorage.RQStorage, LogErrors: agentApp.logErrors})
 		pb.RegisterAgentControlServer(s, &grpc.AgentControlServer{Logger: baseApp.L(), RQStorage: backgroundStorage.RQStorage})
 
 		getCoordinatorInfo := grpc.NewGetCoordinatorInfoServer(config.ClusterID, baseApp.L(), int(config.MaxOuterMessageSize), backgroundStorage, time.Duration(config.ExtensionsCacheTTL*float64(time.Second)), config.ExtendedProcfsStat)
@@ -479,6 +488,7 @@ func (app *AgentApp) RunUIHandler() error {
 	uiServer.SetAlertsService(app.alertService)
 	uiServer.SetSQLEditorService(app.sqlEditorService)
 	uiServer.SetWorkloadRuleService(app.workloadRuleService)
+	uiServer.SetLogErrors(app.clusterLogErrors)
 	uiServer.SetSettingsConfig(app.Config)
 	uiAddr := fmt.Sprintf("[::1]:%d", app.Config.UIPort)
 	app.uiHttp = httpui.NewHTTPServer(uiAddr, uiServer)
@@ -613,6 +623,9 @@ func Run(ctx context.Context, configFile string) error {
 		return err
 	}
 
+	if agentApp.logErrors != nil {
+		go agentApp.logErrors.Run(ctx)
+	}
 	if agentApp.Config.PingPort > 0 {
 		err = agentApp.RunPingHandler(backgroundStorage)
 		if err != nil {
@@ -755,6 +768,9 @@ func Run(ctx context.Context, configFile string) error {
 		defer ctxF()
 		agentApp.RunAlerts(ctxC)
 		agentApp.RunWorkloadRules(ctxC)
+		if agentApp.clusterLogErrors != nil {
+			go coordinator.PullLogErrors(ctxC, logger, cfg, agentApp.clusterLogErrors)
+		}
 		if err = coordinator.InitBG(ctxC, logger, coordinatorSentinel, cfg, backgroundStorage); err != nil {
 			agentApp.awaitOutageNotice(ctxC, agentApp.probeCoordinator)
 			logger.Fatal(err.Error())
