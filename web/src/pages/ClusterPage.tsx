@@ -32,6 +32,7 @@ import {
 } from "../api/client";
 import ErrorAlert from "../components/ErrorAlert";
 import FailoverHistoryTab from "./FailoverHistoryTab";
+import RecoveryTab from "./RecoveryTab";
 
 const { Title, Text } = Typography;
 
@@ -82,7 +83,7 @@ export default function ClusterPage() {
   const [searchParams, setSearchParams] = useSearchParams();
   const tab = searchParams.get("tab");
   const activeTab =
-    tab === "replication" || tab === "xid" || tab === "failover" ? tab : "topology";
+    tab === "recovery" || tab === "replication" || tab === "xid" || tab === "failover" ? tab : "topology";
   const setActiveTab = (key: string) => {
     const next = new URLSearchParams(searchParams);
     next.set("tab", key);
@@ -512,6 +513,7 @@ export default function ClusterPage() {
         items={[
           { key: "topology", label: "Topology", children: topologyTab },
           { key: "replication", label: "Replication", children: replicationTab },
+          { key: "recovery", label: "Recovery", children: <RecoveryTab /> },
           { key: "failover", label: "Failover history", children: <FailoverHistoryTab active={activeTab === "failover"} /> },
           { key: "xid", label: "Transaction ID Age", children: xidTab },
         ]}

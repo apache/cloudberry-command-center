@@ -554,6 +554,7 @@ export default function DashboardFlow({
                     <span className="dashboard-legend-sep">|</span>
                     <span><LegendDot color={colors.textPrimary} /> Primary</span>
                     <span><LegendDot color={colors.mirror} /> Mirror</span>
+                    {(downCount > 0 || notSyncCount > 0) && <Link to="/cluster?tab=recovery">Repair →</Link>}
                   </div>
                   {isLargeCluster && (
                     <div className="dashboard-large-toolbar">
