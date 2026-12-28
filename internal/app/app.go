@@ -381,7 +381,7 @@ func NewApp(
 	if config.Role == "coordinator" {
 		agentApp.SetQIServer = &grpc.SetQueryInfoServer{Logger: baseApp.L(), UpdateSessionMetrics: true, RQStorage: backgroundStorage.RQStorage, SessionsStorage: backgroundStorage.SessionStorage}
 		pb.RegisterSetQueryInfoServer(s, agentApp.SetQIServer)
-		pb.RegisterGetQueryInfoServer(s, &grpc.GetQueryInfoServer{Logger: baseApp.L(), MaxMessageSize: int(config.MaxOuterMessageSize), RQStorage: backgroundStorage.RQStorage})
+		pb.RegisterGetQueryInfoServer(s, &grpc.GetQueryInfoServer{Coordinator: true, Logger: baseApp.L(), MaxMessageSize: int(config.MaxOuterMessageSize), RQStorage: backgroundStorage.RQStorage})
 		pb.RegisterAgentControlServer(s, &grpc.AgentControlServer{Logger: baseApp.L(), RQStorage: backgroundStorage.RQStorage})
 
 		getCoordinatorInfo := grpc.NewGetCoordinatorInfoServer(config.ClusterID, baseApp.L(), int(config.MaxOuterMessageSize), backgroundStorage, time.Duration(config.ExtensionsCacheTTL*float64(time.Second)), config.ExtendedProcfsStat)
