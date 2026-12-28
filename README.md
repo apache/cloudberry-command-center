@@ -189,15 +189,51 @@ auth:
   session_ttl: 12h
   admin_roles: [gpadmin]
   operator_roles: [cc_operator]
+  default_role: basic   # basic | self
+  basic_roles: []       # only used with default_role: self
   audit_log_file: /opt/cc/audit.log
   audit_log_limit: 1000
 ```
 
 Role mapping:
 
-- **basic** — read-only monitoring APIs.
+- **self** — only the user's own queries, sessions and history, and cancelling the user's own queries.
+- **basic** — read-only monitoring of the whole cluster, with the SQL text of every user, and cancelling the user's own queries.
 - **operator** — basic plus management actions (terminate session/query, move query to resource group).
 - **admin** — operator plus the Audit Log view. Superusers and members of `admin_roles` are admins.
+
+#### Users who must not see each other's SQL
+
+By default every database role that can log in gets `basic`, and so sees the SQL
+text of all users, which can contain personal data or secrets. We recommend
+`default_role: self` where users should not see each other's SQL:
+
+```yaml
+auth:
+  default_role: self
+  basic_roles: [cc_viewers]   # members still get basic
+```
+
+- The server applies the limit; the UI only hides what would be denied. An object of
+  another user gives the same 404 as a missing one, and the user name has to match
+  exactly. A blocked query says only that another session blocks it.
+- `self` cannot use the cluster pages, alerts, settings, the SQL editor
+  (`sql_editor.allowed_roles` cannot change that), the CSV service or session
+  termination.
+- The owner of a live session is the user who logged in to it. The owner of an archived
+  query is the user recorded with it. When an administrator runs a query under
+  `SET SESSION AUTHORIZATION bob`, the archived query is one of bob's.
+  The archive knows only the name: a new role with the name of a dropped one sees its history.
+- `self` sees only archived queries with the configured `cluster_id`. Give each cluster that
+  writes to the same ClickHouse database its own `cluster_id`. After a change of
+  `cluster_id`, `self` no longer sees the older queries; the other roles still do.
+- A new session shows up for `self` after the next read of `pg_stat_activity`.
+- `default_role: self` needs `auth.enabled: true`; Command Center does not start
+  otherwise.
+- The limit is only for the Web UI, its JSON API and the CSV service. The gRPC API uses
+  mTLS between services and knows no end user, so anyone who can call it sees and
+  cancels everything. The metrics and pprof address
+  (`app.instrumentation.addr`) has no login either. Do not open these ports to users.
 
 Management actions and login/logout are written to the Audit Log page with user,
 role, target, outcome, HTTP status and client IP. When `session_secret` is empty,
@@ -243,7 +279,7 @@ with `~/.pgpass` and `coordinator_connection.password`.
 
 The **Admin → Users & Roles** page lists non-system database roles and the UI
 permission each role would receive: superuser and `admin_roles` members are Admin,
-`operator_roles` members are Operator, and all other login roles are Basic. It
+`operator_roles` members are Operator, and all other login roles get `default_role`. It
 uses PostgreSQL role membership (`pg_has_role`) and is read-only; manage role
 membership in the database or change the configured role lists and restart.
 
@@ -290,7 +326,8 @@ Certificates are loaded at startup; rotate them by replacing the files and
 restarting the processes. `grpc_listen_address` restricts the gRPC listener to
 a specific interface, for example `127.0.0.1` or `::1`.
 
-gRPC authentication is transport-level mTLS, not per-user RBAC.
+gRPC authentication is transport-level mTLS, not per-user RBAC: the UI roles, `self`
+included, do not limit a gRPC client.
 
 ### CSV API authentication and TLS
 
@@ -299,6 +336,7 @@ The CSV listener is loopback-only by default (`csv_listen_address: "::1"`). When
 UI. Log in through `POST /api/auth/login` with a database role and reuse the
 `cc_session` cookie, or send the token as `Authorization: Bearer <token>`. A
 `basic` (read-only) role is enough because every CSV endpoint is a read-only GET.
+The `self` role gets HTTP 403: CSV endpoints return data of all users.
 
 ```yaml
 csv_listen_address: 0.0.0.0   # default "::1"; expose only when needed
@@ -366,6 +404,11 @@ alerts:
     threshold: 50       # percent of transaction ID (XID or MXID) wraparound limit
   replication_lag:
     threshold: 60       # seconds
+  probe_failed:
+    for: 90s
+  probe_slow:
+    threshold: 5        # seconds
+    for: 90s
 ```
 
 Every built-in rule accepts `enabled`, `severity` (`warning` or `critical`),
@@ -374,7 +417,7 @@ Rule IDs are `coordinator_unreachable`, `segment_down`, `mirror_not_in_sync`, `x
 `replication_lag`, `cluster_unbalanced`, `query_long_running`, `query_spill_large`,
 `blocked_session`, `host_cpu_high`, `host_memory_high`,
 `host_disk_high`, `host_disk_critical`, `connections_high`,
-`query_queued_long`, and `data_collection_error`. Defaults:
+`query_queued_long`, `probe_failed`, `probe_slow`, and `data_collection_error`. Defaults:
 segment/mirror/unbalance rules are critical or warning without a numeric
 threshold; query long-running 3600s, spill 10 GiB, blocked 300s, transaction ID
 (XID or MXID) age 50% of the wraparound limit, replication lag 60s, host CPU/memory
@@ -411,6 +454,11 @@ a restart resolves its alerts.
 `query_queued_long` (warning) covers queries that wait for a resource group or a
 resource queue. The wait is counted from the start of the query, and queries of
 superusers are included.
+
+`probe_failed` and `probe_slow` (warning) look at the last run of each
+[probe query](#probe-queries). With the default `for: 90s` and an interval of one
+minute, two runs in a row must fail before the alert is raised. Both rules are paused
+while the coordinator is unreachable.
 
 If one alert data source fails (for example the XID or replication query), the
 remaining sources are still evaluated, the existing alerts for the unavailable
@@ -554,6 +602,49 @@ format, put a small adapter in between.
 `type` is `fired`, `escalated`, `resolved`, or `test`. A reminder is a `fired` event
 with `"repeat": true` and a new `eventId`. Resolved events have `resolvedAt`.
 
+### Probe queries
+
+Command Center regularly runs small queries to see whether the database answers and how
+fast. The results are on the **Cluster** page in the tab **Probes**. Two probes are
+built in:
+
+- **Connect** opens a new connection and runs `SELECT 1`. The time includes the login.
+- **All segments** reads one row from every primary segment.
+
+```yaml
+probes:
+  enabled: true
+  interval: 1m           # of the built-in probes; at least 10s
+  timeout: 10s           # shorter than the interval
+  custom_sql: false      # lets admins add their own SQL in the UI
+  state_file: /var/lib/cloudberry-command-center/probes.json   # needed for own SQL
+```
+
+With `custom_sql: true` and a `state_file`, admins can add up to 20 probes in the UI, each
+with a database, an interval (30 seconds to 24 hours), a timeout and an optional limit
+for the `probe_slow` alert. Every change is in the audit log with the old and the new
+values.
+
+> **The SQL of a probe runs as the user of `coordinator_connection`**, which is often a
+> superuser. It runs in a read-only transaction, and only one `SELECT`, `WITH`, `VALUES`
+> or `TABLE` statement is accepted. That is no full protection: a function with side
+> effects, such as `pg_terminate_backend` or `pg_read_file`, still works. Set
+> `custom_sql` only when you trust every admin of Command Center with that account.
+> Everyone with the role `basic` or higher sees the SQL and the errors of all probes.
+
+A probe never runs twice at the same time, at most four own probes run in parallel, and
+a run ends after 1,000 rows. The sessions have the `application_name`
+`cloudberry-command-center-probe`. When a query cannot be cancelled, for example because
+a segment host does not answer, the next runs fail until its session is gone; the query
+is not sent again. While the coordinator accepts no connections, only **Connect** goes
+on, and the other probes are recorded as not run. Command Center itself exits about 30
+seconds after it loses the database (see [Alerts](#alerts)), so the history has a gap
+for a longer outage.
+
+The latest 500 results of each probe are in memory. With
+[ClickHouse archiving](#clickhouse-archiving) all results are kept for
+`metrics_retention_days`.
+
 ### SQL Editor
 
 The **Data → SQL Editor** page runs single SQL statements as the configured
@@ -681,8 +772,8 @@ cloudberry-command-center --config-path /etc/cloudberry-command-center --migrate
 tables keep. The default is `0`: leave the TTL the tables already have. New tables start with
 60 days for sessions and 180 days for statements and segments.
 
-The metric history has its own options: `metrics_retention_days` (default 30) for hosts, cluster
-and resource groups, and `filesystem_retention_days` (default 400). `0` leaves the TTL unchanged.
+The metric history has its own options: `metrics_retention_days` (default 30) for hosts, cluster,
+resource groups and probe results, and `filesystem_retention_days` (default 400). `0` leaves the TTL unchanged.
 Use these options instead of changing the TTL by hand, because `--migrate-only` sets it back.
 
 A value above 0 makes `--migrate-only` run `ALTER TABLE ... MODIFY TTL` on tables with a

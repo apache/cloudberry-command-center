@@ -47,6 +47,8 @@ export interface SettingsSecurityInfo {
   sessionTtlSeconds: number;
   adminRoles: string[];
   operatorRoles: string[];
+  defaultRole: string;
+  basicRoles: string[];
   auditLogLimit: number;
   uiTlsEnabled: boolean;
   grpcTlsEnabled: boolean;
@@ -65,6 +67,9 @@ export interface SettingsMonitoringInfo {
   alertHistoryLimit: number;
   alertRuleCount: number;
   enabledAlertRuleCount: number;
+  probesEnabled: boolean;
+  probeIntervalSeconds: number;
+  probeCustomSql: boolean;
   workloadRulesEnabled: boolean;
   workloadRuleEvaluationSeconds: number;
   workloadRuleHistoryLimit: number;

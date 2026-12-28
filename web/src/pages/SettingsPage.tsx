@@ -120,6 +120,10 @@ function SettingsContent({ data }: { data: SettingsResponse }) {
     { label: "Session TTL", value: formatDuration(security.sessionTtlSeconds) },
     { label: "Admin roles", value: <RoleList roles={security.adminRoles} /> },
     { label: "Operator roles", value: <RoleList roles={security.operatorRoles} /> },
+    { label: "Default role", value: security.defaultRole },
+    ...(security.basicRoles.length > 0
+      ? [{ label: "Basic roles", value: <RoleList roles={security.basicRoles} /> }]
+      : []),
     { label: "Audit log buffer", value: `${security.auditLogLimit.toLocaleString()} entries` },
     { label: "UI TLS", value: <EnabledState enabled={security.uiTlsEnabled} /> },
     {
@@ -163,6 +167,17 @@ function SettingsContent({ data }: { data: SettingsResponse }) {
     },
     { label: "Alert evaluation", value: formatDuration(monitoring.alertEvaluationSeconds) },
     { label: "Alert history limit", value: `${monitoring.alertHistoryLimit.toLocaleString()} entries` },
+    {
+      label: "Probe queries",
+      value: (
+        <>
+          <EnabledState enabled={monitoring.probesEnabled} />
+          <span className="settings-inline-note">
+            · every {formatDuration(monitoring.probeIntervalSeconds)} · own SQL {monitoring.probeCustomSql ? "allowed" : "off"}
+          </span>
+        </>
+      ),
+    },
     {
       label: "Workload rules",
       value: (
