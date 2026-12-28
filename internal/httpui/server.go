@@ -37,6 +37,7 @@ import (
 	authn "github.com/apache/cloudberry-command-center/internal/auth"
 	"github.com/apache/cloudberry-command-center/internal/config"
 	ygrpc "github.com/apache/cloudberry-command-center/internal/grpc"
+	"github.com/apache/cloudberry-command-center/internal/metricshistory"
 	"github.com/apache/cloudberry-command-center/internal/queryhistory"
 	"github.com/apache/cloudberry-command-center/internal/recommendations"
 	"github.com/apache/cloudberry-command-center/internal/sqleditor"
@@ -52,6 +53,7 @@ type Server struct {
 	clusterID       string
 	resourceManager func(context.Context) (string, error)
 	history         *queryhistory.Service
+	metricsHistory  metricsHistory
 	// exportHistory opens a history export; nil without an archive. Tests replace it.
 	exportHistory         func(ctx context.Context, p queryhistory.SearchParams, limit int) (*queryhistory.Export, error)
 	recommendationService *recommendations.Service
@@ -105,6 +107,13 @@ func (s *Server) SetHistoryService(history *queryhistory.Service) {
 	s.history = history
 	if history != nil {
 		s.exportHistory = history.Export
+	}
+}
+
+// SetMetricsHistory attaches the optional ClickHouse metric-history reader.
+func (s *Server) SetMetricsHistory(service *metricshistory.Service) {
+	if service != nil {
+		s.metricsHistory = service
 	}
 }
 
