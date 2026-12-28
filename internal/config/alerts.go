@@ -64,6 +64,11 @@ type AlertsConfig struct {
 	HostDiskCritical AlertRuleConfig `config:"host_disk_critical" yaml:"host_disk_critical" json:"hostDiskCritical"`
 	// CoordinatorUnreachable fires when a separate SELECT 1 gets no answer.
 	CoordinatorUnreachable AlertRuleConfig `config:"coordinator_unreachable" yaml:"coordinator_unreachable" json:"coordinatorUnreachable"`
+	// LogPanic and LogErrorBurst watch the last 10 minutes of the server logs.
+	// They need log_errors.enabled. The threshold of LogErrorBurst counts the
+	// ERROR, FATAL and PANIC records of one host.
+	LogPanic      AlertRuleConfig `config:"log_panic" yaml:"log_panic" json:"logPanic"`
+	LogErrorBurst AlertRuleConfig `config:"log_error_burst" yaml:"log_error_burst" json:"logErrorBurst"`
 	// Notifications delivers alert events by webhook and email.
 	Notifications NotificationsConfig `config:"notifications" yaml:"notifications" json:"notifications"`
 }
@@ -90,6 +95,8 @@ func DefaultAlertsConfig() AlertsConfig {
 		HostDiskHigh:           AlertRuleConfig{Enabled: true, Severity: "warning", Threshold: 85, For: 5 * time.Minute},
 		HostDiskCritical:       AlertRuleConfig{Enabled: true, Severity: "critical", Threshold: 95, For: time.Minute},
 		CoordinatorUnreachable: AlertRuleConfig{Enabled: true, Severity: "critical", For: 30 * time.Second},
+		LogPanic:               AlertRuleConfig{Enabled: true, Severity: "critical"},
+		LogErrorBurst:          AlertRuleConfig{Enabled: true, Severity: "warning", Threshold: 100},
 		Notifications:          DefaultNotificationsConfig(),
 	}
 }
@@ -113,6 +120,8 @@ func (cfg AlertsConfig) RulesByID() map[string]AlertRuleConfig {
 		"host_disk_critical":      cfg.HostDiskCritical,
 		"data_collection_error":   cfg.DataCollectionError,
 		"coordinator_unreachable": cfg.CoordinatorUnreachable,
+		"log_panic":               cfg.LogPanic,
+		"log_error_burst":         cfg.LogErrorBurst,
 	}
 }
 

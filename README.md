@@ -8,6 +8,7 @@
 - Aggregates it across Coordinator and Segment hosts.
 - Exposes it over gRPC for real-time and historical use.
 - Provides an HTTP CSV export API mirroring the gRPC GetGPInfo service for easy scripting and spreadsheet integration.
+- Optionally collects errors from the server logs of all hosts and links them to the queries that raised them.
 - Optionally archives telemetry (sessions, statements, segments) to **ClickHouse** via native batch inserts, running as a fan-out target alongside the file archive writer.
 - **Web UI** — a browser-based Command Center for monitoring sessions, queries, cluster health, and managing resources (terminate sessions/queries, move queries between resource groups).
 
@@ -366,6 +367,8 @@ alerts:
     threshold: 50       # percent of transaction ID (XID or MXID) wraparound limit
   replication_lag:
     threshold: 60       # seconds
+  log_error_burst:
+    threshold: 100      # ERROR, FATAL and PANIC records of one host in 10 minutes
 ```
 
 Every built-in rule accepts `enabled`, `severity` (`warning` or `critical`),
@@ -374,7 +377,7 @@ Rule IDs are `coordinator_unreachable`, `segment_down`, `mirror_not_in_sync`, `x
 `replication_lag`, `cluster_unbalanced`, `query_long_running`, `query_spill_large`,
 `blocked_session`, `host_cpu_high`, `host_memory_high`,
 `host_disk_high`, `host_disk_critical`, `connections_high`,
-`query_queued_long`, and `data_collection_error`. Defaults:
+`query_queued_long`, `log_panic`, `log_error_burst`, and `data_collection_error`. Defaults:
 segment/mirror/unbalance rules are critical or warning without a numeric
 threshold; query long-running 3600s, spill 10 GiB, blocked 300s, transaction ID
 (XID or MXID) age 50% of the wraparound limit, replication lag 60s, host CPU/memory
@@ -411,6 +414,15 @@ a restart resolves its alerts.
 `query_queued_long` (warning) covers queries that wait for a resource group or a
 resource queue. The wait is counted from the start of the query, and queries of
 superusers are included.
+
+`log_panic` (critical) and `log_error_burst` (warning) look at the last 10 minutes of
+the [server logs](#errors-from-the-server-logs) and need `log_errors.enabled`.
+`log_panic` raises one alert per host and segment, with the SQLSTATE and the message of
+the latest PANIC. `log_error_burst` counts the ERROR, FATAL and PANIC records of each
+host. Older records that arrive late, for example after a restart, are not counted.
+While `log_errors` is off on the coordinator, both rules are paused. For a host that is
+unreachable, has the collection disabled or cannot read any log, active alerts stay as
+they are until the host reports again.
 
 If one alert data source fails (for example the XID or replication query), the
 remaining sources are still evaluated, the existing alerts for the unavailable
@@ -554,6 +566,59 @@ format, put a small adapter in between.
 `type` is `fired`, `escalated`, `resolved`, or `test`. A reminder is a `fired` event
 with `"repeat": true` and a new `eventId`. Resolved events have `resolvedAt`.
 
+### Errors from the server logs
+
+Command Center can read the CSV logs of the database instances (`gpdb-*.csv`)
+and show the errors in the **Errors** page and, per query, on all segments in
+the query details. Each agent finds the instances that run on its host, follows
+their logs over rotation, and keeps counts plus a few sample messages, not the
+log itself. The coordinator collects them from every host over gRPC.
+
+The feature is off by default, because it reads files that only the database
+owner can read and shows server messages to everyone who can log in to the Web
+UI or reach the gRPC port of an agent. Turn it on in the configuration of the
+coordinator **and** of every segment host:
+
+```yaml
+log_errors:
+  enabled: true
+  min_level: warning        # warning, error, fatal or panic
+  capture_statement: false  # see below
+  interval: 5s              # time between two reads, and between two pulls
+  max_read_bytes: 33554432  # log bytes read per host and interval
+  retention: 24h            # how long errors are kept in memory
+  max_groups: 5000          # per host
+  max_cluster_groups: 50000 # all hosts, on the coordinator
+  max_samples: 3            # distinct messages per group, at most 100
+  state_file: /var/lib/cloudberry-command-center/log_errors_state.json
+```
+
+- Errors of a query are grouped by session, command, segment, severity and
+  SQLSTATE. Records without a query (failed logins, crashes) are server
+  events, grouped by minute.
+- **User data**: statement, detail and context of a record can hold SQL text and
+  row values, so they are left out unless `capture_statement` is true. The
+  message is always kept, and it can quote a single value, for example
+  `invalid input syntax for type integer: "abc"`.
+- **Permissions**: run the agent as the operating system user of the database
+  (`gpadmin`). When a log cannot be read, the page names the host, the instance
+  and the reason.
+- **Restart**: read positions and counts are saved in `state_file` (mode 0600),
+  so a restart neither loses nor repeats errors. The path is relative to the
+  working directory; every agent on a host needs its own. A new agent starts
+  with the newest part of the log.
+- **Limits**: an instance that is more than four times `max_read_bytes` behind
+  skips the oldest part of its log. Skipped bytes are counted and shown. When a
+  group limit is reached, the least severe and oldest groups go first.
+- An agent of an older version is shown as such; everything else keeps working.
+- **Archive**: with a `clickhouse` target in `writers.targets` and schema version 4
+  (run `--migrate-only` first), the coordinator also writes the errors to ClickHouse,
+  with the same fields and under the same `capture_statement` rule. The page then offers
+  ranges longer than `retention`, and the query details find the errors of older queries.
+  The page says whether the errors come from memory or from the archive. While
+  ClickHouse is down, up to 50,000 changed groups wait and are written later. The
+  archive keeps `clickhouse.metrics_retention_days`.
+
 ### SQL Editor
 
 The **Data → SQL Editor** page runs single SQL statements as the configured
@@ -659,11 +724,12 @@ The binary exposes schema-management subcommands (they exit after running, and a
 
 Exit codes: `0` on success, `2` on failure. The `--migrate-only`/`--verify-schema` commands always render the standalone (non-clustered) DDL; the clustered variant is bootstrapped out of band.
 
-The current schema version is **3**. Version 2 added the `plan_json` / `analyze_json` columns to
+The current schema version is **4**. Version 2 added the `plan_json` / `analyze_json` columns to
 `statements_part` and `segments_part` (empty string when the extension sends no payload,
 `NULL` only for rows written before the upgrade). Version 3 adds the metric history of hosts,
 the cluster, file systems and resource groups, which the trend charts use for ranges over 30 minutes.
-Without ClickHouse the charts show the last 30 minutes, kept in memory.
+Without ClickHouse the charts show the last 30 minutes, kept in memory. Version 4 adds the archive
+of the [errors from the server logs](#errors-from-the-server-logs).
 
 Upgrade the agents on the segment hosts too: older agents do not send the CPU, network, disk and
 swap counters, and those charts stay empty for their hosts.
@@ -681,8 +747,8 @@ cloudberry-command-center --config-path /etc/cloudberry-command-center --migrate
 tables keep. The default is `0`: leave the TTL the tables already have. New tables start with
 60 days for sessions and 180 days for statements and segments.
 
-The metric history has its own options: `metrics_retention_days` (default 30) for hosts, cluster
-and resource groups, and `filesystem_retention_days` (default 400). `0` leaves the TTL unchanged.
+The metric history has its own options: `metrics_retention_days` (default 30) for hosts, cluster,
+resource groups and log errors, and `filesystem_retention_days` (default 400). `0` leaves the TTL unchanged.
 Use these options instead of changing the TTL by hand, because `--migrate-only` sets it back.
 
 A value above 0 makes `--migrate-only` run `ALTER TABLE ... MODIFY TTL` on tables with a

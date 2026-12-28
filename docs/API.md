@@ -807,6 +807,7 @@ serialized using `protojson` with camelCase field names and zero-value fields in
 | `GET` | `/api/hosts/running-queries` | Get aggregated host-level statistics for all hosts with running queries. Returns `hosts[]` with `hostName`, `segindex[]`, `activeQueries`, `activeSlices`, `cpuUsage`, `memoryUsage`, `diskUsage`, `spillBytes`, `skew`, `dataQuality`, `avg5`, `diskReads`, `diskWrites`, `totalSessions`. |
 | `GET` | `/api/hosts/{host_name}/running-queries` | Get paginated per-host process/query details. Query params: `page_size` (default 50), `page_token`. Idle session processes are grouped by session ID and returned with `isIdle=true`, parsed `queryKey.ccnt` when available, `dbName`/`queryText` from coordinator query metadata when available, and runtime metrics. |
 | `GET` | `/api/procfs/pid-proc-info` | Get paginated procfs process rows for a query/session. Query params: `ssid` (required), `hostname` or `segindex` (at least one required), optional `ccnt`, optional `slice_id`, `page_size` (default 50), `page_token`. Returns `pidProcData[]` and `nextPageToken`. Default sort is CPU descending. Rows are compact by default; full detailed procfs fields require `extended_procfs_stat: true`. |
+| `GET` | `/api/errors` | Errors from the server logs, see [Errors](#errors-from-the-server-logs). |
 | `GET` | `/api/stats/sessions` | Get session state statistics (counts by state) |
 | `GET` | `/api/extensions` | List installed extensions (optional `database_name` param) plus the `available[]` installable extension catalog. The lists are cached; `refresh=true` reads them again. `readAt` is the time they were read. Each `databases[]` entry may include `error`; if the available catalog fails the response still returns installed data with top-level `availableError`. |
 | `GET` | `/api/extensions/consistency-check` | Compares the installed extensions on the segments with the coordinator, on every request. Per extension: `checkStatus` (`consistent` or `inconsistent`), `versionsByHost` (default version in the extension files, empty if missing) and `problems[]` (`host`, `message`). `hosts[]` lists the compared hosts: the coordinator and the hosts with an acting primary. The standby coordinator, hosts with only mirrors, and shared libraries are not checked. `databaseErrors[]` lists databases that could not be read. |
@@ -836,6 +837,36 @@ Each frame has `cluster.metrics` and `hosts[].metrics`, and `max` with the highe
 frame covers several samples. A metric that is missing is not known; it does not mean 0. CPU values
 are fractions from 0 to 1. `hostReadBytesPerSec` / `hostWriteBytesPerSec` cover all disk I/O of the
 host, `queryReadBytesPerSec` / `queryWriteBytesPerSec` only the query processes.
+
+### Errors from the server logs
+
+`GET /api/errors` returns the groups of log records that the agents collected
+(`log_errors` in the configuration). Every signed-in user can read it, as for
+queries.
+
+Query parameters, all optional: `host`, `segment` (-1 is the coordinator),
+`severity` (`WARNING`, `ERROR`, `FATAL`, `PANIC`), `sqlstate` (a code or its
+first characters, for example `22`), `scope` (`query` or `server`), `ssid`,
+`ccnt`, `from` / `to` (RFC 3339; a group matches when it overlaps the range),
+`sort` (`time`, newest first, or `count`), `page` (from 1) and `page_size`
+(default 20, at most 200).
+
+| Field | Description |
+|-------|-------------|
+| `enabled` | False when `log_errors.enabled` is false on the coordinator. The lists are empty then. |
+| `source` | `memory` or `archive`: where `counts`, `totalGroups` and `groups[]` come from. |
+| `longRange` | `available` is true when there is an archive, otherwise `reason` says what is missing. `memorySeconds` is how far back the memory goes (`log_errors.retention`). |
+| `counts` | Log records per severity. The `severity` filter does not apply here, the others do. |
+| `totalGroups`, `groups[]` | Number of matching groups, and one page of them. A group has `host`, `segindex`, `dbid`, `ssid` and `ccnt` (0 for a server event), `severity`, `sqlstate`, `count`, `firstTime`, `lastTime` and `samples[]`. |
+| `samples[]` | Distinct messages with `time`, `message`, `hint`, `user`, `database`, `remoteHost`, `pid` and `sliceId`. `detail`, `context` and `statement` are present only with `capture_statement`. |
+| `hosts[]` | Reading state of every host: `state` is `ok`, `problem`, `disabled`, `unsupported` (older agent) or `unreachable`. `sources[]` has one entry per instance with `logFile`, `error`, `backlogBytes`, `skippedBytes` and `malformedRecords`. |
+| `droppedGroups` | Groups removed because of `max_cluster_groups`; per host because of `max_groups`. |
+
+The archive in ClickHouse is read when the range starts before what memory holds, and for a
+`ssid` without errors in memory when `from` is missing or memory can be incomplete. It can be
+about 10 seconds behind. A query with some errors in memory is answered from memory, even when
+`max_cluster_groups` removed others. `hosts[]` and `droppedGroups` are always from memory. HTTP 502 means
+that ClickHouse did not answer or has no `log_errors_part` table.
 
 ### Settings Endpoint
 
@@ -888,8 +919,8 @@ key file paths.
     "alertsEnabled": true,
     "alertEvaluationSeconds": 15,
     "alertHistoryLimit": 500,
-    "alertRuleCount": 16,
-    "enabledAlertRuleCount": 16,
+    "alertRuleCount": 18,
+    "enabledAlertRuleCount": 18,
     "workloadRulesEnabled": true,
     "workloadRuleEvaluationSeconds": 15,
     "workloadRuleHistoryLimit": 200,
