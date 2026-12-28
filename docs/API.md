@@ -808,8 +808,8 @@ When `auth.enabled` is true, every route has a lowest role in one table
 | `/api/sessions`, `/api/session/*`, `/api/stats/sessions`, `/api/queries`, `/api/query/*`, `/api/history/*` and the exports | own | yes | yes | yes |
 | `/api/action/terminate-query`, `/api/action/terminate-queries` | own | own | yes | yes |
 | Other read endpoints, `/api/sql/*` (see also `sql_editor.allowed_roles`), `/csv/*` | no | yes | yes | yes |
-| Other `/api/action/*`, `/api/alerts/ack` | no | no | yes | yes |
-| `/api/audit-log`, `/api/roles`, `/api/settings`, `/api/alerts/test-notification` | no | no | no | yes |
+| Other `/api/action/*`, `/api/alerts/ack`, `/api/operations/log` | no | no | yes | yes |
+| `/api/audit-log`, `/api/roles`, `/api/settings`, `/api/alerts/test-notification`, `/api/operations/cancel` | no | no | no | yes |
 
 "Own" means that the server adds the user name to the request:
 
@@ -842,6 +842,10 @@ When `auth.enabled` is true, every route has a lowest role in one table
 | `GET` | `/api/extensions` | List installed extensions (optional `database_name` param) plus the `available[]` installable extension catalog. The lists are cached; `refresh=true` reads them again. `readAt` is the time they were read. Each `databases[]` entry may include `error`; if the available catalog fails the response still returns installed data with top-level `availableError`. |
 | `GET` | `/api/extensions/consistency-check` | Compares the installed extensions on the segments with the coordinator, on every request. Per extension: `checkStatus` (`consistent` or `inconsistent`), `versionsByHost` (default version in the extension files, empty if missing) and `problems[]` (`host`, `message`). `hosts[]` lists the compared hosts: the coordinator and the hosts with an acting primary. The standby coordinator, hosts with only mirrors, and shared libraries are not checked. `databaseErrors[]` lists databases that could not be read. |
 | `GET` | `/api/databases` | List available databases |
+| `GET` | `/api/operations` | Runs of cluster utilities, newest first: `enabled`, `available`, `reason`, `operations[]` (`id`, `kind`, `title`, `target`, `user`, `state`, `started`, `finished`, `steps[]`, `items[]`, `checking`, `message`, `nextSteps[]`). `state` is `running`, `succeeded`, `failed`, `canceled` or `interrupted` (unknown). The commands in `steps[]` are empty below operator. |
+| `GET` | `/api/operations/detail` | One operation. Query param: `id`. |
+| `GET` | `/api/operations/log` | A part of the output: `text`, `offset`, `next`, `size`. Query params: `id`, `offset` (`-1` is the last part). Operator and admin. |
+| `POST` | `/api/operations/cancel` | Asks the running utility of `{id}` to stop. `400` with the reason when that is not safe. Admin only, audited. |
 | `GET` | `/api/settings` | Read-only effective Command Center configuration snapshot. Requires the admin role when authentication is enabled. |
 | `GET` | `/api/metrics/trends` | Host and cluster trends, see [Metric trends](#metric-trends). |
 | `GET` | `/api/cluster/info` | Database identity parsed from the coordinator `SELECT version()` string: `system`, `version`, `postgresVersion`, `build`, `platform`, and the raw `raw` value. |

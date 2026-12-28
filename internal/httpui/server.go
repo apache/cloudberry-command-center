@@ -38,6 +38,7 @@ import (
 	"github.com/apache/cloudberry-command-center/internal/config"
 	ygrpc "github.com/apache/cloudberry-command-center/internal/grpc"
 	"github.com/apache/cloudberry-command-center/internal/metricshistory"
+	"github.com/apache/cloudberry-command-center/internal/operations"
 	"github.com/apache/cloudberry-command-center/internal/queryhistory"
 	"github.com/apache/cloudberry-command-center/internal/recommendations"
 	"github.com/apache/cloudberry-command-center/internal/sqleditor"
@@ -65,6 +66,7 @@ type Server struct {
 	sqlEditor             *sqleditor.Service
 	workloadRules         *workload.RuleService
 	settings              *settingsSnapshot
+	operations            *operations.Service
 	loginLimiter          *loginLimiter
 	// authenticateLogin checks a login password; tests replace it.
 	authenticateLogin func(ctx context.Context, pg config.PGConfig, authConfig config.AuthConfig, username, password string) (*authn.Identity, error)
@@ -179,6 +181,9 @@ func (s *Server) RegisterRoutes(mux routeMux) {
 	handle("/api/config-advisor/os", s.handleGetHostConfigAdvisor)
 	handle("/api/pxf", s.handleGetPXF)
 	handle("/api/backups", s.handleGetBackups)
+	handle("/api/operations", s.handleGetOperations)
+	handle("/api/operations/detail", s.handleGetOperation)
+	handle("/api/operations/log", s.handleGetOperationLog)
 
 	// Authentication and audit (login, me and logout are public).
 	handle("/api/auth/me", s.handleAuthMe)
@@ -196,6 +201,7 @@ func (s *Server) RegisterRoutes(mux routeMux) {
 	action("/api/action/terminate-sessions", "terminate-sessions", s.handleTerminateSessions)
 	action("/api/action/move-query-rsg", "move-query-rsg", s.handleMoveQueryToResourceGroup)
 	action("/api/alerts/ack", "ack-alert", s.handleAckAlert)
+	action("/api/operations/cancel", "cancel-operation", s.handleCancelOperation)
 	action("/api/alerts/test-notification", "test-notification", s.handleTestNotification)
 	handle("/api/sql/meta", s.handleGetSQLMeta)
 	handle("/api/sql/history", s.handleGetSQLHistory)
