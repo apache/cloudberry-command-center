@@ -127,7 +127,7 @@ jobs:
       - name: ClickHouse sink integration tests
         env:
           CLOUDBERRY_COMMAND_CENTER_CH_ADDR: 127.0.0.1:9000
-        run: go test -tags=integration -v -count=1 -timeout=10m ./internal/sink/clickhouse/...
+        run: go test -tags=integration -v -count=1 -p 1 -timeout=10m ./internal/sink/clickhouse/... ./internal/queryhistory/...
 
   cloudberry-integration:
     runs-on: ubuntu-latest

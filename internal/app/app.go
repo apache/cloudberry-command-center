@@ -78,6 +78,8 @@ type AgentApp struct {
 	alertService         *alerts.Service
 	sqlEditorService     *sqleditor.Service
 	workloadRuleService  *workload.RuleService
+	queryHistory         *queryhistory.Service
+	regressions          *queryhistory.RegressionMonitor
 	filelock             *flock.Flock
 }
 
@@ -379,6 +381,8 @@ func NewApp(
 		pb.RegisterAgentControlServer(s, &grpc.AgentControlServer{Logger: baseApp.L(), RQStorage: backgroundStorage.RQStorage})
 	}
 	if config.Role == "coordinator" {
+		agentApp.queryHistory = queryhistory.NewService(config)
+		agentApp.regressions = queryhistory.NewRegressionMonitor(config, agentApp.queryHistory, baseApp.L())
 		agentApp.SetQIServer = &grpc.SetQueryInfoServer{Logger: baseApp.L(), UpdateSessionMetrics: true, RQStorage: backgroundStorage.RQStorage, SessionsStorage: backgroundStorage.SessionStorage}
 		pb.RegisterSetQueryInfoServer(s, agentApp.SetQIServer)
 		pb.RegisterGetQueryInfoServer(s, &grpc.GetQueryInfoServer{Logger: baseApp.L(), MaxMessageSize: int(config.MaxOuterMessageSize), RQStorage: backgroundStorage.RQStorage})
@@ -470,7 +474,8 @@ func (app *AgentApp) RunCSVHandler() error {
 // RunUIHandler starts the HTTP server that serves the web UI and JSON API endpoints.
 func (app *AgentApp) RunUIHandler() error {
 	uiServer := httpui.NewServer(app.L(), app.getCoordinatorServer, app.actionServer, app.Config.ClusterID)
-	uiServer.SetHistoryService(queryhistory.NewService(app.Config))
+	uiServer.SetHistoryService(app.queryHistory)
+	uiServer.SetRegressionMonitor(app.regressions)
 	uiServer.SetMetricsHistory(metricshistory.NewService(app.Config))
 	uiServer.SetRecommendationsService(recommendations.NewService(app.Config.Recommendations, app.L()))
 	uiServer.ConfigureAuth(app.Config.Auth, app.Config.CoordinatorConnection)
@@ -753,6 +758,9 @@ func Run(ctx context.Context, configFile string) error {
 		logger.Infof("Starting coordinator background tasks")
 		ctxC, ctxF := context.WithCancel(ctx)
 		defer ctxF()
+		if agentApp.regressions != nil {
+			go agentApp.regressions.Run(ctxC)
+		}
 		agentApp.RunAlerts(ctxC)
 		agentApp.RunWorkloadRules(ctxC)
 		if err = coordinator.InitBG(ctxC, logger, coordinatorSentinel, cfg, backgroundStorage); err != nil {

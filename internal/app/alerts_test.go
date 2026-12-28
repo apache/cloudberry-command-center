@@ -35,6 +35,7 @@ import (
 	"github.com/apache/cloudberry-command-center/internal/baseapp"
 	"github.com/apache/cloudberry-command-center/internal/config"
 	"github.com/apache/cloudberry-command-center/internal/gp"
+	"github.com/apache/cloudberry-command-center/internal/queryhistory"
 	"github.com/apache/cloudberry-command-center/internal/storage"
 )
 
@@ -157,9 +158,9 @@ func TestGatherSkipsDatabaseWhenCoordinatorIsUnreachable(t *testing.T) {
 	if snapshot.CoordinatorError != errProbe.Error() || len(snapshot.Hosts) != 1 {
 		t.Fatalf("unexpected snapshot: %+v", snapshot)
 	}
-	// Everything except the rules fed by host agents must be paused.
+	// Everything except the rules fed by host agents or the archive must be paused.
 	for id := range config.DefaultAlertsConfig().RulesByID() {
-		want := id != "coordinator_unreachable" && !strings.HasPrefix(id, "host_")
+		want := id != "coordinator_unreachable" && id != "query_regression" && !strings.HasPrefix(id, "host_")
 		if got := snapshot.RuleSuppressed(id); got != want {
 			t.Errorf("RuleSuppressed(%s) = %v, want %v", id, got, want)
 		}
@@ -326,5 +327,37 @@ func TestStatementSamples(t *testing.T) {
 	restarted := statementSamples(sessions, nil, now)
 	if len(restarted) != 2 || restarted[0].SessID != 1 || restarted[0].CCNT != 0 || !restarted[0].Start.Equal(got[0].Start) {
 		t.Errorf("unexpected statements after a restart: %+v", restarted)
+	}
+}
+
+func TestGatherRegressionsUsesTheLastCheck(t *testing.T) {
+	gather := func(report *queryhistory.RegressionReport, err error) alerts.Snapshot {
+		gatherer := &alertGatherer{regressions: func() (*queryhistory.RegressionReport, error) { return report, err }}
+		var snapshot alerts.Snapshot
+		gatherer.gatherRegressions(&snapshot)
+		return snapshot
+	}
+	report := &queryhistory.RegressionReport{Truncated: true, Queries: []queryhistory.Regression{{
+		QueryID: "17", User: "app", Database: "shop", QueryText: "select secret", Factor: 5, PlanChanged: true,
+		Baseline: queryhistory.WindowStats{Runs: 90, MedianSeconds: 1}, Recent: queryhistory.WindowStats{Runs: 40, MedianSeconds: 5},
+	}}}
+
+	got := gather(report, nil)
+	want := alerts.RegressionSample{QueryID: "17", User: "app", Database: "shop", BaselineSeconds: 1, RecentSeconds: 5, Factor: 5, Runs: 40, PlanChanged: true}
+	if len(got.Regressions) != 1 || got.Regressions[0] != want || !got.RegressionsTruncated || len(got.UnavailableRules) != 0 {
+		t.Fatalf("snapshot = %+v", got)
+	}
+
+	if got = gather(nil, nil); !got.RuleSuppressed("query_regression") || len(got.DataErrors) != 0 {
+		t.Fatalf("before the first check: %+v", got)
+	}
+	if got = gather(report, errors.New("clickhouse is down")); !got.RuleSuppressed("query_regression") || len(got.DataErrors) != 1 || len(got.Regressions) != 0 {
+		t.Fatalf("after a failed check: %+v", got)
+	}
+
+	var without alerts.Snapshot
+	(&alertGatherer{}).gatherRegressions(&without)
+	if len(without.UnavailableRules) != 0 || len(without.DataErrors) != 0 {
+		t.Fatalf("without an archive: %+v", without)
 	}
 }

@@ -53,6 +53,7 @@ type Server struct {
 	clusterID       string
 	resourceManager func(context.Context) (string, error)
 	history         *queryhistory.Service
+	regressions     regressionMonitor
 	metricsHistory  metricsHistory
 	// exportHistory opens a history export; nil without an archive. Tests replace it.
 	exportHistory         func(ctx context.Context, p queryhistory.SearchParams, limit int) (*queryhistory.Export, error)
@@ -110,6 +111,13 @@ func (s *Server) SetHistoryService(history *queryhistory.Service) {
 	}
 }
 
+// SetRegressionMonitor attaches the optional check for slower queries.
+func (s *Server) SetRegressionMonitor(monitor *queryhistory.RegressionMonitor) {
+	if monitor != nil {
+		s.regressions = monitor
+	}
+}
+
 // SetMetricsHistory attaches the optional ClickHouse metric-history reader.
 func (s *Server) SetMetricsHistory(service *metricshistory.Service) {
 	if service != nil {
@@ -136,6 +144,8 @@ func (s *Server) RegisterRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("/api/history/export", s.handleExportHistory)
 	mux.HandleFunc("/api/history/queries", s.handleGetHistoryQueries)
 	mux.HandleFunc("/api/history/query", s.handleGetHistoryQuery)
+	mux.HandleFunc("/api/history/regressions", s.handleGetRegressions)
+	mux.HandleFunc("/api/history/regression", s.handleGetRegression)
 	mux.HandleFunc("/api/query/", s.handleGetQuery)
 	mux.HandleFunc("/api/stats/sessions", s.handleGetTotalSessionsStat)
 	mux.HandleFunc("/api/extensions", s.handleGetExtensions)

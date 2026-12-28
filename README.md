@@ -366,6 +366,8 @@ alerts:
     threshold: 50       # percent of transaction ID (XID or MXID) wraparound limit
   replication_lag:
     threshold: 60       # seconds
+  query_regression:
+    threshold: 2        # times the old median run time
 ```
 
 Every built-in rule accepts `enabled`, `severity` (`warning` or `critical`),
@@ -374,11 +376,11 @@ Rule IDs are `coordinator_unreachable`, `segment_down`, `mirror_not_in_sync`, `x
 `replication_lag`, `cluster_unbalanced`, `query_long_running`, `query_spill_large`,
 `blocked_session`, `host_cpu_high`, `host_memory_high`,
 `host_disk_high`, `host_disk_critical`, `connections_high`,
-`query_queued_long`, and `data_collection_error`. Defaults:
+`query_queued_long`, `query_regression`, and `data_collection_error`. Defaults:
 segment/mirror/unbalance rules are critical or warning without a numeric
 threshold; query long-running 3600s, spill 10 GiB, blocked 300s, transaction ID
 (XID or MXID) age 50% of the wraparound limit, replication lag 60s, host CPU/memory
-90% for 60s. Numeric thresholds `<= 0` skip that rule. XID/MXID ages are computed
+90% for 60s, slower queries 2 times the old run time. Numeric thresholds `<= 0` skip that rule. XID/MXID ages are computed
 locally on the coordinator and every segment before taking the worst value.
 
 `coordinator_unreachable` (critical) opens its own connection in every evaluation
@@ -411,6 +413,13 @@ a restart resolves its alerts.
 `query_queued_long` (warning) covers queries that wait for a resource group or a
 resource queue. The wait is counted from the start of the query, and queries of
 superusers are included.
+
+`query_regression` (warning) raises one alert per user, database and query ID from the
+last result of the search for [slower queries](#slower-queries). The page lists a query
+from 1.5 times the old run time, the alert starts at 2 times. It needs ClickHouse and
+stays quiet without it. The alert has the query ID and the run times, but no SQL text.
+It resolves when the query is fast again or did not run often enough lately, and also
+when the slow runs are old enough to be part of the baseline.
 
 If one alert data source fails (for example the XID or replication query), the
 remaining sources are still evaluated, the existing alerts for the unavailable
@@ -553,6 +562,49 @@ format, put a small adapter in between.
 
 `type` is `fired`, `escalated`, `resolved`, or `test`. A reminder is a `fired` event
 with `"repeat": true` and a new `eventId`. Resolved events have `resolvedAt`.
+
+### Slower queries
+
+With a ClickHouse writer, the **Slower queries** tab of the Queries page lists archived
+queries that take longer than before, with the old and the new plan next to each other.
+The coordinator compares the archive in the background; opening the page or evaluating
+the alerts only reads the last result.
+
+```yaml
+query_regressions:
+  enabled: true
+  check_interval: 1h      # at least 1m
+  recent_window: 24h      # the runs until now ...
+  baseline_window: 168h   # ... are compared with the runs in the time before; both at most 31 days
+  min_runs: 5             # needed in both windows
+  min_slowdown: 1s        # the median run time must grow by this much ...
+  min_factor: 1.5         # ... and to this many times the old one
+```
+
+Runs are compared per user, database and query ID. The query ID is the same for runs that
+differ only in constants. A query is listed when the median of its recent runs is slower,
+or when the runs with a plan that did not occur before are. The page says whether the plan
+changed and shows CPU time, rows, disk reads and spill of both windows. A changed plan is
+a fact from the archive, not a proven cause.
+
+What the archive cannot tell:
+
+- The time spent waiting for a table lock or in a resource queue before a query starts is
+  not archived, so it does not make a query slower here. A wait during execution is part of
+  the run time and cannot be told apart.
+- Queries shorter than `minimum_query_duration_sec` (default 600) are archived as one row
+  per `short_agg_interval`, with the number of runs and the average time. The median and the
+  95th percentile then weight each average by its number of runs, so a few slow runs
+  among many fast ones can stay hidden. Failed short runs are included too.
+- Longer queries are archived with start and end in whole seconds. One second is taken off
+  the slowdown before it is compared with `min_slowdown`.
+- `IN` lists of different length and prepared statements get different query IDs, and so
+  does a query on a table that was dropped and created again.
+- With the default `min_runs`, a report that runs once a day is not covered. Use a longer
+  `recent_window` for it, for example 7 days with a baseline of 21 days.
+
+Queries of the users `gpadmin`, `repl` and `monitor` are left out, as in the history. At
+most 50 queries are listed, those that lose the most time first.
 
 ### SQL Editor
 

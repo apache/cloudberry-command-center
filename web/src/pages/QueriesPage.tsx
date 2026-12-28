@@ -39,6 +39,7 @@ import ErrorAlert from "../components/ErrorAlert";
 import ExportButton from "../components/ExportButton";
 import QueryStatusBadge from "../components/QueryStatusBadge";
 import QueryHistoryTab from "./QueryHistoryTab";
+import QueryRegressionsTab from "./QueryRegressionsTab";
 import { useCan } from "../hooks/useCan";
 
 const { Title, Text } = Typography;
@@ -390,14 +391,15 @@ function RunningQueriesPage() {
 
 export default function QueriesPage() {
   const [searchParams, setSearchParams] = useSearchParams();
-  const activeTab = searchParams.get("tab") === "history" ? "history" : "running";
+  const tab = searchParams.get("tab");
+  const activeTab = tab === "history" || tab === "slower" ? tab : "running";
 
   const handleTabChange = (key: string) => {
     const next = new URLSearchParams(searchParams);
-    if (key === "history") {
-      next.set("tab", "history");
-    } else {
+    if (key === "running") {
       next.delete("tab");
+    } else {
+      next.set("tab", key);
     }
     setSearchParams(next, { replace: true });
   };
@@ -411,6 +413,7 @@ export default function QueriesPage() {
         items={[
           { key: "running", label: "Running", children: <RunningQueriesPage /> },
           { key: "history", label: "History", children: <QueryHistoryTab /> },
+          { key: "slower", label: "Slower queries", children: <QueryRegressionsTab /> },
         ]}
       />
     </div>

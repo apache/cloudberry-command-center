@@ -105,6 +105,11 @@ var ruleCatalog = map[string]ruleMetadata{
 		Description: "A filesystem on a host is filled to the threshold percent or more. Replaces the host_disk_high alert of the same filesystem.",
 		Unit:        "percent",
 	},
+	"query_regression": {
+		Name:        "Query became slower",
+		Description: "The median run time of an archived query is the threshold times the earlier one or more. Uses the last regression check; needs the ClickHouse archive.",
+		Unit:        "times",
+	},
 	"data_collection_error": {
 		Name:        "Alert data collection failed",
 		Description: "A data source used by alert evaluation failed; other rules continue on the available sources.",
@@ -115,7 +120,7 @@ var ruleOrder = []string{
 	"coordinator_unreachable", "segment_down", "mirror_not_in_sync", "xid_age_high", "replication_lag", "cluster_unbalanced", "query_long_running",
 	"query_spill_large", "blocked_session", "host_cpu_high", "host_memory_high",
 	"host_disk_high", "host_disk_critical", "connections_high",
-	"query_queued_long", "data_collection_error",
+	"query_queued_long", "query_regression", "data_collection_error",
 }
 
 func ruleConfig(cfg config.AlertsConfig, id string) config.AlertRuleConfig {
@@ -152,6 +157,8 @@ func ruleConfig(cfg config.AlertsConfig, id string) config.AlertRuleConfig {
 		return cfg.HostDiskCritical
 	case "coordinator_unreachable":
 		return cfg.CoordinatorUnreachable
+	case "query_regression":
+		return cfg.QueryRegression
 	}
 	return config.AlertRuleConfig{}
 }
@@ -468,6 +475,32 @@ func EvaluateSnapshot(snapshot Snapshot, cfg config.AlertsConfig) []Finding {
 			})
 		}
 	}
+	if rule := cfg.QueryRegression; rule.Enabled && rule.Threshold > 0 && !snapshot.RuleSuppressed("query_regression") {
+		for _, query := range snapshot.Regressions {
+			if query.Factor < rule.Threshold {
+				continue
+			}
+			plan := "same plan"
+			if query.PlanChanged {
+				plan = "the plan changed too"
+			}
+			target := fmt.Sprintf("database=%s user=%s query_id=%s", query.Database, query.User, query.QueryID)
+			findings = append(findings, Finding{
+				RuleID:      "query_regression",
+				Fingerprint: "query_regression:" + target,
+				Severity:    rule.Severity,
+				Title:       fmt.Sprintf("Query %s runs %.1f times as long as before", query.QueryID, query.Factor),
+				Detail: fmt.Sprintf("median %s, was %s; %d recent runs; %s",
+					formatRunTime(query.RecentSeconds), formatRunTime(query.BaselineSeconds), query.Runs, plan),
+				Target:    target,
+				Value:     query.Factor,
+				Threshold: rule.Threshold,
+				Unit:      "times",
+				For:       rule.For,
+			})
+		}
+	}
+
 	// The critical rule comes first so that Evaluate raises it before it looks
 	// at the lower rule of the same filesystem.
 	findings = append(findings, diskFindings(snapshot, "host_disk_critical", cfg.HostDiskCritical)...)
@@ -549,11 +582,14 @@ func higherFingerprint(fingerprint string) string {
 const missingMountGrace = 10 * time.Minute
 
 // unknown reports whether the snapshot cannot tell if the condition behind
-// fingerprint still holds, because the host sent no recent data. lastSeen is
-// when the condition was last seen.
+// fingerprint still holds, because the host sent no recent data or a list was
+// cut. lastSeen is when the condition was last seen.
 func (s Snapshot) unknown(fingerprint string, cfg config.AlertsConfig, lastSeen, now time.Time) bool {
 	ruleID, object, _ := strings.Cut(fingerprint, ":")
 	if s.RuleSuppressed(ruleID) {
+		return true
+	}
+	if ruleID == "query_regression" && s.RegressionsTruncated {
 		return true
 	}
 	if (ruleID != "host_disk_high" && ruleID != "host_disk_critical") || !ruleConfig(cfg, ruleID).Enabled {
@@ -664,6 +700,14 @@ func shortQueryText(text string) string {
 		end--
 	}
 	return text[:end] + "…"
+}
+
+// formatRunTime keeps run times of a few milliseconds apart from zero.
+func formatRunTime(seconds float64) string {
+	if seconds < 1 {
+		return fmt.Sprintf("%.3gms", seconds*1000)
+	}
+	return fmt.Sprintf("%.1fs", seconds)
 }
 
 func formatDuration(seconds float64) string {

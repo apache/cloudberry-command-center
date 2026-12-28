@@ -24,6 +24,9 @@ import type {
   QueriesResponse,
   QueryHistoryDetailResponse,
   QueryHistoryResponse,
+  QueryRegression,
+  QueryRegressionDetail,
+  QueryRegressionsResponse,
   QueryResponse,
   QueryRunningMetricsResponse,
   QueryRuntimeReplayResponse,
@@ -243,4 +246,16 @@ export function getQueryHistoryDetail(params: QueryHistoryDetailParams, options:
   });
   if (params.statKind) q.set("stat_kind", params.statKind);
   return get<QueryHistoryDetailResponse>(`/api/history/query?${q.toString()}`, options);
+}
+
+export function getQueryRegressions(options: RequestOptions = {}) {
+  return get<QueryRegressionsResponse>("/api/history/regressions", options);
+}
+
+export function getQueryRegression(
+  { user, database, queryId }: Pick<QueryRegression, "user" | "database" | "queryId">,
+  options: RequestOptions = {},
+) {
+  const q = new URLSearchParams({ user, database, query_id: queryId });
+  return get<QueryRegressionDetail>(`/api/history/regression?${q.toString()}`, options);
 }

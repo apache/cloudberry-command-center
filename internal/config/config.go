@@ -210,6 +210,8 @@ type Config struct {
 	Alerts                          AlertsConfig          `config:"alerts" yaml:"alerts"`
 	SQLEditor                       SQLEditorConfig       `config:"sql_editor" yaml:"sql_editor"`
 	WorkloadRules                   WorkloadRulesConfig   `config:"workload_rules" yaml:"workload_rules"`
+
+	QueryRegressions QueryRegressionsConfig `config:"query_regressions" yaml:"query_regressions"`
 }
 
 var _ AppConfig = &Config{}
@@ -330,6 +332,7 @@ func DefaultConfig() (*Config, error) {
 		Alerts:                          DefaultAlertsConfig(),
 		SQLEditor:                       DefaultSQLEditorConfig(),
 		WorkloadRules:                   DefaultWorkloadRulesConfig(),
+		QueryRegressions:                DefaultQueryRegressionsConfig(),
 		UIPort:                          0, // disabled by default; set to 1441 to enable web UI
 		Lockfile:                        "",
 		Role:                            "segment",
@@ -414,6 +417,9 @@ func (cfg *Config) Validate() error {
 		return err
 	}
 	if err := cfg.WorkloadRules.NormalizeAndValidate(); err != nil {
+		return err
+	}
+	if err := cfg.QueryRegressions.Validate(); err != nil {
 		return err
 	}
 	if cfg.UITLS.Enabled && (cfg.UITLS.CertFile == "" || cfg.UITLS.KeyFile == "") {

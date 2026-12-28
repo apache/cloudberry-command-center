@@ -27,6 +27,7 @@ import (
 	pbc "github.com/apache/cloudberry-command-center/api/proto/common"
 	"github.com/apache/cloudberry-command-center/internal/alerts"
 	"github.com/apache/cloudberry-command-center/internal/gp"
+	"github.com/apache/cloudberry-command-center/internal/queryhistory"
 	"github.com/apache/cloudberry-command-center/internal/storage"
 )
 
@@ -37,6 +38,9 @@ func (app *AgentApp) RunAlerts(ctx context.Context) {
 	gatherer := &alertGatherer{server: app.getCoordinatorServer, maxHostDataAge: max(3*app.Config.ProcfsRefreshInterval, time.Minute)}
 	if app.Config.Alerts.CoordinatorUnreachable.Enabled {
 		gatherer.probe = app.probeCoordinator
+	}
+	if app.regressions != nil && app.Config.Alerts.QueryRegression.Enabled {
+		gatherer.regressions = app.regressions.Latest
 	}
 	go app.alertService.Run(ctx, gatherer.gather)
 }
@@ -105,6 +109,8 @@ type alertGatherer struct {
 	probe func(context.Context) error
 	// maxHostDataAge is the age after which host data says nothing about now.
 	maxHostDataAge time.Duration
+	// regressions returns the last regression check; nil without an archive.
+	regressions func() (*queryhistory.RegressionReport, error)
 }
 
 func (g *alertGatherer) gather(ctx context.Context) (alerts.Snapshot, error) {
@@ -120,7 +126,39 @@ func (g *alertGatherer) gather(ctx context.Context) (alerts.Snapshot, error) {
 		snapshot.UnavailableRules = append(snapshot.UnavailableRules, databaseRules...)
 	}
 	g.gatherHosts(&snapshot)
+	g.gatherRegressions(&snapshot)
 	return snapshot, nil
+}
+
+// gatherRegressions copies the last regression check; it does not read the
+// archive.
+func (g *alertGatherer) gatherRegressions(snapshot *alerts.Snapshot) {
+	if g.regressions == nil {
+		return
+	}
+	report, err := g.regressions()
+	if err != nil {
+		addDataError(snapshot, "query_regressions", err, "query_regression")
+		return
+	}
+	if report == nil {
+		// The first check has not finished.
+		snapshot.UnavailableRules = append(snapshot.UnavailableRules, "query_regression")
+		return
+	}
+	snapshot.RegressionsTruncated = report.Truncated
+	for _, query := range report.Queries {
+		snapshot.Regressions = append(snapshot.Regressions, alerts.RegressionSample{
+			QueryID:         query.QueryID,
+			User:            query.User,
+			Database:        query.Database,
+			BaselineSeconds: query.Baseline.MedianSeconds,
+			RecentSeconds:   query.Recent.MedianSeconds,
+			Factor:          query.Factor,
+			Runs:            query.Recent.Runs,
+			PlanChanged:     query.PlanChanged,
+		})
+	}
 }
 
 func addDataError(snapshot *alerts.Snapshot, source string, err error, ruleIDs ...string) {

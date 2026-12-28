@@ -801,6 +801,8 @@ serialized using `protojson` with camelCase field names and zero-value fields in
 | `GET` | `/api/session/{sess_id}` | Get a single session by session ID |
 | `GET` | `/api/queries` | List currently running queries (SUBMIT/START/CANCELLING only; query params: `page_size`, `page_token`, `sort`, `filter_*`, `activity` (`running`, `queued` or `blocked`), `min_duration_sec`, `min_spill_bytes`) |
 | `GET` | `/api/history/queries` | Search the ClickHouse archive. Query params: `from`, `to`, `user`, `database`, `rsgname`, `q` (`user`, `database`, `rsgname` and `q` match substrings), `status`, `stat_kind`, `min_duration_sec`, `max_duration_sec`, `min_cpu_sec`, `min_peak_memory_kb` (peak virtual memory), `min_spill_bytes`, `min_disk_read_bytes`, `min_disk_write_bytes`, `min_plan_cost`, `show_system`, `page`, `page_size`. The plan cost is the planner's total from the first line of the archived plan text, so rows without a plan never match a positive `min_plan_cost`. |
+| `GET` | `/api/history/regressions` | Archived queries that became slower, from the last background check (`query_regressions` in the config); the request itself does not read the archive. `available` is false, with a `message`, without a ClickHouse writer. `report` is `null` until the first check has finished; `error` is set when the last check failed, and `report` is then the older result. `settings` has the thresholds. `report` has `baselineFrom`, `recentFrom`, `to`, `truncated` and `queries[]` with `queryId`, `user`, `database`, `queryText`, `baseline` and `recent` (`runs`, `medianSeconds`, `p95Seconds`, and per run `cpuSeconds`, `spillBytes`, `diskReadBytes`, `rows`), `factor`, `planChanged`, `newPlanOnly` (`recent` covers only the runs with a plan that is new), `baselinePlanId`, `recentPlanId` and `plans[]`. |
+| `GET` | `/api/history/regression` | One query of that result. Query params: `user`, `database`, `query_id`. Adds `baselineRuns` and `recentRuns`, each with the archived `planText` and the newest `runs[]` as in `/api/history/queries`. `404` when the last result does not have the query. |
 | `GET` | `/api/sessions/export`, `/api/queries/export`, `/api/history/export` | Download everything that matches the filters of `/api/sessions`, `/api/queries` or `/api/history/queries`. See "Exports" below. |
 | `GET` | `/api/query/{ssid}/{ccnt}` | Get a single query by SSID and CCNT |
 | `GET` | `/api/query/{ssid}/{ccnt}/running-metrics` | Get procfs runtime metrics matrix cells for a query. Returns `cellMetrics[]` with `sliceId`, `segindex`, and `runtimeMetrics` (`utime`, `stime`, `vmPeak`, `vmRss`, `state`, `procIo`, `procSpill`), plus `skew` and `dataQuality`. Idle cells can be rendered separately using `runtimeMetrics.state == "idle"`. |
@@ -888,7 +890,7 @@ key file paths.
     "alertsEnabled": true,
     "alertEvaluationSeconds": 15,
     "alertHistoryLimit": 500,
-    "alertRuleCount": 16,
+    "alertRuleCount": 17,
     "enabledAlertRuleCount": 16,
     "workloadRulesEnabled": true,
     "workloadRuleEvaluationSeconds": 15,
