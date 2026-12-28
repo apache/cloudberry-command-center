@@ -70,6 +70,10 @@ type (
 		WaitEvent        *string    `json:",omitempty"`
 		WaitEventType    *string    `json:",omitempty"`
 
+		// WaitStart is when the session began to wait for the lock held by
+		// BlockedBySessID, or was first seen waiting if the server does not tell.
+		WaitStart *time.Time `json:"-"`
+
 		// ListedAt is when the query that returned this row was sent.
 		ListedAt time.Time `json:"-"`
 	}

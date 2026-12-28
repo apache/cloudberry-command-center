@@ -288,14 +288,14 @@ func TestGatherQueuedSessions(t *testing.T) {
 func TestStatementSamples(t *testing.T) {
 	ptr := func(s string) *string { return &s }
 	now := time.Now()
-	start, connected, later := now.Add(-20*time.Minute), now.Add(-time.Hour), now.Add(-30*time.Minute)
+	start, connected, later, blocked := now.Add(-20*time.Minute), now.Add(-time.Hour), now.Add(-30*time.Minute), now.Add(-time.Minute)
 	active, waiting, blocker := ptr("active"), true, 1
 	sessions := []*gp.GpStatActivity{
 		nil,
 		{SessID: 1, BackendType: "client backend", State: active, QueryStart: &start, BackendStart: &later, Query: ptr("reader")},
 		{SessID: 1, BackendType: "client backend", State: active, QueryStart: &start, BackendStart: &connected, Query: ptr("select 1;"), Usename: "etl"},
-		// Waits for a lock: the collector has not reported it.
-		{SessID: 2, State: active, QueryStart: &start, StateChange: &start, Query: ptr("select 2"), Waiting: &waiting, BlockedBySessID: &blocker},
+		// Waits for a lock since a minute: the collector has not reported it.
+		{SessID: 2, State: active, QueryStart: &start, StateChange: &start, Query: ptr("select 2"), Waiting: &waiting, BlockedBySessID: &blocker, WaitStart: &blocked},
 		{SessID: 3, State: ptr("idle in transaction"), QueryStart: &start, Query: ptr("select 3")},
 		{SessID: 4, BackendType: "walsender", State: active, QueryStart: &start},
 		{SessID: -1, BackendType: "", State: active, QueryStart: &start},
@@ -316,7 +316,7 @@ func TestStatementSamples(t *testing.T) {
 	if got[0].SessID != 1 || got[0].CCNT != 4 || got[0].User != "etl" || !got[0].Start.Equal(start) || got[0].DurationSeconds != 1200 {
 		t.Errorf("unexpected statement of session 1: %+v", got[0])
 	}
-	if got[1].SessID != 2 || got[1].CCNT != 0 || got[1].BlockedBySessID != 1 || got[1].WaitSeconds != 1200 {
+	if got[1].SessID != 2 || got[1].CCNT != 0 || got[1].BlockedBySessID != 1 || got[1].DurationSeconds != 1200 || got[1].WaitSeconds != 60 {
 		t.Errorf("unexpected statement of session 2: %+v", got[1])
 	}
 	if got[2].CCNT != 9 {

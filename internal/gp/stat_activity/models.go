@@ -62,4 +62,5 @@ type SessionLock struct {
 	WaitMode        string
 	LockedItem      string
 	LockedMode      string
+	WaitStart       *time.Time
 }

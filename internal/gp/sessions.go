@@ -305,6 +305,7 @@ func getSessInfo(gpStatInfo *GpStatActivity) *pbc.SessionInfo {
 		LockedMode:       emptyStrForNil(gpStatInfo.LockedMode),
 		WaitEvent:        emptyStrForNil(gpStatInfo.WaitEvent),
 		WaitEventType:    emptyStrForNil(gpStatInfo.WaitEventType),
+		WaitStart:        emptyTimestampForNil(gpStatInfo.WaitStart),
 	}
 }
 

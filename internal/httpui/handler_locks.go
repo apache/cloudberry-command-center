@@ -174,13 +174,8 @@ func lockNodeFromSession(state *pbc.SessionState, now time.Time) *LockTreeNode {
 		Children:        make([]*LockTreeNode, 0),
 	}
 
-	// state_change is the best available indication of how long the session
-	// has been waiting; fall back to query_start when it is unset.
 	if blockedBy > 0 {
-		node.WaitSeconds = secondsSinceTimestamp(si.GetStateChange(), now)
-		if node.WaitSeconds == 0 {
-			node.WaitSeconds = secondsSinceTimestamp(si.GetQueryStart(), now)
-		}
+		node.WaitSeconds = secondsSinceTimestamp(si.GetWaitStart(), now)
 	}
 
 	if rq := state.GetRunningQuery(); rq != nil && (rq.GetSsid() != 0 || rq.GetCcnt() != 0) {

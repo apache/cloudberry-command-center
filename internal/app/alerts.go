@@ -357,11 +357,9 @@ func statementSamples(sessions []*gp.GpStatActivity, reported []alerts.QuerySamp
 		}
 		if statement.Waiting && session.BlockedBySessID != nil && *session.BlockedBySessID > 0 {
 			statement.BlockedBySessID = int64(*session.BlockedBySessID)
-			waitStart := session.QueryStart
-			if session.StateChange != nil {
-				waitStart = session.StateChange
+			if session.WaitStart != nil {
+				statement.WaitSeconds = max(now.Sub(*session.WaitStart).Seconds(), 0)
 			}
-			statement.WaitSeconds = max(now.Sub(*waitStart).Seconds(), 0)
 		}
 		for _, query := range bySession[statement.SessID] {
 			// A finished query can still be listed, so take the newest match.
@@ -445,20 +443,10 @@ func queryDurationSeconds(session *pbc.SessionState, now time.Time) float64 {
 }
 
 func waitingDurationSeconds(info *pbc.SessionInfo, now time.Time) float64 {
-	var started time.Time
-	if info.StateChange != nil && info.StateChange.Seconds > 0 {
-		started = info.StateChange.AsTime()
-	} else if info.QueryStart != nil && info.QueryStart.Seconds > 0 {
-		started = info.QueryStart.AsTime()
-	}
-	if started.IsZero() {
+	if info.GetWaitStart().GetSeconds() <= 0 {
 		return 0
 	}
-	seconds := now.Sub(started).Seconds()
-	if seconds < 0 {
-		return 0
-	}
-	return seconds
+	return max(now.Sub(info.GetWaitStart().AsTime()).Seconds(), 0)
 }
 
 // hostAlertSample converts a trend host point into alert inputs in percent.

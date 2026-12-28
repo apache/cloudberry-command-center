@@ -170,13 +170,16 @@ from
   pg_stat_activity;
 		`
 
+	// pg_locks has no waitstart before PostgreSQL 14. Reading it through JSON
+	// gives NULL there instead of an error.
 	locksQuery = `
 			SELECT
 				w.mppsessionid AS BlockSessID,
 				w.mode AS WaitMode,
 				coalesce(cast(cast(l.relation AS regclass) AS text), l.locktype) AS LockedItem,
 				l.mode AS LockedMode,
-				l.mppsessionid AS BlockedBySessID
+				l.mppsessionid AS BlockedBySessID,
+				cast(to_json(w) ->> 'waitstart' AS timestamptz) AS WaitStart
 			FROM
 				pg_locks l,
 				pg_locks w
@@ -192,7 +195,8 @@ from
 				w.mode AS WaitMode,
 				coalesce(cast(cast(l.relation AS regclass) AS text), l.locktype) AS LockedItem,
 				l.mode AS LockedMode,
-				l.mppsessionid AS BlockedBySessID
+				l.mppsessionid AS BlockedBySessID,
+				cast(to_json(w) ->> 'waitstart' AS timestamptz) AS WaitStart
 			FROM
 				pg_locks l,
 				pg_locks w
@@ -226,10 +230,45 @@ func (l *Lister) List(context.Context) ([]*gp.GpStatActivity, error) {
 	}
 
 	activities := l.leftJoin(sessions, locks)
+	waits := make(map[int]observedWait)
 	for _, activity := range activities {
 		activity.ListedAt = listedAt
+		if activity.BlockedBySessID != nil {
+			l.setWaitStart(activity, waits)
+		}
 	}
+	l.waits = waits
 	return activities, nil
+}
+
+// observedWait is when a statement was first seen waiting for a lock.
+type observedWait struct {
+	queryStart time.Time
+	since      time.Time
+}
+
+// setWaitStart completes the start of a lock wait. Without a time from the
+// server the wait counts from when it was first seen, because state_change and
+// query_start only tell when the statement began. The new waits go into waits.
+func (l *Lister) setWaitStart(activity *gp.GpStatActivity, waits map[int]observedWait) {
+	var queryStart time.Time
+	if activity.QueryStart != nil {
+		queryStart = *activity.QueryStart
+	}
+	if activity.WaitStart != nil {
+		// Locks are read less often than sessions, so the lock can still be the
+		// one an earlier statement waited for.
+		if activity.WaitStart.Before(queryStart) {
+			activity.WaitStart = &queryStart
+		}
+		return
+	}
+	wait, known := l.waits[activity.Pid]
+	if !known || !wait.queryStart.Equal(queryStart) {
+		wait = observedWait{queryStart: queryStart, since: activity.ListedAt}
+	}
+	waits[activity.Pid] = wait
+	activity.WaitStart = &wait.since
 }
 
 func (l *Lister) ListAllSessions(context.Context) ([]SessionPid, error) {
@@ -445,6 +484,9 @@ type Lister struct {
 	backgroundSessions *lister.Background[Session]
 	allSessions        *lister.Background[SessionPid]
 	backgroundLocks    *lister.Background[SessionLock]
+	// waits holds the lock waits of the last List whose start the server does
+	// not report, by backend PID. A session can have more than one backend.
+	waits map[int]observedWait
 }
 
 func newBackgroundSessions(log lister.Log, db lister.DB, makeLatency func(string) lister.LatencyHandler) *lister.Background[Session] {
@@ -520,6 +562,11 @@ func (l *Lister) leftJoin(sessions []Session, locks []SessionLock) []*gp.GpStatA
 
 	locksBySessID := make(map[int]SessionLock, len(locks))
 	for _, lock := range locks {
+		// A session can wait on several segments; keep its longest wait.
+		known, found := locksBySessID[lock.BlockSessID]
+		if found && known.WaitStart != nil && lock.WaitStart != nil && known.WaitStart.Before(*lock.WaitStart) {
+			continue
+		}
 		locksBySessID[lock.BlockSessID] = lock
 	}
 
@@ -561,6 +608,7 @@ func (l *Lister) leftJoin(sessions []Session, locks []SessionLock) []*gp.GpStatA
 			sa.WaitMode = &lock.WaitMode
 			sa.LockedItem = &lock.LockedItem
 			sa.LockedMode = &lock.LockedMode
+			sa.WaitStart = lock.WaitStart
 		}
 
 		statActivity = append(statActivity, sa)

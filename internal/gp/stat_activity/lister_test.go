@@ -1197,6 +1197,11 @@ func takeListedAt(t *testing.T, activities []*gp.GpStatActivity) {
 	t.Helper()
 	for _, activity := range activities {
 		assert.False(t, activity.ListedAt.IsZero())
+		if activity.BlockedBySessID != nil {
+			// The locks of these tests have no wait start.
+			assert.Equal(t, activity.ListedAt, *activity.WaitStart)
+			activity.WaitStart = nil
+		}
 		activity.ListedAt = time.Time{}
 	}
 }
