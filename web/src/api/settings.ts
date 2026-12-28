@@ -44,9 +44,12 @@ export interface SettingsInstanceInfo {
 
 export interface SettingsSecurityInfo {
   authEnabled: boolean;
+  signInMethods: string[];
   sessionTtlSeconds: number;
   adminRoles: string[];
   operatorRoles: string[];
+  defaultRole: string;
+  basicRoles: string[];
   auditLogLimit: number;
   uiTlsEnabled: boolean;
   grpcTlsEnabled: boolean;

@@ -35,13 +35,23 @@ import (
 type Role string
 
 const (
+	// RoleSelf sees and cancels only the user's own sessions and queries.
+	RoleSelf     Role = "self"
 	RoleBasic    Role = "basic"
 	RoleOperator Role = "operator"
 	RoleAdmin    Role = "admin"
 )
 
-func (r Role) CanOperate() bool {
-	return r == RoleOperator || r == RoleAdmin
+// roleRank orders the roles. An unknown role has rank 0 and so no rights.
+var roleRank = map[Role]int{RoleSelf: 1, RoleBasic: 2, RoleOperator: 3, RoleAdmin: 4}
+
+// Valid reports whether r is a known role.
+func (r Role) Valid() bool {
+	return roleRank[r] > 0
+}
+
+func (r Role) atLeast(minimum Role) bool {
+	return r.Valid() && minimum.Valid() && roleRank[r] >= roleRank[minimum]
 }
 
 type Identity struct {
@@ -91,6 +101,7 @@ type sessionEntry struct {
 	validatedAt time.Time
 	retryAt     time.Time
 	fingerprint string
+	accept      func(RoleState) error
 }
 
 // Manager issues signed session tokens and keeps the matching server-side
@@ -144,6 +155,34 @@ func (m *Manager) SetRoleValidator(validator RoleValidator, interval time.Durati
 }
 
 func (m *Manager) Issue(username string, role Role) (string, error) {
+	return m.issue(username, RoleState{Role: role}, nil)
+}
+
+// IssueChecked issues a session for a user whom someone else than the database
+// has authenticated. The role is read from the database first, and accept
+// decides now and at every re-check whether it may be used. Without a working
+// database there is no session.
+func (m *Manager) IssueChecked(ctx context.Context, username string, accept func(RoleState) error) (string, error) {
+	m.mu.Lock()
+	validator := m.validator
+	m.mu.Unlock()
+	if validator == nil {
+		return "", fmt.Errorf("%w: no role check is configured", ErrSessionCheckUnavailable)
+	}
+	state, err := validator(ctx, username)
+	if errors.Is(err, ErrRoleRevoked) {
+		return "", err
+	}
+	if err != nil {
+		return "", fmt.Errorf("%w: %w", ErrSessionCheckUnavailable, err)
+	}
+	if err := accept(state); err != nil {
+		return "", err
+	}
+	return m.issue(username, state, accept)
+}
+
+func (m *Manager) issue(username string, state RoleState, accept func(RoleState) error) (string, error) {
 	sessionID, err := newSessionID()
 	if err != nil {
 		return "", err
@@ -152,7 +191,7 @@ func (m *Manager) Issue(username string, role Role) (string, error) {
 	expiresAt := now.Add(m.ttl)
 	payload, err := json.Marshal(sessionPayload{
 		Subject:   username,
-		Role:      role,
+		Role:      state.Role,
 		SessionID: sessionID,
 		IssuedAt:  now.Unix(),
 		ExpiresAt: expiresAt.Unix(),
@@ -167,10 +206,12 @@ func (m *Manager) Issue(username string, role Role) (string, error) {
 	m.makeRoomLocked(username, now)
 	m.sessions[sessionID] = &sessionEntry{
 		username:    username,
-		role:        role,
+		role:        state.Role,
 		issuedAt:    now,
 		expiresAt:   time.Unix(expiresAt.Unix(), 0),
 		validatedAt: now,
+		fingerprint: state.CredentialFingerprint,
+		accept:      accept,
 	}
 	m.mu.Unlock()
 	return encodedPayload + "." + base64.RawURLEncoding.EncodeToString(signature), nil
@@ -252,6 +293,12 @@ func (m *Manager) Authenticate(ctx context.Context, token string, fresh bool) (*
 	if !ok {
 		return nil, fmt.Errorf("%w: session not found", ErrSessionInvalid)
 	}
+	if entry.accept != nil {
+		if err := entry.accept(state); err != nil {
+			delete(m.sessions, identity.SessionID)
+			return nil, fmt.Errorf("%w: %w", ErrSessionInvalid, err)
+		}
+	}
 	if state.CredentialFingerprint != "" {
 		if entry.fingerprint != "" && entry.fingerprint != state.CredentialFingerprint {
 			delete(m.sessions, identity.SessionID)
@@ -305,7 +352,7 @@ func (m *Manager) parse(token string) (*sessionPayload, error) {
 	if err := json.Unmarshal(payloadBytes, &payload); err != nil || payload.Subject == "" || payload.SessionID == "" {
 		return nil, fmt.Errorf("%w: bad payload", ErrSessionInvalid)
 	}
-	if payload.Role != RoleBasic && payload.Role != RoleOperator && payload.Role != RoleAdmin {
+	if !payload.Role.Valid() {
 		return nil, fmt.Errorf("%w: bad role", ErrSessionInvalid)
 	}
 	if !time.Unix(payload.ExpiresAt, 0).After(m.now()) {

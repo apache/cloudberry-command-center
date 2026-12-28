@@ -117,9 +117,16 @@ function SettingsContent({ data }: { data: SettingsResponse }) {
 
   const accessRows = [
     { label: "Authentication", value: <EnabledState enabled={security.authEnabled} /> },
+    ...(security.signInMethods.length > 0
+      ? [{ label: "Sign-in methods", value: security.signInMethods.join(", ") }]
+      : []),
     { label: "Session TTL", value: formatDuration(security.sessionTtlSeconds) },
     { label: "Admin roles", value: <RoleList roles={security.adminRoles} /> },
     { label: "Operator roles", value: <RoleList roles={security.operatorRoles} /> },
+    { label: "Default role", value: security.defaultRole },
+    ...(security.basicRoles.length > 0
+      ? [{ label: "Basic roles", value: <RoleList roles={security.basicRoles} /> }]
+      : []),
     { label: "Audit log buffer", value: `${security.auditLogLimit.toLocaleString()} entries` },
     { label: "UI TLS", value: <EnabledState enabled={security.uiTlsEnabled} /> },
     {

@@ -189,15 +189,51 @@ auth:
   session_ttl: 12h
   admin_roles: [gpadmin]
   operator_roles: [cc_operator]
+  default_role: basic   # basic | self
+  basic_roles: []       # only used with default_role: self
   audit_log_file: /opt/cc/audit.log
   audit_log_limit: 1000
 ```
 
 Role mapping:
 
-- **basic** — read-only monitoring APIs.
+- **self** — only the user's own queries, sessions and history, and cancelling the user's own queries.
+- **basic** — read-only monitoring of the whole cluster, with the SQL text of every user, and cancelling the user's own queries.
 - **operator** — basic plus management actions (terminate session/query, move query to resource group).
 - **admin** — operator plus the Audit Log view. Superusers and members of `admin_roles` are admins.
+
+#### Users who must not see each other's SQL
+
+By default every database role that can log in gets `basic`, and so sees the SQL
+text of all users, which can contain personal data or secrets. We recommend
+`default_role: self` where users should not see each other's SQL:
+
+```yaml
+auth:
+  default_role: self
+  basic_roles: [cc_viewers]   # members still get basic
+```
+
+- The server applies the limit; the UI only hides what would be denied. An object of
+  another user gives the same 404 as a missing one, and the user name has to match
+  exactly. A blocked query says only that another session blocks it.
+- `self` cannot use the cluster pages, alerts, settings, the SQL editor
+  (`sql_editor.allowed_roles` cannot change that), the CSV service or session
+  termination.
+- The owner of a live session is the user who logged in to it. The owner of an archived
+  query is the user recorded with it. When an administrator runs a query under
+  `SET SESSION AUTHORIZATION bob`, the archived query is one of bob's.
+  The archive knows only the name: a new role with the name of a dropped one sees its history.
+- `self` sees only archived queries with the configured `cluster_id`. Give each cluster that
+  writes to the same ClickHouse database its own `cluster_id`. After a change of
+  `cluster_id`, `self` no longer sees the older queries; the other roles still do.
+- A new session shows up for `self` after the next read of `pg_stat_activity`.
+- `default_role: self` needs `auth.enabled: true`; Command Center does not start
+  otherwise.
+- The limit is only for the Web UI, its JSON API and the CSV service. The gRPC API uses
+  mTLS between services and knows no end user, so anyone who can call it sees and
+  cancels everything. The metrics and pprof address
+  (`app.instrumentation.addr`) has no login either. Do not open these ports to users.
 
 Management actions and login/logout are written to the Audit Log page with user,
 role, target, outcome, HTTP status and client IP. When `session_secret` is empty,
@@ -243,12 +279,68 @@ with `~/.pgpass` and `coordinator_connection.password`.
 
 The **Admin → Users & Roles** page lists non-system database roles and the UI
 permission each role would receive: superuser and `admin_roles` members are Admin,
-`operator_roles` members are Operator, and all other login roles are Basic. It
+`operator_roles` members are Operator, and all other login roles get `default_role`. It
 uses PostgreSQL role membership (`pg_has_role`) and is read-only; manage role
 membership in the database or change the configured role lists and restart.
 
 Authentication applies to the Web UI, JSON API and, when `auth.enabled` is true, the
 CSV API. gRPC transport security is configured separately with TLS/mTLS described below.
+
+### Single sign-on (OpenID Connect)
+
+Users can sign in through an OpenID Connect provider such as Keycloak, Dex or a cloud
+identity service. The provider says who the user is; the database still decides what the
+user may do. Register Command Center at the provider as a confidential web client with
+the authorization code flow and this redirect URL, then restart Command Center with:
+
+`https://cc.example.com/api/auth/oidc/callback/corp`
+
+```yaml
+auth:
+  external_url: https://cc.example.com   # the address users open, without a path
+  oidc:
+    - name: corp                         # last part of the redirect URL
+      display_name: Example SSO          # text on the button
+      issuer_url: https://sso.example.com/realms/main
+      client_id: command-center
+      client_secret_env: CC_OIDC_CLIENT_SECRET   # or client_secret; empty for a public client
+      username_claim: preferred_username         # required, see "Identity"
+      # scopes: [openid, profile, email]
+      # groups_claim: groups
+      # allowed_groups: [cc-users]       # empty: no limit
+      # allow_superusers: false
+```
+
+- **Identity.** `username_claim` in the ID token must be the exact name of a database role,
+  upper and lower case included. Choose a claim that users cannot change themselves; many
+  providers let users edit `preferred_username`. The role must exist, have `LOGIN` and not be past
+  `VALID UNTIL`. It then gets `self`, `basic`, `operator` or `admin` from the same rules as
+  a database login. It needs no password, and `pg_hba.conf` is not asked.
+- **E-mail addresses.** A name with an `@` counts only when it is also the `email` claim of
+  the token and `email_verified` is `true`. A provider that does not send `email_verified`
+  cannot be used with e-mail addresses as names.
+- **Groups.** With `allowed_groups` the user needs at least one of them in `groups_claim`
+  of the ID token, written exactly as the provider sends it (Keycloak can send `/cc-users`).
+- **Superusers** and the role in `coordinator_connection.user` are refused by default, so
+  that a mistake at the provider does not give full control of the database. This covers
+  `gpadmin`. For administrators use a role that is not a superuser and is a member of
+  `admin_roles`. `allow_superusers: true` lifts the limit for one provider.
+- **Sessions** work as after a database login: the same `session_ttl`, the same re-check of
+  the role, the same cookie. Command Center does not ask the provider again before the
+  session ends. A user who is disabled at the provider keeps the session until then, so use
+  a shorter `session_ttl`, or `ALTER ROLE ... NOLOGIN`, which ends it at the next re-check.
+- **Sign-out** ends the Command Center session, not the one at the provider.
+- **Only single sign-on.** `disable_database_login: true` turns the login with a database
+  password off. Command Center logs a warning at startup when nobody, or no superuser, can
+  sign in any more. Keep the database login until a role from `admin_roles` has signed in
+  through the provider. To get back in, remove the setting and restart.
+- **Proxy.** The redirect URL and the `Secure` flag of the cookies come from `external_url`,
+  not from request headers. Plain `http://` is accepted only for localhost.
+- **Private CA.** Add the CA of the provider to the trust store of the operating system.
+- **Outage.** Command Center starts without the provider and reads its metadata at the first
+  sign-in. The database login keeps working while the provider is down.
+
+[SECURITY.md](SECURITY.md#single-sign-on) has the threat notes.
 
 ### HTTPS and gRPC TLS
 
@@ -290,7 +382,8 @@ Certificates are loaded at startup; rotate them by replacing the files and
 restarting the processes. `grpc_listen_address` restricts the gRPC listener to
 a specific interface, for example `127.0.0.1` or `::1`.
 
-gRPC authentication is transport-level mTLS, not per-user RBAC.
+gRPC authentication is transport-level mTLS, not per-user RBAC: the UI roles, `self`
+included, do not limit a gRPC client.
 
 ### CSV API authentication and TLS
 
@@ -299,6 +392,9 @@ The CSV listener is loopback-only by default (`csv_listen_address: "::1"`). When
 UI. Log in through `POST /api/auth/login` with a database role and reuse the
 `cc_session` cookie, or send the token as `Authorization: Bearer <token>`. A
 `basic` (read-only) role is enough because every CSV endpoint is a read-only GET.
+The `self` role gets HTTP 403: CSV endpoints return data of all users.
+A session from single sign-on works too, but only a browser can start one: scripts need
+the database login, so they cannot get a new token with `disable_database_login: true`.
 
 ```yaml
 csv_listen_address: 0.0.0.0   # default "::1"; expose only when needed

@@ -47,6 +47,30 @@ type authStatusResponse struct {
 	Enabled       bool              `json:"enabled"`
 	Authenticated bool              `json:"authenticated"`
 	User          *authUserResponse `json:"user,omitempty"`
+	// The ways to sign in, for the login page.
+	DatabaseLogin bool                   `json:"databaseLogin"`
+	Providers     []authProviderResponse `json:"providers"`
+}
+
+type authProviderResponse struct {
+	Name        string `json:"name"`
+	DisplayName string `json:"displayName"`
+}
+
+// authStatus is the state of authentication for a client that is signed in as
+// user, or not signed in when user is nil.
+func (s *Server) authStatus(user *authUserResponse) authStatusResponse {
+	status := authStatusResponse{
+		Enabled:       s.authEnabled(),
+		Authenticated: user != nil,
+		User:          user,
+		DatabaseLogin: s.authEnabled() && !s.authConfig.DisableDatabaseLogin,
+		Providers:     []authProviderResponse{},
+	}
+	for _, provider := range s.oidcProviders {
+		status.Providers = append(status.Providers, authProviderResponse{Name: provider.Config().Name, DisplayName: provider.Config().DisplayName})
+	}
+	return status
 }
 
 func (s *Server) authEnabled() bool {
@@ -83,7 +107,8 @@ func (s *Server) ConfigureAuth(authConfig config.AuthConfig, pgConfig config.PGC
 		if cookieSecure == config.CookieSecureNever {
 			s.logger.Warnf("auth.cookie_secure is never; session cookies are sent without the Secure attribute")
 		}
-		s.logger.Infof("UI authentication enabled with database role login (admin_roles=%v, operator_roles=%v)", authConfig.AdminRoles, authConfig.OperatorRoles)
+		s.logger.Infof("UI authentication enabled with database role login (admin_roles=%v, operator_roles=%v, default_role=%s, basic_roles=%v)",
+			authConfig.AdminRoles, authConfig.OperatorRoles, authConfig.DefaultRole, authConfig.BasicRoles)
 	} else {
 		s.logger.Warnf("UI authentication is DISABLED; anyone who can reach the UI can perform management actions")
 	}
@@ -177,12 +202,11 @@ func isMutatingMethod(method string) bool {
 }
 
 func isAuthPublicPath(path string) bool {
-	switch path {
-	case "/api/auth/login", "/api/auth/me", "/api/auth/logout":
-		return true
-	default:
-		return false
+	if strings.HasPrefix(path, oidcCallbackPath) {
+		path = oidcCallbackPath
 	}
+	policy, ok := authn.LookupPolicy(path)
+	return ok && policy.Public
 }
 
 func (s *Server) authMiddleware(next http.Handler) http.Handler {
@@ -207,38 +231,6 @@ func (s *Server) authMiddleware(next http.Handler) http.Handler {
 	})
 }
 
-func (s *Server) requireOperator(w http.ResponseWriter, r *http.Request) bool {
-	if !s.authEnabled() {
-		return true
-	}
-	identity, ok := authIdentityFromContext(r.Context())
-	if !ok {
-		writeJSONError(w, http.StatusUnauthorized, "authentication required")
-		return false
-	}
-	if !identity.Role.CanOperate() {
-		writeJSONError(w, http.StatusForbidden, "operator or admin role required")
-		return false
-	}
-	return true
-}
-
-func (s *Server) requireAdmin(w http.ResponseWriter, r *http.Request) bool {
-	if !s.authEnabled() {
-		return true
-	}
-	identity, ok := authIdentityFromContext(r.Context())
-	if !ok {
-		writeJSONError(w, http.StatusUnauthorized, "authentication required")
-		return false
-	}
-	if identity.Role != authn.RoleAdmin {
-		writeJSONError(w, http.StatusForbidden, "admin role required")
-		return false
-	}
-	return true
-}
-
 func (s *Server) authUser(identity *authn.Identity) *authUserResponse {
 	if identity == nil {
 		return nil
@@ -252,19 +244,15 @@ func (s *Server) handleAuthMe(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if !s.authEnabled() {
-		writeJSON(w, http.StatusOK, authStatusResponse{
-			Enabled:       false,
-			Authenticated: true,
-			User:          &authUserResponse{Username: "local", Role: authn.RoleAdmin},
-		})
+		writeJSON(w, http.StatusOK, s.authStatus(&authUserResponse{Username: "local", Role: authn.RoleAdmin}))
 		return
 	}
 	identity, err := s.identityFromRequest(r, false)
 	if err != nil {
-		writeJSON(w, http.StatusOK, authStatusResponse{Enabled: true, Authenticated: false})
+		writeJSON(w, http.StatusOK, s.authStatus(nil))
 		return
 	}
-	writeJSON(w, http.StatusOK, authStatusResponse{Enabled: true, Authenticated: true, User: s.authUser(identity)})
+	writeJSON(w, http.StatusOK, s.authStatus(s.authUser(identity)))
 }
 
 type authLoginRequest struct {
@@ -279,6 +267,10 @@ func (s *Server) handleAuthLogin(w http.ResponseWriter, r *http.Request) {
 	}
 	if !s.authEnabled() {
 		writeJSONError(w, http.StatusBadRequest, "authentication is disabled")
+		return
+	}
+	if s.authConfig.DisableDatabaseLogin {
+		writeJSONError(w, http.StatusForbidden, "sign-in with a database password is turned off")
 		return
 	}
 	if !validateActionRequest(w, r) {
@@ -359,7 +351,7 @@ func (s *Server) handleAuthLogin(w http.ResponseWriter, r *http.Request) {
 	s.loginLimiter.RecordSuccess(username)
 	s.setSessionCookie(w, r, token, s.authConfig.SessionTTL)
 	s.recordAudit(audit.Entry{User: identity.Username, Role: string(identity.Role), Action: "auth.login", Target: "user=" + identity.Username, Outcome: "success", Status: http.StatusOK, ClientIP: clientIP(r)})
-	writeJSON(w, http.StatusOK, authStatusResponse{Enabled: true, Authenticated: true, User: s.authUser(verified)})
+	writeJSON(w, http.StatusOK, s.authStatus(s.authUser(verified)))
 }
 
 func (s *Server) handleAuthLogout(w http.ResponseWriter, r *http.Request) {
@@ -392,12 +384,16 @@ func (s *Server) handleAuthLogout(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) setSessionCookie(w http.ResponseWriter, r *http.Request, token string, ttl time.Duration) {
+	s.writeSessionCookie(w, token, ttl, s.cookieSecure(r))
+}
+
+func (s *Server) writeSessionCookie(w http.ResponseWriter, token string, ttl time.Duration, secure bool) {
 	http.SetCookie(w, &http.Cookie{
 		Name:     s.authConfig.CookieName,
 		Value:    token,
 		Path:     "/",
 		HttpOnly: true,
-		Secure:   s.cookieSecure(r),
+		Secure:   secure,
 		SameSite: http.SameSiteStrictMode,
 		MaxAge:   int(ttl.Seconds()),
 		Expires:  time.Now().Add(ttl),
@@ -457,6 +453,8 @@ func (w *statusRecorder) Write(data []byte) (int, error) {
 	return w.ResponseWriter.Write(data)
 }
 
+// withActionAudit writes an audit entry for the action. next checks the access
+// policy, so a denied request is audited too.
 func (s *Server) withActionAudit(action string, next http.HandlerFunc) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		if r.Method != http.MethodPost {
@@ -467,17 +465,6 @@ func (s *Server) withActionAudit(action string, next http.HandlerFunc) http.Hand
 		r.Body = io.NopCloser(bytes.NewReader(bodyBytes))
 
 		identity, _ := authIdentityFromContext(r.Context())
-		if s.authEnabled() {
-			if identity == nil {
-				writeJSONError(w, http.StatusUnauthorized, "authentication required")
-				return
-			}
-			if !identity.Role.CanOperate() {
-				s.recordAudit(audit.Entry{User: identity.Username, Role: string(identity.Role), Action: "action." + action, Target: describeActionTarget(action, bodyBytes), Outcome: "denied", Status: http.StatusForbidden, ClientIP: clientIP(r)})
-				writeJSONError(w, http.StatusForbidden, "operator or admin role required")
-				return
-			}
-		}
 		recorder := &statusRecorder{ResponseWriter: w}
 		next(recorder, r)
 		status := recorder.status
@@ -573,9 +560,6 @@ func (s *Server) recordAudit(entry audit.Entry) {
 func (s *Server) handleGetAuditLog(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodGet {
 		writeJSONError(w, http.StatusMethodNotAllowed, "method not allowed")
-		return
-	}
-	if !s.requireAdmin(w, r) {
 		return
 	}
 	limit := 200

@@ -18,7 +18,7 @@
 
 import { get, post, type RequestOptions } from "./http";
 
-export type AuthRole = "basic" | "operator" | "admin";
+export type AuthRole = "self" | "basic" | "operator" | "admin";
 
 export interface AuthUser {
   username: string;
@@ -30,6 +30,14 @@ export interface AuthStatusResponse {
   enabled: boolean;
   authenticated: boolean;
   user?: AuthUser;
+  /** False when only single sign-on is left. */
+  databaseLogin: boolean;
+  providers: AuthProviderInfo[];
+}
+
+export interface AuthProviderInfo {
+  name: string;
+  displayName: string;
 }
 
 export function getAuthMe(options: RequestOptions = {}) {
@@ -81,6 +89,8 @@ export interface RolesResponse {
   roles: DatabaseRoleInfo[];
   adminRoles: string[];
   operatorRoles: string[];
+  defaultRole: string;
+  basicRoles: string[] | null;
 }
 
 export function getRoles(options: RequestOptions = {}) {

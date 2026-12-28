@@ -40,13 +40,14 @@ import {
 import { reportCancelError } from "../cancelQuery";
 import { formatDuration } from "../format";
 import { confirmWithReason } from "../components/confirmWithReason";
+import BlockedBy from "../components/BlockedBy";
 import ErrorAlert from "../components/ErrorAlert";
 import SessionStateBadge from "../components/SessionStateBadge";
 import QueryStatusBadge from "../components/QueryStatusBadge";
 import { GPMetricsCard, AggregatedMetricsCard } from "../components/MetricsDisplay";
 import { useTheme } from "../contexts/ThemeContext";
 import { getCodeBlockStyle } from "../theme";
-import { useCan } from "../hooks/useCan";
+import { useCan, useCanCancelQueryOf } from "../hooks/useCan";
 
 const { Title } = Typography;
 
@@ -55,6 +56,7 @@ export default function SessionDetailPage() {
   const { usesResourceGroups } = resourceManager;
   const { sessId } = useParams<{ sessId: string }>();
   const canOperate = useCan("operate");
+  const canCancelQueryOf = useCanCancelQueryOf();
   const { mode } = useTheme();
   const cbStyle = getCodeBlockStyle(mode);
   const navigate = useNavigate();
@@ -200,17 +202,7 @@ export default function SessionDetailPage() {
                   {session.backendXmin}
                 </Descriptions.Item>
                 <Descriptions.Item label="Blocked By Session">
-                  {session.blockedBySessId ? (
-                    <Button
-                      type="link"
-                      className="mono"
-                      onClick={() => navigate(`/session/${session.blockedBySessId}`)}
-                    >
-                      {session.blockedBySessId}
-                    </Button>
-                  ) : (
-                    ""
-                  )}
+                  <BlockedBy sessId={session.blockedBySessId} />
                 </Descriptions.Item>
                 <Descriptions.Item label="Wait Mode">
                   {session.waitMode}
@@ -356,7 +348,7 @@ export default function SessionDetailPage() {
                     title: "Actions",
                     key: "actions",
                     render: (_: unknown, r: QueryDesc) =>
-                      canOperate ? (
+                      canCancelQueryOf(session.user) ? (
                         <Button
                           danger
                           size="small"
