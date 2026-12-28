@@ -207,6 +207,7 @@ func parseSessionsRequest(r *http.Request) *pbm.GetGPSessionsReq {
 		PageSize:      pageSize,
 		PageToken:     pageToken,
 		ShowQueryType: queryType,
+		Owner:         requestOwner(r),
 	}
 }
 
@@ -233,7 +234,7 @@ func (s *Server) handleGetSessions(w http.ResponseWriter, r *http.Request) {
 	resp, err := s.grpcServer.GetGPSessions(r.Context(), req)
 	if err != nil {
 		s.logger.Errorf("UI GetGPSessions error: %v", err)
-		writeJSONError(w, http.StatusInternalServerError, fmt.Sprintf("error: %v", err))
+		writeJSONError(w, http.StatusInternalServerError, requestErrorText(r, err))
 		return
 	}
 
@@ -280,17 +281,23 @@ func (s *Server) handleGetSession(w http.ResponseWriter, r *http.Request) {
 		SessionKey: &pbc.SessionKey{
 			SessId: sessID,
 		},
+		Owner: requestOwner(r),
 	}
 
 	resp, err := s.grpcServer.GetGPSession(r.Context(), req)
 	if err != nil {
 		s.logger.Errorf("UI GetGPSession error: %v", err)
-		writeJSONError(w, http.StatusInternalServerError, fmt.Sprintf("error: %v", err))
+		writeJSONError(w, http.StatusInternalServerError, requestErrorText(r, err))
 		return
 	}
 
 	session := convertSessionState(resp.GetSessionsState())
 	if session == nil {
+		if requestOwner(r) != "" {
+			// Missing, or of another user.
+			writeJSONError(w, http.StatusNotFound, "session not found")
+			return
+		}
 		writeJSON(w, http.StatusOK, map[string]interface{}{
 			"session": nil,
 		})
@@ -302,7 +309,8 @@ func (s *Server) handleGetSession(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
-// parseSessionFilters parses filter query parameters.
+// parseSessionFilters parses filter query parameters. A row matches a
+// repeated parameter when it has one of the values.
 func parseSessionFilters(r *http.Request) []*pbm.SessionFilter {
 	filterMap := map[string]pbm.SessionFilterEnum{
 		"filter_host":             pbm.SessionFilterEnum_SESSION_FILTER_HOST,
@@ -318,11 +326,13 @@ func parseSessionFilters(r *http.Request) []*pbm.SessionFilter {
 
 	var filters []*pbm.SessionFilter
 	for param, enum := range filterMap {
-		if val := r.URL.Query().Get(param); val != "" {
-			filters = append(filters, &pbm.SessionFilter{
-				FieldName: enum,
-				Value:     val,
-			})
+		for _, val := range r.URL.Query()[param] {
+			if val != "" {
+				filters = append(filters, &pbm.SessionFilter{
+					FieldName: enum,
+					Value:     val,
+				})
+			}
 		}
 	}
 	return filters
