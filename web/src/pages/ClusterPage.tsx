@@ -23,6 +23,7 @@ import { ReloadOutlined } from "@ant-design/icons";
 import { useApi } from "../hooks/useApi";
 import { useLiveRefresh } from "../hooks/useLiveRefresh";
 import {
+  isNotInSync,
   getClusterHealth,
   getClusterReplication,
   getClusterXIDAge,
@@ -170,6 +171,8 @@ export default function ClusterPage() {
       render: (mode: string, record: SegmentInfo) =>
         record.content < 0 ? (
           <Tag>N/A</Tag>
+        ) : !record.mirrored ? (
+          <Tag>No mirror</Tag>
         ) : (
           <Tag color={modeColor(mode)}>{modeLabel(mode)}</Tag>
         ),
@@ -204,9 +207,7 @@ export default function ClusterPage() {
   const segments = clusterHealth.data?.segments || [];
   const totalSegments = segments.length;
   const downSegments = segments.filter((s) => s.status === "d").length;
-  const notInSyncSegments = segments.filter(
-    (s) => s.content >= 0 && !isSynchronizedMode(s.mode)
-  ).length;
+  const notInSyncSegments = segments.filter(isNotInSync).length;
   const unbalanced = segments.filter(
     (s) => s.role !== s.preferredRole
   ).length;

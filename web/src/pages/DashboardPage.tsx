@@ -30,6 +30,7 @@ import { useLiveRefresh } from "../hooks/useLiveRefresh";
 import { useTimeRange } from "../contexts/TimeRangeContext";
 import { useTheme } from "../contexts/ThemeContext";
 import {
+  isNotInSync,
   getAlerts,
   getClusterHealth,
   getClusterInfo,
@@ -268,7 +269,7 @@ export default function DashboardPage() {
     : null;
 
   const downCount = segments.filter((segment) => segment.status !== "u").length;
-  const notSyncCount = segments.filter((segment) => segment.content >= 0 && segment.mode !== "s").length;
+  const notSyncCount = segments.filter(isNotInSync).length;
   const segmentHostCount = new Set(segments.filter((segment) => segment.content >= 0).map((segment) => segment.hostname)).size;
   const segmentCount = segments.filter((segment) => segment.content >= 0).length;
   const standby = segments.find((segment) => segment.content < 0 && segment.role === "m");
@@ -366,7 +367,7 @@ export default function DashboardPage() {
         ? "Attention needed"
         : "Loading cluster status…";
   const statusDetail = level === "healthy"
-    ? `${plural(segmentHostCount, "segment host")} healthy · ${plural(segmentCount, "segment")} in sync · no active alerts · no blocked sessions`
+    ? `${plural(segmentHostCount, "segment host")} healthy · ${plural(segmentCount, "segment")} ${segments.some((segment) => segment.content >= 0 && segment.mirrored) ? "in sync" : "up"} · no active alerts · no blocked sessions`
     : level === "unknown"
       ? "Waiting for cluster, alert and lock status snapshots."
       : issues.join(" · ");

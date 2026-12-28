@@ -45,6 +45,27 @@ func TestClusterInfoEndpoint(t *testing.T) {
 	assert.Equal(t, raw, got.Raw)
 }
 
+func TestClusterHealthSaysWhichSegmentsHaveAMirror(t *testing.T) {
+	setGPCacheForTest(t, gp.SegmentConfig, gp.GpSegmentsConfiguration{
+		{DBID: 1, Content: -1, Role: "p", Mode: "n", Status: "u"},
+		{DBID: 2, Content: 0, Role: "p", Mode: "s", Status: "u"},
+		{DBID: 3, Content: 1, Role: "p", Mode: "n", Status: "u"},
+		{DBID: 4, Content: 0, Role: "m", Mode: "s", Status: "u"},
+	})
+	rec := httptest.NewRecorder()
+
+	newTestServer().handleGetClusterHealth(rec, httptest.NewRequest(http.MethodGet, "/api/cluster/health", nil))
+
+	require.Equal(t, http.StatusOK, rec.Code)
+	var got ClusterHealthResponse
+	require.NoError(t, json.Unmarshal(rec.Body.Bytes(), &got))
+	mirrored := map[int32]bool{}
+	for _, segment := range got.Segments {
+		mirrored[segment.Dbid] = segment.Mirrored
+	}
+	assert.Equal(t, map[int32]bool{1: false, 2: true, 3: false, 4: true}, mirrored)
+}
+
 func TestFailoverHistoryRejectsBadRequests(t *testing.T) {
 	s := newTestServer()
 	for _, query := range []string{

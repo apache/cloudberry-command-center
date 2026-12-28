@@ -30,6 +30,7 @@ import type {
   SegmentInfo,
   SessionStat,
 } from "../api/client";
+import { isNotInSync } from "../api/client";
 import ErrorAlert from "./ErrorAlert";
 import SegmentHostTrends from "./SegmentHostTrends";
 import { useTheme } from "../contexts/ThemeContext";
@@ -86,7 +87,7 @@ function SegmentTile({ segment }: { segment: SegmentInfo }) {
   const { mode } = useTheme();
   const colors = getColors(mode);
   const down = segment.status !== "u";
-  const notSync = segment.content >= 0 && segment.mode !== "s";
+  const notSync = isNotInSync(segment);
   const unhealthy = down || notSync;
   const roleAccent = segment.role === "p" ? colors.textPrimary : colors.mirror;
   const tone = down ? colors.red : notSync ? colors.yellow : roleAccent;
@@ -96,7 +97,7 @@ function SegmentTile({ segment }: { segment: SegmentInfo }) {
       ? colors.alertWarningBg
       : colors.bgCard;
   const status = statusLabel(segment.status);
-  const sync = segment.content < 0 ? "" : segment.mode === "s" ? "synchronized" : "not in sync";
+  const sync = segment.content < 0 ? "" : !segment.mirrored ? "no mirror" : notSync ? "not in sync" : "synchronized";
   const detail = `content ${segment.content} · ${roleLabel(segment.role)} · ${status} · ${segment.hostname}:${segment.port}${sync ? ` · ${sync}` : ""}`;
 
   return (
@@ -370,7 +371,7 @@ export default function DashboardFlow({
       }
       group.segments.push(segment);
       if (segment.status !== "u") group.down++;
-      if (segment.mode !== "s") group.notSync++;
+      if (isNotInSync(segment)) group.notSync++;
     }
     const hosts = Array.from(byHost.values());
     for (const host of hosts) {
@@ -382,7 +383,7 @@ export default function DashboardFlow({
       standby,
       hosts,
       downCount: segments.filter((segment) => segment.status !== "u").length,
-      notSyncCount: segments.filter((segment) => segment.content >= 0 && segment.mode !== "s").length,
+      notSyncCount: segments.filter(isNotInSync).length,
       segmentCount: segments.filter((segment) => segment.content >= 0).length,
     };
   }, [segments]);
