@@ -42,6 +42,7 @@ const PXFPage = lazy(() => import("./pages/PXFPage"));
 const HostsPage = lazy(() => import("./pages/HostsPage"));
 const PidProcInfoPage = lazy(() => import("./pages/PidProcInfoPage"));
 const ClusterPage = lazy(() => import("./pages/ClusterPage"));
+const TopologyPage = lazy(() => import("./pages/TopologyPage"));
 const MaintenancePage = lazy(() => import("./pages/MaintenancePage"));
 const ConfigurationPage = lazy(() => import("./pages/ConfigurationPage"));
 const StoragePage = lazy(() => import("./pages/StoragePage"));
@@ -81,6 +82,7 @@ export default function App() {
         <Route path="/queries" element={<QueriesPage />} />
         <Route path="/query/:ssid/:ccnt" element={<QueryDetailPage />} />
         <Route path="/cluster" element={<ClusterPage />} />
+        <Route path="/topology" element={<TopologyPage />} />
         <Route path="/maintenance" element={<MaintenancePage />} />
         <Route path="/configuration" element={<ConfigurationPage />} />
         <Route path="/storage" element={<StoragePage />} />

@@ -31,6 +31,7 @@ describe("navigation config", () => {
     const keys = items.map((item) => item.key);
     for (const key of [
       "dashboard",
+      "topology",
       "queries",
       "sessions",
       "locks",
