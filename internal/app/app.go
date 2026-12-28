@@ -250,7 +250,12 @@ func (app *AgentApp) unlockFile() {
 	_ = app.filelock.Unlock()
 }
 
+// InitMetrics registers the metrics of the agent. Run is called again after a
+// failed start, and a metric cannot be registered twice.
 func InitMetrics() {
+	if metrics.AgentMetrics != nil {
+		return
+	}
 	metrics.AgentMetrics = &metrics.AgentMetricsType{
 		NewSessions:          promauto.NewCounter(prometheus.CounterOpts{Name: "new_sessions"}),
 		NewQueries:           promauto.NewCounter(prometheus.CounterOpts{Name: "new_queries"}),
@@ -613,6 +618,8 @@ func Run(ctx context.Context, configFile string) error {
 		return err
 	}
 
+	// Before the first server starts, so that a failed start frees its port.
+	defer agentApp.Shutdown()
 	if agentApp.Config.PingPort > 0 {
 		err = agentApp.RunPingHandler(backgroundStorage)
 		if err != nil {
@@ -645,7 +652,6 @@ func Run(ctx context.Context, configFile string) error {
 	if agentApp.Config.DebugPort > 0 {
 		agentApp.RunDebugHandler()
 	}
-	defer agentApp.Shutdown()
 
 	if agentApp.Config.ListenPort > 0 {
 		listenAddr := fmt.Sprintf(":%d", agentApp.Config.ListenPort)
