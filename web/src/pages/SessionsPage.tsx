@@ -19,7 +19,7 @@
 import { useResourceManager } from "../hooks/useResourceManager";
 import ResourceManagerNotice from "../components/ResourceManagerNotice";
 import { useState, useCallback, useEffect } from "react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import {
   Table,
   Card,
@@ -47,6 +47,7 @@ import {
 } from "../api/client";
 import { compareNullsFirst, formatDuration } from "../format";
 import { confirmWithReason } from "../components/confirmWithReason";
+import { blockedByText } from "../components/BlockedBy";
 import ErrorAlert from "../components/ErrorAlert";
 import ExportButton from "../components/ExportButton";
 import SessionStateBadge from "../components/SessionStateBadge";
@@ -69,9 +70,12 @@ export default function SessionsPage() {
     sort: ["TOTAL_RUNNINGTIMESECONDS:DESC"],
   });
   const canOperate = useCan("operate");
+  const canViewAll = useCan("viewAll");
   const [filterUser, setFilterUser] = useState("");
   const [filterDatabase, setFilterDatabase] = useState("");
   const [filterState, setFilterState] = useState("");
+  const [searchParams, setSearchParams] = useSearchParams();
+  const filterGroup = searchParams.get("rsgname") ?? "";
   const [page, setPage] = useState(1);
   const [pageTokens, setPageTokens] = useState<Record<number, string>>({ 1: "" });
 
@@ -90,12 +94,13 @@ export default function SessionsPage() {
     if (filterUser) filters["filter_user"] = filterUser;
     if (filterDatabase) filters["filter_database"] = filterDatabase;
     if (filterState) filters["filter_state"] = filterState;
+    if (filterGroup) filters["filter_rsgname"] = filterGroup;
     return { ...params, pageToken: pageTokens[page] ?? "", filters };
-  }, [params, filterUser, filterDatabase, filterState, page, pageTokens]);
+  }, [params, filterUser, filterDatabase, filterState, filterGroup, page, pageTokens]);
 
   const { data, loading, error, refresh } = useApi(
     () => getSessions(buildParams()),
-    [params, filterUser, filterDatabase, filterState, page, pageTokens],
+    [params, filterUser, filterDatabase, filterState, filterGroup, page, pageTokens],
   );
 
   useEffect(() => {
@@ -254,7 +259,7 @@ export default function SessionsPage() {
       title: "Blocked By",
       dataIndex: "blockedBySessId",
       width: 110,
-      render: (v: number) => (v ? String(v) : ""),
+      render: (v: number) => blockedByText(v),
     },
     { title: "Wait Mode", dataIndex: "waitMode", width: 120, ellipsis: true },
     { title: "Locked Item", dataIndex: "lockedItem", width: 140, ellipsis: true },
@@ -313,15 +318,17 @@ export default function SessionsPage() {
 
       <Card style={{ marginBottom: 16 }}>
         <Space wrap>
-          <Search
-            placeholder="Filter by user"
-            allowClear
-            onSearch={(v) => {
-              setFilterUser(v);
-              resetPagination();
-            }}
-            style={{ width: 180 }}
-          />
+          {canViewAll && (
+            <Search
+              placeholder="Filter by user"
+              allowClear
+              onSearch={(v) => {
+                setFilterUser(v);
+                resetPagination();
+              }}
+              style={{ width: 180 }}
+            />
+          )}
           <Search
             placeholder="Filter by database"
             allowClear
@@ -331,6 +338,18 @@ export default function SessionsPage() {
             }}
             style={{ width: 180 }}
           />
+          {usesResourceGroups && (
+            <Search
+              placeholder="Filter by resource group"
+              defaultValue={filterGroup}
+              allowClear
+              onSearch={(v) => {
+                setSearchParams(v ? { rsgname: v } : {}, { replace: true });
+                resetPagination();
+              }}
+              style={{ width: 200 }}
+            />
+          )}
           <Select
             placeholder="Filter by state"
             allowClear
@@ -349,15 +368,17 @@ export default function SessionsPage() {
               },
             ]}
           />
-          <Switch
-            checkedChildren="System"
-            unCheckedChildren="System"
-            checked={params.showSystem}
-            onChange={(v) => {
-              setParams((p) => ({ ...p, showSystem: v }));
-              resetPagination();
-            }}
-          />
+          {canViewAll && (
+            <Switch
+              checkedChildren="System"
+              unCheckedChildren="System"
+              checked={params.showSystem}
+              onChange={(v) => {
+                setParams((p) => ({ ...p, showSystem: v }));
+                resetPagination();
+              }}
+            />
+          )}
           <Button icon={<ReloadOutlined />} onClick={refresh}>
             Refresh
           </Button>

@@ -210,6 +210,7 @@ type Config struct {
 	Alerts                          AlertsConfig          `config:"alerts" yaml:"alerts"`
 	SQLEditor                       SQLEditorConfig       `config:"sql_editor" yaml:"sql_editor"`
 	WorkloadRules                   WorkloadRulesConfig   `config:"workload_rules" yaml:"workload_rules"`
+	Workload                        WorkloadConfig        `config:"workload" yaml:"workload"`
 }
 
 var _ AppConfig = &Config{}
@@ -426,6 +427,9 @@ func (cfg *Config) Validate() error {
 		if cfg.GRPCTLS.CertFile == "" || cfg.GRPCTLS.KeyFile == "" || cfg.GRPCTLS.CAFile == "" {
 			return fmt.Errorf("grpc_tls.cert_file, grpc_tls.key_file and grpc_tls.ca_file are required when grpc_tls.enabled")
 		}
+	}
+	if err := cfg.Auth.normalizeDefaultRole(); err != nil {
+		return err
 	}
 	if cfg.Auth.Enabled {
 		if cfg.Auth.SessionTTL <= 0 {
