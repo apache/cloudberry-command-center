@@ -665,6 +665,30 @@ workload:
 - `cpuset` is read-only. The CPU limit of a group with a `cpuset` cannot
   be set, because that would remove the `cpuset`.
 
+**Another group in one database.** The database takes the resource group from the role that
+runs a transaction, and a role has one group. With **Assign in a database**, the sessions of
+a role run as another role in one database, and so in the group of that role. The database
+does this at login (`ALTER ROLE etl IN DATABASE dw SET role = etl_batch`), so the group is
+right before a query starts and no extension is needed. Command Center can create the
+second role, which nobody can log in with. It does not grant a role that exists already.
+
+- The sessions have the rights of the second role **instead of** their own, and new tables
+  belong to it. Tables that the first role owns, and rights given to it directly, are missing
+  until the second role gets rights on them. The preview warns when there are any.
+- `"$user"` in `search_path` means the second role. Sessions that find tables in a schema
+  with the name of the first role need that schema in their `search_path`.
+- Only new sessions use the setting. A connection pool has to reconnect.
+- A user can undo it in a session with `SET ROLE NONE`. It sorts work into groups and does
+  not enforce a limit.
+- When the second role is dropped or its grant is taken away, sessions silently run in the
+  normal group again. The page marks such a setting.
+- Superusers, and the account of Command Center, cannot be assigned here. The account of
+  Command Center must be a superuser.
+
+**For one application**, the database cannot choose the group by `application_name`. The
+application has to ask for the role when it connects, for example with
+`PGOPTIONS='-c role=etl_batch'`. **For one application** on the page shows the options to copy.
+
 ### Workload rules
 
 The **Workload → Workload Rules** page shows configuration-driven rules and their

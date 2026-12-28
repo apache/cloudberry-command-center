@@ -110,6 +110,9 @@ var routeAccess = map[string]string{
 	"/api/workload/groups/preview":      "nnny",
 	"/api/workload/queues":              "nyyy",
 	"/api/workload/rules":               "nyyy",
+
+	"/api/workload/groups/assign-database":   "nnny",
+	"/api/workload/groups/unassign-database": "nnny",
 }
 
 func TestEveryRouteAgainstEveryRole(t *testing.T) {

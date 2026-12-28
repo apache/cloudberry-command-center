@@ -155,6 +155,9 @@ var policies = map[string]Policy{
 	"/api/workload/groups/drop":        administer,
 	"/api/workload/groups/assign-role": administer,
 
+	"/api/workload/groups/assign-database":   administer,
+	"/api/workload/groups/unassign-database": administer,
+
 	"/csv/extensions":          readAll,
 	"/csv/queries":             readAll,
 	"/csv/query":               readAll,

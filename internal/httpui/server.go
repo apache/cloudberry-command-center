@@ -208,7 +208,8 @@ func (s *Server) RegisterRoutes(mux routeMux) {
 	handle("/api/workload/groups/history", s.handleGetResourceGroupHistory)
 	handle("/api/workload/groups/io", s.handleGetResourceGroupIO)
 	handle("/api/workload/groups/preview", s.handlePreviewResourceGroupChange)
-	for _, change := range []workload.GroupAction{workload.GroupCreate, workload.GroupAlter, workload.GroupDrop, workload.GroupAssignRole} {
+	for _, change := range []workload.GroupAction{workload.GroupCreate, workload.GroupAlter, workload.GroupDrop, workload.GroupAssignRole,
+		workload.GroupAssignDatabase, workload.GroupUnassignDatabase} {
 		action("/api/workload/groups/"+string(change), resourceGroupAuditPrefix+string(change), s.changeResourceGroup(change))
 	}
 

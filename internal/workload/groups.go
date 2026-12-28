@@ -45,6 +45,8 @@ const (
 type GroupRole struct {
 	Name      string `json:"name"`
 	Superuser bool   `json:"superuser"`
+	CanLogin  bool   `json:"canLogin"`
+	noInherit bool
 }
 
 // ResourceGroup is one resource group with its settings, as stored in the catalog.
@@ -79,6 +81,16 @@ type GroupState struct {
 	// IOLimitSupported says whether io_limit can be set: it needs cgroup v2.
 	IOLimitSupported bool
 	Tablespaces      []Tablespace
+
+	Databases   []string
+	Assignments []DatabaseAssignment
+	// Account is the database role of Command Center. CanManageRoles says whether
+	// it may change every other role, which needs a superuser.
+	Account        string
+	CanManageRoles bool
+	memberOf       map[string][]roleMembership
+	// roleSettings are the Assignments and the settings that keep the login role.
+	roleSettings []DatabaseAssignment
 }
 
 func (s *GroupState) group(name string) *ResourceGroup {
@@ -116,6 +128,7 @@ type GroupIORow struct {
 // groupDB is one connection to the coordinator.
 type groupDB interface {
 	state(ctx context.Context) (*GroupState, error)
+	objects(ctx context.Context, role, database string) (roleObjects, error)
 	// exec runs one statement outside a transaction block and returns the
 	// server's warnings.
 	exec(ctx context.Context, sql string) (warnings []string, err error)
@@ -278,7 +291,7 @@ GROUP BY g.oid, g.rsgname
 ORDER BY g.rsgname`
 
 	groupRolesQuery = `
-SELECT rolname::text, rolsuper, rolresgroup::bigint
+SELECT rolname::text, rolsuper, rolcanlogin, NOT rolinherit, rolresgroup::bigint
 FROM pg_catalog.pg_roles
 WHERE rolname !~ '^pg_'
 ORDER BY rolname`
@@ -296,12 +309,15 @@ SELECT current_setting('max_connections')::bigint,
        AND EXISTS (SELECT 1 FROM pg_catalog.pg_resgroupcapability WHERE reslimittype = 7),
        EXISTS (SELECT 1 FROM pg_catalog.pg_roles WHERE rolname = current_user AND rolsuper)
        OR EXISTS (SELECT 1 FROM pg_catalog.pg_roles
-                  WHERE rolname = 'pg_manage_resource_groups' AND pg_has_role(oid, 'USAGE'))`
+                  WHERE rolname = 'pg_manage_resource_groups' AND pg_has_role(oid, 'USAGE')),
+       current_user::text,
+       EXISTS (SELECT 1 FROM pg_catalog.pg_roles WHERE rolname = current_user AND rolsuper)`
 )
 
 func (d *pgGroupDB) state(ctx context.Context) (*GroupState, error) {
 	state := &GroupState{Groups: make([]*ResourceGroup, 0)}
-	if err := d.conn.QueryRow(ctx, groupAccountQuery).Scan(&state.MaxConnections, &state.IOLimitSupported, &state.CanManage); err != nil {
+	if err := d.conn.QueryRow(ctx, groupAccountQuery).Scan(&state.MaxConnections, &state.IOLimitSupported, &state.CanManage,
+		&state.Account, &state.CanManageRoles); err != nil {
 		return nil, fmt.Errorf("query the service account: %w", err)
 	}
 	if err := d.readTablespaces(ctx, state); err != nil {
@@ -333,6 +349,9 @@ func (d *pgGroupDB) state(ctx context.Context) (*GroupState, error) {
 	if err := d.readRoles(ctx, byOID); err != nil {
 		return nil, err
 	}
+	if err := d.readAssignments(ctx, state); err != nil {
+		return nil, err
+	}
 	return state, nil
 }
 
@@ -346,7 +365,7 @@ func (d *pgGroupDB) readRoles(ctx context.Context, byOID map[int64]*ResourceGrou
 	for rows.Next() {
 		var role GroupRole
 		var oid int64
-		if err := rows.Scan(&role.Name, &role.Superuser, &oid); err != nil {
+		if err := rows.Scan(&role.Name, &role.Superuser, &role.CanLogin, &role.noInherit, &oid); err != nil {
 			return fmt.Errorf("scan resource group role: %w", err)
 		}
 		if g := byOID[oid]; g != nil {

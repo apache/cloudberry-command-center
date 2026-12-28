@@ -37,10 +37,13 @@ const (
 	GroupAlter      GroupAction = "alter"
 	GroupDrop       GroupAction = "drop"
 	GroupAssignRole GroupAction = "assign-role"
+	// GroupAssignDatabase makes a role use another group in one database.
+	GroupAssignDatabase   GroupAction = "assign-database"
+	GroupUnassignDatabase GroupAction = "unassign-database"
 )
 
 // GroupChange is a requested change. No text of the request gets into the SQL
-// except the two quoted names and the names of known tablespaces.
+// except quoted names and the names of known tablespaces.
 type GroupChange struct {
 	Action GroupAction `json:"action"`
 	Group  string      `json:"group"`
@@ -55,6 +58,17 @@ type GroupChange struct {
 	// Role moves from CurrentGroup, the group the user saw, to Group.
 	Role         string `json:"role"`
 	CurrentGroup string `json:"currentGroup"`
+	// Database is where Role runs as RunAs, a role in Group. CurrentRunAs is what
+	// the user saw, "" for no setting.
+	Database     string `json:"database"`
+	RunAs        string `json:"runAs"`
+	CurrentRunAs string `json:"currentRunAs"`
+	// CreateRunAs creates RunAs, with the memberships of Role if CopyMemberships.
+	CreateRunAs     bool `json:"createRunAs"`
+	CopyMemberships bool `json:"copyMemberships"`
+	// ConfirmedStatements is the SQL of the preview. Only changes of a database
+	// need it: their statements depend on memberships that others can change.
+	ConfirmedStatements []string `json:"confirmedStatements"`
 	// ConfirmedWarnings are the warnings that the user saw and accepted. They
 	// must be those of the plan when it is applied.
 	ConfirmedWarnings []string `json:"confirmedWarnings"`
@@ -105,8 +119,15 @@ var groupSettings = []struct {
 	{name: "min_cost", max: math.MaxInt32, value: func(g *ResourceGroup) int64 { return g.MinCost }},
 }
 
+func (c GroupChange) onDatabase() bool {
+	return c.Action == GroupAssignDatabase || c.Action == GroupUnassignDatabase
+}
+
 // planChange checks change against state and returns the statements for it.
 func planChange(state *GroupState, change GroupChange) (*GroupPlan, error) {
+	if change.onDatabase() {
+		return planDatabase(state, change)
+	}
 	if err := checkName("group", change.Group); err != nil {
 		return nil, err
 	}
@@ -294,11 +315,32 @@ func (p *GroupPlan) assignRole(state *GroupState, change GroupChange, name strin
 
 // Preview checks change and returns what Apply would do.
 func (s *GroupService) Preview(ctx context.Context, change GroupChange) (*GroupPlan, error) {
-	state, err := s.State(ctx)
+	ctx, cancel := context.WithTimeout(ctx, groupReadTimeout)
+	defer cancel()
+	db, err := s.open(ctx)
 	if err != nil {
 		return nil, err
 	}
-	return planChange(state, change)
+	defer db.close()
+	return planWith(ctx, db, change)
+}
+
+// planWith reads what the change needs to know and plans it.
+func planWith(ctx context.Context, db groupDB, change GroupChange) (*GroupPlan, error) {
+	state, err := db.state(ctx)
+	if err != nil {
+		return nil, err
+	}
+	plan, err := planChange(state, change)
+	if err != nil || change.Action != GroupAssignDatabase {
+		return plan, err
+	}
+	objects, err := db.objects(ctx, change.Role, change.Database)
+	if err != nil {
+		return nil, err
+	}
+	plan.warnObjects(change, objects)
+	return plan, nil
 }
 
 // Results of one statement and of a whole change.
@@ -347,13 +389,12 @@ func (s *GroupService) Apply(ctx context.Context, change GroupChange) (*GroupRes
 		return nil, err
 	}
 	defer db.close()
-	state, err := db.state(ctx)
+	plan, err := planWith(ctx, db, change)
 	if err != nil {
 		return nil, err
 	}
-	plan, err := planChange(state, change)
-	if err != nil {
-		return nil, err
+	if change.onDatabase() && !slices.Equal(plan.Statements, change.ConfirmedStatements) {
+		return nil, changedSinceRead("this SQL must be confirmed: %s", strings.Join(plan.Statements, "; "))
 	}
 	if !slices.Equal(plan.Warnings, change.ConfirmedWarnings) {
 		return nil, changedSinceRead("these warnings must be confirmed: %s", strings.Join(plan.Warnings, " "))

@@ -16,7 +16,7 @@
  * permissions and limitations under the License.
  */
 
-import type { ResourceGroupChangeResult, ResourceGroupInfo, ResourceGroupIOLimit, ResourceGroupsResponse } from "./api/client";
+import type { DatabaseAssignment, ResourceGroupChangeResult, ResourceGroupInfo, ResourceGroupIOLimit, ResourceGroupsResponse } from "./api/client";
 
 /** The settings that can be changed, by their name in the DDL. */
 export const GROUP_SETTINGS = [
@@ -100,4 +100,36 @@ export function describeOutcome(result: ResourceGroupChangeResult): { type: "suc
     default:
       return { type: "error", text: "Nothing was changed." };
   }
+}
+
+/** Roles that another role can run as here: superusers have to be set up with SQL. */
+export function runAsRoles(groups: ResourceGroupInfo[]): { name: string; group: string }[] {
+  return groups
+    .flatMap((group) => group.roles.filter((role) => !role.superuser).map((role) => ({ name: role.name, group: group.name })))
+    .sort((a, b) => a.name.localeCompare(b.name));
+}
+
+/** The role that is set for exactly this role and database. */
+export function currentRunAs(assignments: DatabaseAssignment[], role?: string, database?: string): string {
+  return assignments.find((item) => item.role === role && item.database === database)?.runAs ?? "";
+}
+
+/** The page changes only settings of one role in one database. */
+export function canChangeAssignment(assignment: DatabaseAssignment): boolean {
+  return assignment.role !== "" && assignment.database !== "";
+}
+
+function quoteName(name: string): string {
+  return `"${name.replace(/"/g, '""')}"`;
+}
+
+/** How one application runs as another role: a libpq option at connect time. */
+export function applicationOptions(login: string, runAs: string): { grant: string; pgoptions: string; url: string } {
+  // The server splits the options at spaces and removes one level of backslashes.
+  const option = `-c role=${runAs.replace(/[\\\s]/g, "\\$&")}`;
+  return {
+    grant: `GRANT ${quoteName(runAs)} TO ${quoteName(login)};`,
+    pgoptions: `PGOPTIONS='${option.replace(/'/g, "'\\''")}'`,
+    url: `options=${encodeURIComponent(option)}`,
+  };
 }

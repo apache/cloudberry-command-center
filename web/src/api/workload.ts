@@ -89,10 +89,23 @@ export interface ResourceGroupInfo {
   /** null when the server does not understand ioLimit. */
   ioLimits: ResourceGroupIOLimit[] | null;
   fingerprint: string;
-  roles: { name: string; superuser: boolean }[];
+  roles: { name: string; superuser: boolean; canLogin: boolean }[];
   running: number | null;
   queueing: number | null;
   hosts: ResourceGroupHostUsage[];
+}
+
+/** A role that runs as another role, and so in the group of that role, in one database. */
+export interface DatabaseAssignment {
+  /** Empty for all roles. */
+  role: string;
+  /** Empty for all databases. */
+  database: string;
+  runAs: string;
+  /** Empty when the role does not exist. */
+  group: string;
+  /** Why the setting has no effect. */
+  problem?: string;
 }
 
 export interface ResourceGroupsResponse {
@@ -102,6 +115,8 @@ export interface ResourceGroupsResponse {
   maxConnections: number;
   tablespaces: string[];
   ioLimitSupported: boolean;
+  assignments: DatabaseAssignment[];
+  databases: string[];
   edit: { available: boolean; reason?: string };
   usageAt: string | null;
   usageError?: string;
@@ -135,7 +150,7 @@ export function getResourceGroupIO(options: RequestOptions = {}) {
   return get<{ rows: ResourceGroupIORow[] }>("/api/workload/groups/io", options);
 }
 
-export type ResourceGroupAction = "create" | "alter" | "drop" | "assign-role";
+export type ResourceGroupAction = "create" | "alter" | "drop" | "assign-role" | "assign-database" | "unassign-database";
 
 export interface ResourceGroupChange {
   group: string;
@@ -147,6 +162,16 @@ export interface ResourceGroupChange {
   fingerprint?: string;
   role?: string;
   currentGroup?: string;
+  /** Role runs as runAs, a role in group, in this database. */
+  database?: string;
+  runAs?: string;
+  /** What the user saw, empty for no setting. */
+  currentRunAs?: string;
+  createRunAs?: boolean;
+  /** Gives the new role the memberships of role. */
+  copyMemberships?: boolean;
+  /** The SQL of the preview. Needed for changes in one database. */
+  confirmedStatements?: string[];
   /** The warnings of the preview that the user accepted. */
   confirmedWarnings?: string[];
 }

@@ -212,6 +212,10 @@ func (f *fakeGroupDB) state(context.Context) (*GroupState, error) {
 	return testGroupState(), nil
 }
 
+func (f *fakeGroupDB) objects(context.Context, string, string) (roleObjects, error) {
+	return roleObjects{}, nil
+}
+
 func (f *fakeGroupDB) exec(ctx context.Context, sql string) ([]string, error) {
 	if ctx.Err() != nil {
 		return nil, ctx.Err()

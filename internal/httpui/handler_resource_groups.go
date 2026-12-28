@@ -78,8 +78,11 @@ type resourceGroupsResponse struct {
 	MaxConnections int64               `json:"maxConnections"`
 	Tablespaces    []string            `json:"tablespaces"`
 	// IOLimitSupported says whether io_limit can be set on this cluster.
-	IOLimitSupported bool                    `json:"ioLimitSupported"`
-	Edit             resourceGroupEditStatus `json:"edit"`
+	IOLimitSupported bool `json:"ioLimitSupported"`
+	// Assignments are the roles that use another group in some databases.
+	Assignments []workload.DatabaseAssignment `json:"assignments"`
+	Databases   []string                      `json:"databases"`
+	Edit        resourceGroupEditStatus       `json:"edit"`
 	// UsageAt is when the usage was measured, UsageError why it is missing.
 	UsageAt    *time.Time `json:"usageAt"`
 	UsageError string     `json:"usageError,omitempty"`
@@ -108,7 +111,8 @@ func (s *Server) handleGetResourceGroups(w http.ResponseWriter, r *http.Request)
 	if !ok {
 		return
 	}
-	response := resourceGroupsResponse{Mode: mode, Supported: gp.UsesResourceGroups(mode), Groups: []resourceGroupView{}, Tablespaces: []string{}}
+	response := resourceGroupsResponse{Mode: mode, Supported: gp.UsesResourceGroups(mode), Groups: []resourceGroupView{}, Tablespaces: []string{},
+		Assignments: []workload.DatabaseAssignment{}, Databases: []string{}}
 	if !response.Supported {
 		writeJSON(w, http.StatusOK, response)
 		return
@@ -121,6 +125,7 @@ func (s *Server) handleGetResourceGroups(w http.ResponseWriter, r *http.Request)
 	}
 	response.MaxConnections = state.MaxConnections
 	response.IOLimitSupported = state.IOLimitSupported
+	response.Assignments, response.Databases = state.Assignments, state.Databases
 	for _, tablespace := range state.Tablespaces {
 		response.Tablespaces = append(response.Tablespaces, tablespace.Name)
 	}
@@ -323,6 +328,9 @@ func describeResourceGroupChange(body []byte) string {
 	target := fmt.Sprintf("group=%q", change.Group)
 	if change.Role != "" {
 		target += fmt.Sprintf(" role=%q", change.Role)
+	}
+	if change.Database != "" {
+		target += fmt.Sprintf(" database=%q runAs=%q", change.Database, change.RunAs)
 	}
 	return target
 }

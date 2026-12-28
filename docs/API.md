@@ -1037,11 +1037,13 @@ the size the server keeps, without splitting a character. gRPC requests have the
 | `GET` | `/api/workload/groups` | basic | Groups with settings, roles and current usage. `supported` is false when the cluster uses resource queues. |
 | `GET` | `/api/workload/groups/history?group=&from=&to=&step=` | basic | Usage over time from ClickHouse, as in [Metric trends](#metric-trends): `runningQueries`, `queuedQueries`, `cpuUsage` (0 to 1) and `memoryUsedBytes`. CPU and memory are the average over the hosts in `metrics` and the highest host in `max`. Without ClickHouse, `available` is false and `reason` says why. |
 | `GET` | `/api/workload/groups/io` | basic | Disk throughput of the groups with an `io_limit`. Measures for at least a second on every segment, so do not poll it. HTTP 404 when gp_toolkit has no such statistics. |
-| `POST` | `/api/workload/groups/preview` | admin | The SQL and warnings of a change. The body is that of the change plus `action`: `create`, `alter`, `drop` or `assign-role`. |
+| `POST` | `/api/workload/groups/preview` | admin | The SQL and warnings of a change. The body is that of the change plus `action`: `create`, `alter`, `drop`, `assign-role`, `assign-database` or `unassign-database`. |
 | `POST` | `/api/workload/groups/create` | admin | `{"group": "etl", "settings": {"cpu_max_percent": 40, "concurrency": 10}}` |
 | `POST` | `/api/workload/groups/alter` | admin | `{"group": "etl", "fingerprint": "...", "settings": {"concurrency": 5}}` |
 | `POST` | `/api/workload/groups/drop` | admin | `{"group": "etl", "fingerprint": "..."}` |
 | `POST` | `/api/workload/groups/assign-role` | admin | `{"group": "etl", "role": "loader", "currentGroup": "default_group"}` |
+| `POST` | `/api/workload/groups/assign-database` | admin | `{"role": "etl", "database": "dw", "runAs": "etl_batch", "group": "batch", "currentRunAs": "", "confirmedStatements": ["..."]}` |
+| `POST` | `/api/workload/groups/unassign-database` | admin | `{"role": "etl", "database": "dw", "currentRunAs": "etl_batch", "confirmedStatements": ["..."]}` |
 
 In a group, `running`, `queueing`, `cpuPercent` (of all cores of the host) and `memoryMb`
 are `null` when not known; `usageAt` is the time of the measurement. `-1` as a limit
@@ -1058,7 +1060,15 @@ have changed since they were read, or the cluster does not use resource groups. 
 warnings needs `confirmedWarnings`, the list of warnings from the preview; when they are
 not those of the change any more, the answer is 409.
 
-The statements cannot share a transaction. Once they have started, the answer is HTTP 200:
+`assignments` lists the roles that run as another role, and so in the `group` of that role, in a
+`database`. An empty `role` or `database` means all. `problem` says why a setting has no effect.
+In `assign-database`, `group` is the group of `runAs`, and `currentRunAs` the setting that the
+user saw, `""` for none. `"createRunAs": true` creates `runAs` in that group, with
+`"copyMemberships": true` as a member of the same roles as `role`. An existing `runAs` must be a
+role that `role` can switch to. Both changes need `confirmedStatements`, the SQL of the preview;
+when the SQL would be different now, the answer is 409.
+
+The statements do not share a transaction. Once they have started, the answer is HTTP 200:
 
 ```json
 {

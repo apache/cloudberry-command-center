@@ -29,6 +29,7 @@ import {
   type ResourceGroupIORow,
   type SessionInfo,
 } from "../api/client";
+import DatabaseAssignments from "../components/DatabaseAssignments";
 import ErrorAlert from "../components/ErrorAlert";
 import { MetricLineChart, trendSourceLabel, type ChartDefinition } from "../components/MetricTrendCharts";
 import ResourceGroupChangeModal, { type ResourceGroupTarget } from "../components/ResourceGroupChangeModal";
@@ -182,6 +183,9 @@ export default function ResourceGroupsPage() {
           scroll={{ x: 1000 }}
         />
       </Card>
+      {data && (
+        <DatabaseAssignments assignments={data.assignments} groups={groups} onChange={canEdit ? setTarget : undefined} />
+      )}
       <Drawer
         open={selected !== undefined}
         width="min(960px, 100vw)"
@@ -212,6 +216,8 @@ export default function ResourceGroupsPage() {
           maxConnections={data.maxConnections}
           tablespaces={data.tablespaces}
           ioLimitSupported={data.ioLimitSupported}
+          assignments={data.assignments}
+          databases={data.databases}
           onClose={() => {
             setTarget(null);
             refresh();

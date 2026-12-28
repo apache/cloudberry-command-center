@@ -18,10 +18,11 @@
 
 import { useState } from "react";
 import { DeleteOutlined, PlusOutlined } from "@ant-design/icons";
-import { Alert, Button, Card, Checkbox, Form, Input, InputNumber, Modal, Select, Space, Table, Tag, Typography } from "antd";
+import { Alert, Button, Card, Checkbox, Form, Input, InputNumber, Modal, Radio, Select, Space, Table, Tag, Typography } from "antd";
 import {
   applyResourceGroupChange,
   previewResourceGroupChange,
+  type DatabaseAssignment,
   type ResourceGroupAction,
   type ResourceGroupChange,
   type ResourceGroupChangeResult,
@@ -30,7 +31,7 @@ import {
   type ResourceGroupPlan,
 } from "../api/client";
 import { useTheme } from "../contexts/ThemeContext";
-import { describeOutcome, GROUP_SETTINGS, groupSettings, IO_LIMITS, ioLimitText, isSet } from "../resourceGroups";
+import { currentRunAs, describeOutcome, GROUP_SETTINGS, groupSettings, IO_LIMITS, ioLimitText, isSet, runAsRoles } from "../resourceGroups";
 import { getCodeBlockStyle } from "../theme";
 import ErrorAlert from "./ErrorAlert";
 
@@ -47,7 +48,9 @@ const STATUS_TAGS = {
 export type ResourceGroupTarget =
   | { action: "create" }
   | { action: "alter" | "drop"; group: ResourceGroupInfo }
-  | { action: "assign-role"; group: ResourceGroupInfo; role?: string };
+  | { action: "assign-role"; group: ResourceGroupInfo; role?: string }
+  | { action: "assign-database"; assignment?: DatabaseAssignment }
+  | { action: "unassign-database"; assignment: DatabaseAssignment };
 
 function titleOf(target: ResourceGroupTarget): string {
   switch (target.action) {
@@ -57,8 +60,12 @@ function titleOf(target: ResourceGroupTarget): string {
       return `Edit ${target.group.name}`;
     case "drop":
       return `Drop ${target.group.name}`;
-    default:
+    case "assign-role":
       return "Assign role";
+    case "assign-database":
+      return "Assign a group in one database";
+    default:
+      return `Remove the setting of ${target.assignment.role} in ${target.assignment.database}`;
   }
 }
 
@@ -68,6 +75,72 @@ interface FormValues {
   group?: string;
   settings?: Record<string, number | null>;
   ioLimits?: Partial<ResourceGroupIOLimit>[];
+  database?: string;
+  runAs?: string;
+  createRunAs?: boolean;
+  copyMemberships?: boolean;
+}
+
+function toOptions(names: string[]) {
+  return names.map((name) => ({ value: name, label: name }));
+}
+
+/** Groups that a normal role can use. */
+function assignableGroups(groups: ResourceGroupInfo[]): string[] {
+  return groups.map((group) => group.name).filter((name) => !["admin_group", "system_group"].includes(name));
+}
+
+/** The role, the database, and the role to run as there. */
+function DatabaseFields({ assignment, groups, databases }: {
+  assignment?: DatabaseAssignment;
+  groups: ResourceGroupInfo[];
+  databases: string[];
+}) {
+  const role = Form.useWatch<string | undefined>("role");
+  const createFirst = assignment === undefined;
+  const create = Form.useWatch<boolean | undefined>("createRunAs") ?? createFirst;
+  const roles = runAsRoles(groups);
+  const logins = groups.flatMap((group) => group.roles).filter((item) => item.canLogin && !item.superuser);
+  return (
+    <>
+      <Form.Item name="role" label="Role" initialValue={assignment?.role} rules={[{ required: true, message: "Select a role" }]}>
+        <Select showSearch disabled={assignment !== undefined} options={toOptions(logins.map((item) => item.name))} />
+      </Form.Item>
+      <Form.Item name="database" label="Database" initialValue={assignment?.database} rules={[{ required: true, message: "Select a database" }]}>
+        <Select showSearch disabled={assignment !== undefined} options={toOptions(databases)} />
+      </Form.Item>
+      <Form.Item
+        name="createRunAs"
+        label="Run as"
+        initialValue={createFirst}
+        extra="The database takes the group from the role that runs a query. So the sessions run as another role in this database."
+      >
+        <Radio.Group options={[{ value: true, label: "A new role" }, { value: false, label: "An existing role" }]} />
+      </Form.Item>
+      {create ? (
+        <>
+          <Form.Item name="name" label="Name of the new role" extra="Nobody can log in with it." rules={[{ required: true, message: "Enter a name" }]}>
+            <Input maxLength={63} placeholder={role ? `${role}_batch` : undefined} />
+          </Form.Item>
+          <Form.Item name="group" label="Resource group" rules={[{ required: true, message: "Select a group" }]}>
+            <Select showSearch options={toOptions(assignableGroups(groups))} />
+          </Form.Item>
+          <Form.Item name="copyMemberships" valuePropName="checked" initialValue={true} extra="Keeps the rights that come from other roles. Rights given to the role directly are not copied.">
+            <Checkbox>Make it a member of the same roles</Checkbox>
+          </Form.Item>
+        </>
+      ) : (
+        <Form.Item name="runAs" label="Existing role" extra="It decides the resource group. The first role must already be a member of it." rules={[{ required: true, message: "Select a role" }]}>
+          <Select
+            showSearch
+            options={roles
+              .filter((item) => item.name !== role)
+              .map((item) => ({ value: item.name, label: `${item.name} (group ${item.group})` }))}
+          />
+        </Form.Item>
+      )}
+    </>
+  );
 }
 
 /** One row per tablespace. An empty field is no limit. */
@@ -126,18 +199,21 @@ function IOLimitFields({ tablespaces }: { tablespaces: string[] }) {
 }
 
 /** Form, then the exact SQL to confirm, then the result of each statement. */
-export default function ResourceGroupChangeModal({ target, groups, maxConnections, tablespaces, ioLimitSupported, onClose }: {
+export default function ResourceGroupChangeModal({ target, groups, maxConnections, tablespaces, ioLimitSupported, assignments, databases, onClose }: {
   target: ResourceGroupTarget;
   groups: ResourceGroupInfo[];
   maxConnections: number;
   tablespaces: string[];
   ioLimitSupported: boolean;
+  assignments: DatabaseAssignment[];
+  databases: string[];
   onClose: () => void;
 }) {
   const { mode } = useTheme();
   const [form] = Form.useForm<FormValues>();
   // The list refreshes in the background; the dialog keeps what the user saw.
   const [shownGroups] = useState(groups);
+  const [shownAssignments] = useState(assignments);
   const [change, setChange] = useState<ResourceGroupChange | null>(null);
   const [plan, setPlan] = useState<ResourceGroupPlan | null>(null);
   const [result, setResult] = useState<ResourceGroupChangeResult | null>(null);
@@ -166,6 +242,22 @@ export default function ResourceGroupChangeModal({ target, groups, maxConnection
     if (target.action === "assign-role") {
       const current = shownGroups.find((group) => group.roles.some((role) => role.name === values.role));
       return { group: values.group ?? "", role: values.role, currentGroup: current?.name };
+    }
+    if (target.action === "unassign-database") {
+      const { role, database, runAs } = target.assignment;
+      return { group: "", role, database, currentRunAs: runAs };
+    }
+    if (target.action === "assign-database") {
+      const place = {
+        role: values.role,
+        database: values.database,
+        currentRunAs: currentRunAs(shownAssignments, values.role, values.database),
+      };
+      if (values.createRunAs) {
+        return { ...place, group: values.group ?? "", runAs: values.name, createRunAs: true, copyMemberships: values.copyMemberships };
+      }
+      const group = runAsRoles(shownGroups).find((item) => item.name === values.runAs)?.group ?? "";
+      return { ...place, group, runAs: values.runAs };
     }
     const settings: Record<string, number> = {};
     for (const [name, value] of Object.entries(values.settings ?? {})) {
@@ -203,7 +295,11 @@ export default function ResourceGroupChangeModal({ target, groups, maxConnection
 
   const apply = () => run(async () => {
     if (!change) return;
-    setResult(await applyResourceGroupChange(action, { ...change, confirmedWarnings: plan?.warnings }));
+    setResult(await applyResourceGroupChange(action, {
+      ...change,
+      confirmedStatements: plan?.statements,
+      confirmedWarnings: plan?.warnings,
+    }));
   });
 
   const needsConfirmation = (plan?.warnings.length ?? 0) > 0;
@@ -216,7 +312,7 @@ export default function ResourceGroupChangeModal({ target, groups, maxConnection
     <Button
       key="apply"
       type="primary"
-      danger={action === "drop"}
+      danger={action === "drop" || action === "unassign-database"}
       loading={busy}
       disabled={needsConfirmation && !confirmed}
       onClick={() => void apply()}
@@ -258,12 +354,19 @@ export default function ResourceGroupChangeModal({ target, groups, maxConnection
             >
               <Select
                 showSearch
-                options={shownGroups
-                  .filter((group) => !["admin_group", "system_group"].includes(group.name))
-                  .map((group) => ({ value: group.name, label: group.name }))}
+                options={toOptions(assignableGroups(shownGroups))}
               />
             </Form.Item>
           </>
+        )}
+        {target.action === "assign-database" && (
+          <DatabaseFields assignment={target.assignment} groups={shownGroups} databases={databases} />
+        )}
+        {target.action === "unassign-database" && (
+          <Text>
+            New sessions do not run as {target.assignment.runAs} any more. The preview shows the role that they use
+            then. Open sessions stay as they are, and the role {target.assignment.runAs} is kept.
+          </Text>
         )}
         {target.action === "create" && (
           <Form.Item name="name" label="Name" rules={[{ required: true, message: "Enter a name" }]}>
@@ -314,7 +417,7 @@ export default function ResourceGroupChangeModal({ target, groups, maxConnection
               dataSource={plan.changes}
               columns={[
                 { title: "Setting", dataIndex: "name" },
-                ...(action === "create" ? [] : [{ title: "Now", dataIndex: "from" }]),
+                ...(action === "create" ? [] : [{ title: "Now", dataIndex: "from", render: (value?: string) => value || "—" }]),
                 { title: action === "create" ? "Value" : "New", dataIndex: "to", render: (value: string) => <Text strong>{value}</Text> },
               ]}
             />
@@ -323,8 +426,8 @@ export default function ResourceGroupChangeModal({ target, groups, maxConnection
           <pre style={getCodeBlockStyle(mode)}>{plan.statements.map((sql) => `${sql};`).join("\n")}</pre>
           {plan.statements.length > 1 && (
             <Text type="secondary">
-              The database cannot run these statements in one transaction. If one fails, the later ones are not run and
-              the earlier ones stay in effect.
+              The statements run one after another, not in one transaction. If one fails, the later ones are not run
+              and the earlier ones stay in effect.
             </Text>
           )}
           {needsConfirmation && (
@@ -371,7 +474,7 @@ export default function ResourceGroupChangeModal({ target, groups, maxConnection
             ]}
           />
           {result.readError && <Alert type="warning" showIcon message="The settings could not be read again" description={result.readError} />}
-          {result.group && action !== "assign-role" && (
+          {result.group && (action === "create" || action === "alter") && (
             <Text type="secondary">
               Now in the database: {Object.entries(groupSettings(result.group)).map(([name, value]) => `${name} ${value}`).join(", ")},
               io_limit {isSet(result.group.ioLimit) ? result.group.ioLimits?.map(ioLimitText).join("; ") ?? result.group.ioLimit : "not set"}

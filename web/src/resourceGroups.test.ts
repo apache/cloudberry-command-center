@@ -18,7 +18,7 @@
 
 import { describe, expect, it } from "vitest";
 import type { ResourceGroupChangeResult, ResourceGroupInfo, ResourceGroupsResponse } from "./api/client";
-import { describeOutcome, highestHost, ioLimitText, isSet, limitText, queuedQueries, waitingGroups } from "./resourceGroups";
+import { applicationOptions, currentRunAs, describeOutcome, highestHost, ioLimitText, isSet, limitText, queuedQueries, runAsRoles, waitingGroups } from "./resourceGroups";
 
 const group = (hosts: ResourceGroupInfo["hosts"]) => ({ hosts }) as ResourceGroupInfo;
 
@@ -74,5 +74,29 @@ describe("describeOutcome", () => {
     expect(result("applied", "applied").type).toBe("success");
     expect(result("failed", "failed", "not_run").text).toBe("Nothing was changed.");
     expect(result("unknown", "applied", "unknown").text).toContain("may or may not");
+  });
+});
+
+describe("groups per database", () => {
+  it("finds only the setting of this role in this database", () => {
+    const settings = [{ role: "", database: "dw", runAs: "a", group: "" }, { role: "etl", database: "dw", runAs: "b", group: "" }];
+    expect(currentRunAs(settings, "etl", "dw")).toBe("b");
+    expect(currentRunAs(settings, "etl", "other")).toBe("");
+    expect(currentRunAs(settings, undefined, "dw")).toBe("");
+  });
+
+  it("offers no superuser to run as", () => {
+    const role = (name: string, superuser: boolean) => ({ name, superuser, canLogin: true });
+    const groups = [{ name: "g", roles: [role("b", false), role("root", true), role("a", false)] }] as ResourceGroupInfo[];
+    expect(runAsRoles(groups)).toEqual([{ name: "a", group: "g" }, { name: "b", group: "g" }]);
+  });
+
+  it("quotes names for SQL, the shell and a URL", () => {
+    expect(applicationOptions("etl", "etl_batch")).toEqual({
+      grant: 'GRANT "etl_batch" TO "etl";', pgoptions: "PGOPTIONS='-c role=etl_batch'", url: "options=-c%20role%3Detl_batch",
+    });
+    const odd = applicationOptions('a"b', "it's one");
+    expect(odd.grant).toBe(`GRANT "it's one" TO "a""b";`);
+    expect(odd.pgoptions).toBe(String.raw`PGOPTIONS='-c role=it'\''s\ one'`);
   });
 });
