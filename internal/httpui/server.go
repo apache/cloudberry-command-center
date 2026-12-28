@@ -35,6 +35,7 @@ import (
 	"github.com/apache/cloudberry-command-center/internal/alerts"
 	"github.com/apache/cloudberry-command-center/internal/audit"
 	authn "github.com/apache/cloudberry-command-center/internal/auth"
+	"github.com/apache/cloudberry-command-center/internal/backup"
 	"github.com/apache/cloudberry-command-center/internal/config"
 	ygrpc "github.com/apache/cloudberry-command-center/internal/grpc"
 	"github.com/apache/cloudberry-command-center/internal/metricshistory"
@@ -67,6 +68,7 @@ type Server struct {
 	workloadRules         *workload.RuleService
 	settings              *settingsSnapshot
 	operations            *operations.Service
+	backups               *backup.Service
 	loginLimiter          *loginLimiter
 	// authenticateLogin checks a login password; tests replace it.
 	authenticateLogin func(ctx context.Context, pg config.PGConfig, authConfig config.AuthConfig, username, password string) (*authn.Identity, error)
@@ -180,7 +182,7 @@ func (s *Server) RegisterRoutes(mux routeMux) {
 	handle("/api/config-advisor", s.handleGetConfigAdvisor)
 	handle("/api/config-advisor/os", s.handleGetHostConfigAdvisor)
 	handle("/api/pxf", s.handleGetPXF)
-	handle("/api/backups", s.handleGetBackups)
+	s.registerBackupRoutes(handle, action)
 	handle("/api/operations", s.handleGetOperations)
 	handle("/api/operations/detail", s.handleGetOperation)
 	handle("/api/operations/log", s.handleGetOperationLog)

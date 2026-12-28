@@ -808,8 +808,8 @@ When `auth.enabled` is true, every route has a lowest role in one table
 | `/api/sessions`, `/api/session/*`, `/api/stats/sessions`, `/api/queries`, `/api/query/*`, `/api/history/*` and the exports | own | yes | yes | yes |
 | `/api/action/terminate-query`, `/api/action/terminate-queries` | own | own | yes | yes |
 | Other read endpoints, `/api/sql/*` (see also `sql_editor.allowed_roles`), `/csv/*` | no | yes | yes | yes |
-| Other `/api/action/*`, `/api/alerts/ack`, `/api/operations/log` | no | no | yes | yes |
-| `/api/audit-log`, `/api/roles`, `/api/settings`, `/api/alerts/test-notification`, `/api/operations/cancel` | no | no | no | yes |
+| Other `/api/action/*`, `/api/alerts/ack`, `/api/operations/log`, `/api/backups/output` | no | no | yes | yes |
+| `/api/audit-log`, `/api/roles`, `/api/settings`, `/api/alerts/test-notification`, `/api/operations/cancel`, all `/api/backups/*` except `detail`, `schedules` and `output` | no | no | no | yes |
 
 "Own" means that the server adds the user name to the request:
 
@@ -846,6 +846,17 @@ When `auth.enabled` is true, every route has a lowest role in one table
 | `GET` | `/api/operations/detail` | One operation. Query param: `id`. |
 | `GET` | `/api/operations/log` | A part of the output: `text`, `offset`, `next`, `size`. Query params: `id`, `offset` (`-1` is the last part). Operator and admin. |
 | `POST` | `/api/operations/cancel` | Asks the running utility of `{id}` to stop. `400` with the reason when that is not safe. Admin only, audited. |
+| `GET` | `/api/backups` | History of `gpbackup`: `available`, `message`, `historyFile`, `summary`, `backups[]`, and `tools` (`directory`, `missing[]`, `hint`; `null` when not known). |
+| `GET` | `/api/backups/detail` | One backup, query param `timestamp`: `backup`, `contents` (`schemas[]`, `tables[]`; `null` when it cannot be read), `problems[]` (missing files), `unchecked` (why the files were not checked), `neededBy[]`, `operationId`. |
+| `GET` | `/api/backups/output` | `report` and `log` of `gpbackup` for `timestamp`, passwords and keys removed; empty when not found. Operator and admin. |
+| `GET` | `/api/backups/objects` | `databases[]`, and `schemas[]` and `tables[]` of the query param `database`. Admin only. |
+| `POST` | `/api/backups/run/preview` | What a backup would do, for `{database, type, schemas[], tables[], leafPartitionData, compression, compressionLevel, jobs, backupDir, pluginConfig, withStats}`: `changes[]`, `commands[]`, `warnings[]`, `blockers[]`, `confirm`, `hash`. Admin only, like all previews. |
+| `POST` | `/api/backups/run` | Starts it: `{options, hash, confirm, reason}`. Returns the operation. `403` while operations are off, `409` when another backup or restore runs or the preview is out of date. Admin only, audited. |
+| `POST` | `/api/backups/restore/preview`, `/api/backups/restore` | The same for a restore. The options are `{timestamp, database, replaceRows, schemas[], tables[], jobs, pluginConfig, analyze}`. |
+| `GET` | `/api/backups/schedules` | `schedules[]` with `nextAt` and the last `runs[]`, and `readOnly` (why none runs). |
+| `POST` | `/api/backups/schedules/preview` | A preview for a schedule that need not be saved, with the `next[]` times and `chains[]` (what retention would delete). |
+| `POST` | `/api/backups/schedules/save`, `/api/backups/schedules/delete` | An empty `id` adds a schedule. `409` when `version` is not the current one. Admin only, audited with the old and the new value. |
+| `POST` | `/api/backups/cleanup/preview`, `/api/backups/cleanup` | Deletes the old backups of the schedule `id` now. `confirm` is the name of the schedule. |
 | `GET` | `/api/settings` | Read-only effective Command Center configuration snapshot. Requires the admin role when authentication is enabled. |
 | `GET` | `/api/metrics/trends` | Host and cluster trends, see [Metric trends](#metric-trends). |
 | `GET` | `/api/cluster/info` | Database identity parsed from the coordinator `SELECT version()` string: `system`, `version`, `postgresVersion`, `build`, `platform`, and the raw `raw` value. |

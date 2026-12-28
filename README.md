@@ -404,6 +404,8 @@ alerts:
     threshold: 50       # percent of transaction ID (XID or MXID) wraparound limit
   replication_lag:
     threshold: 60       # seconds
+  backup_overdue:
+    threshold: 7        # days without a successful backup
 ```
 
 Every built-in rule accepts `enabled`, `severity` (`warning` or `critical`),
@@ -412,7 +414,8 @@ Rule IDs are `coordinator_unreachable`, `segment_down`, `mirror_not_in_sync`, `x
 `replication_lag`, `cluster_unbalanced`, `query_long_running`, `query_spill_large`,
 `blocked_session`, `host_cpu_high`, `host_memory_high`,
 `host_disk_high`, `host_disk_critical`, `connections_high`,
-`query_queued_long`, and `data_collection_error`. Defaults:
+`query_queued_long`, `backup_failed`, `backup_missed`, `backup_overdue`, and
+`data_collection_error`. Defaults:
 segment/mirror/unbalance rules are critical or warning without a numeric
 threshold; query long-running 3600s, spill 10 GiB, blocked 300s, transaction ID
 (XID or MXID) age 50% of the wraparound limit, replication lag 60s, host CPU/memory
@@ -449,6 +452,14 @@ a restart resolves its alerts.
 `query_queued_long` (warning) covers queries that wait for a resource group or a
 resource queue. The wait is counted from the start of the query, and queries of
 superusers are included.
+
+`backup_failed` (critical), `backup_missed` and `backup_overdue` (warning) watch the
+[backups](#backups). `backup_failed` looks at the latest backup of each schedule, and at
+the latest backup of each database that ran outside a schedule in the last 7 days.
+`backup_missed` fires when a planned backup could not start in time. `backup_overdue`
+only checks databases that have a schedule or had a successful backup before. If a
+database ever had a backup of the whole database, only such backups count. Backups
+without data never count.
 
 If one alert data source fails (for example the XID or replication query), the
 remaining sources are still evaluated, the existing alerts for the unavailable
@@ -651,6 +662,53 @@ the command line.
   the cluster confirms it. When nobody can tell, the result is "unknown".
 - **Records.** The state and the output of the last 100 operations are in `state_dir` (mode 0600,
   passwords and keys removed). Every start, end and cancel is in the Audit Log.
+
+### Backups
+
+**Operations → Backups** shows the history of `gpbackup`, and admins can back up, restore and
+plan backups there. It needs [cluster operations](#cluster-operations) and, on every host,
+[Apache Cloudberry Backup](https://github.com/apache/cloudberry-backup) with `gpbackup`,
+`gprestore` and `gpbackman`. The page says which of them are missing on the coordinator. While
+operations are off, the history and all previews still work.
+
+- **Backup.** Full or incremental, of a whole database, some schemas or some tables. An incremental
+  backup needs an earlier one with leaf partition data and the same database, schemas, place,
+  compression and number of segments; the preview names it. Incremental backups of single tables are
+  not offered.
+- **Storage.** A directory with the same path on every host, or a storage plugin. For a plugin you
+  give the path of its configuration file on the coordinator. The file must belong to the user of
+  Command Center or to root, and nobody else may write to it or replace it. Command Center reads only the name of
+  the plugin from it and never shows, copies or asks for credentials.
+- **Restore.** Into a new database by default. A database that exists needs its name typed. There you
+  either create the objects, and none of them may exist, or empty the tables and load the rows of
+  the backup. Before the start, Command Center checks that every file is there, on the coordinator
+  and on the segments, for the backup and all backups that it is built on. This needs a superuser or
+  `pg_read_server_files`, and it is not possible for files of a plugin. A backup of a cluster with
+  another number of segments is restored with `--resize-cluster`.
+  `gprestore` reads the files of a segment on the host where its primary runs. After a failover, rebalance
+  the cluster before you restore. A backup that was taken while segments ran on the hosts of their
+  mirrors has files there; the preview of such a backup says so. Storage that all hosts share avoids this.
+  Take a new backup after `gpexpand` has redistributed all tables: `gprestore` 2.2.0 cannot create
+  the partitioned tables of a backup that was taken before that, between the two phases.
+- **Schedules.** Daily, weekly or monthly, at a time in the time zone that you choose. When the clocks
+  go forward over that time, the backup runs an hour later that day. A schedule of incremental
+  backups takes a full one when it has none to continue, and every so many days.
+- **Late and missed.** While another backup or restore runs, or Command Center is down, a planned
+  backup waits as long as the schedule allows. After that it is missed: it does not run, and there is an
+  alert. A restart of Command Center never runs a planned backup twice.
+- **Retention.** Off by default. After a successful backup, old backups of that schedule are deleted
+  with `gpbackman`. A full backup goes only together with all incremental ones that need it, when the
+  latest of them is old enough, and a number of full backups of the same database and objects
+  always stays. While a schedule is paused, nothing is deleted. Backups that somebody else
+  made are never deleted, and neither is a chain that somebody else's incremental backup continues.
+  Nothing in directories is deleted while segments run on the hosts of their mirrors. `gpbackman` stops at the
+  first backup whose files it does not find, so Command Center tries such a backup again after all others.
+  The schedule shows what it would delete.
+- **Alerts.** `backup_failed`, `backup_missed` and `backup_overdue`, see [Alerts](#alerts).
+
+The schedules are in `backup-schedules.json` in `cluster_operations.state_dir`. They run on this
+coordinator only; after a failover, copy the file to the new one. Backups with `gpbackup` by hand
+appear in the history too, and a running one blocks the start of another.
 
 ### Resource queues
 

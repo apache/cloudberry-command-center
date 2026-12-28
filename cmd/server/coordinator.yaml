@@ -49,8 +49,8 @@ app:
 #   basic_roles: [cc_viewers]   # members still see everything
 
 
-# Run gprecoverseg and other utilities of the cluster from the Web UI (see
-# "Cluster operations" in README.md). Off by default; needs auth.enabled.
+# Run gprecoverseg, gpbackup and other utilities of the cluster from the Web UI
+# (see "Cluster operations" and "Backups" in README.md). Off by default; needs auth.enabled.
 # cluster_operations:
 #   enabled: true
 #   state_dir: /var/lib/cloudberry-command-center/operations
