@@ -64,6 +64,9 @@ type AlertsConfig struct {
 	HostDiskCritical AlertRuleConfig `config:"host_disk_critical" yaml:"host_disk_critical" json:"hostDiskCritical"`
 	// CoordinatorUnreachable fires when a separate SELECT 1 gets no answer.
 	CoordinatorUnreachable AlertRuleConfig `config:"coordinator_unreachable" yaml:"coordinator_unreachable" json:"coordinatorUnreachable"`
+	// QueryRegression covers the queries that the regression check found. Its
+	// threshold is how many times slower a query has to be.
+	QueryRegression AlertRuleConfig `config:"query_regression" yaml:"query_regression" json:"queryRegression"`
 	// Notifications delivers alert events by webhook and email.
 	Notifications NotificationsConfig `config:"notifications" yaml:"notifications" json:"notifications"`
 }
@@ -90,6 +93,7 @@ func DefaultAlertsConfig() AlertsConfig {
 		HostDiskHigh:           AlertRuleConfig{Enabled: true, Severity: "warning", Threshold: 85, For: 5 * time.Minute},
 		HostDiskCritical:       AlertRuleConfig{Enabled: true, Severity: "critical", Threshold: 95, For: time.Minute},
 		CoordinatorUnreachable: AlertRuleConfig{Enabled: true, Severity: "critical", For: 30 * time.Second},
+		QueryRegression:        AlertRuleConfig{Enabled: true, Severity: "warning", Threshold: 2},
 		Notifications:          DefaultNotificationsConfig(),
 	}
 }
@@ -113,6 +117,7 @@ func (cfg AlertsConfig) RulesByID() map[string]AlertRuleConfig {
 		"host_disk_critical":      cfg.HostDiskCritical,
 		"data_collection_error":   cfg.DataCollectionError,
 		"coordinator_unreachable": cfg.CoordinatorUnreachable,
+		"query_regression":        cfg.QueryRegression,
 	}
 }
 

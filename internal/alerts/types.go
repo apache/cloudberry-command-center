@@ -36,8 +36,12 @@ type Snapshot struct {
 	// Connections is nil when it was not read.
 	Connections *ConnectionSample
 	// Disks holds the filesystems of the hosts that reported recently.
-	Disks      []DiskSample
-	DataErrors []DataError
+	Disks []DiskSample
+	// Regressions holds the queries that the last regression check found.
+	Regressions []RegressionSample
+	// RegressionsTruncated means that the check found more than it returned.
+	RegressionsTruncated bool
+	DataErrors           []DataError
 	// CoordinatorError says why the coordinator did not answer the probe. It is
 	// empty when it answered or was not probed.
 	CoordinatorError string
@@ -130,6 +134,19 @@ func (d DiskSample) UsedPercent() float64 {
 		return 0
 	}
 	return float64(d.UsedBytes) / total * 100
+}
+
+// RegressionSample is an archived query that became slower. It has no SQL
+// text, so none can get into an alert.
+type RegressionSample struct {
+	QueryID         string
+	User            string
+	Database        string
+	BaselineSeconds float64
+	RecentSeconds   float64
+	Factor          float64
+	Runs            uint64
+	PlanChanged     bool
 }
 
 // XIDAgeSample is the worst XID/MXID age for one database across the cluster.
