@@ -138,6 +138,21 @@ func TestSerializableObject(t *testing.T) {
 	assert.Equal(t, expectedSlice, resultSlice)
 }
 
+func TestStoreSerializableDataStopsWhenTheChannelIsClosed(t *testing.T) {
+	closed := make(coordinator.SerializableChan)
+	close(closed)
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		coordinator.StoreSerializableData(context.Background(), zap.NewNop().Sugar(), closed, newMockWriter())
+	}()
+	select {
+	case <-done:
+	case <-time.After(10 * time.Second):
+		t.Fatal("still running after the channel was closed")
+	}
+}
+
 func TestWriteSession(t *testing.T) {
 	mockWriter := newMockWriter()
 	// 1 second should be enough to read data from channel and write them to file
