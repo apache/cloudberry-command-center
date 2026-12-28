@@ -24,6 +24,7 @@ import (
 	"time"
 
 	"google.golang.org/grpc"
+	"google.golang.org/grpc/backoff"
 	"google.golang.org/grpc/connectivity"
 )
 
@@ -31,6 +32,10 @@ var (
 	segConnections    = make(map[string]*grpc.ClientConn)
 	segConnectionLock sync.Mutex
 )
+
+// maxSegmentRetryDelay is the longest pause between two attempts to connect to a
+// segment agent.
+const maxSegmentRetryDelay = 15 * time.Second
 
 func getGrpcClientConnection(ctx context.Context, hostname string, portn uint32, segConnectTimeoutSec float64) (*grpc.ClientConn, error) {
 	var err error
@@ -42,14 +47,18 @@ func getGrpcClientConnection(ctx context.Context, hostname string, portn uint32,
 			return conn, nil
 		}
 	}
-	connectTimeout := time.Second * time.Duration(segConnectTimeoutSec)
+	// Without a backoff gRPC dials an unreachable host again and again without a
+	// pause. The short maximum lets a host that is back answer soon.
+	params := grpc.ConnectParams{
+		Backoff:           backoff.DefaultConfig,
+		MinConnectTimeout: time.Second * time.Duration(segConnectTimeoutSec),
+	}
+	params.Backoff.MaxDelay = maxSegmentRetryDelay
 	if portn > 0 {
 		conn, err = grpc.NewClient(
 			net.JoinHostPort(hostname, strconv.FormatUint(uint64(portn), 10)),
 			grpc.WithTransportCredentials(getGRPCClientCredentials()),
-			grpc.WithConnectParams(grpc.ConnectParams{
-				MinConnectTimeout: connectTimeout,
-			}),
+			grpc.WithConnectParams(params),
 		)
 	} else {
 		conn, err = grpc.NewClient(
@@ -59,9 +68,7 @@ func getGrpcClientConnection(ctx context.Context, hostname string, portn uint32,
 				var d net.Dialer
 				return d.DialContext(ctx, "unix", addr)
 			}),
-			grpc.WithConnectParams(grpc.ConnectParams{
-				MinConnectTimeout: connectTimeout,
-			}),
+			grpc.WithConnectParams(params),
 		)
 	}
 	if err != nil {
