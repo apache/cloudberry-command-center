@@ -807,6 +807,8 @@ export interface ConfigAdvisorCheck {
   recommended: string;
   reason: string;
   fix: string;
+  /** The fix as a change that can be previewed. */
+  change: { name: string; coordinator: string; segments: string } | null;
   docUrl: string;
   details: ConfigAdvisorDetail[] | null;
 }

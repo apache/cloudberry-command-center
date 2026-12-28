@@ -46,6 +46,7 @@ const (
 var programs = map[string]Lock{
 	"gpactivatestandby": LockTopology,
 	"gpaddmirrors":      LockTopology,
+	"gpconfig":          LockTopology, // a copy of a segment has a copy of its file
 	"gpexpand":          LockTopology,
 	"gpinitstandby":     LockTopology,
 	"gpmovemirrors":     LockTopology,

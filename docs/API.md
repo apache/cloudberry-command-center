@@ -809,7 +809,7 @@ When `auth.enabled` is true, every route has a lowest role in one table
 | `/api/action/terminate-query`, `/api/action/terminate-queries` | own | own | yes | yes |
 | Other read endpoints, `/api/sql/*` (see also `sql_editor.allowed_roles`), `/csv/*` | no | yes | yes | yes |
 | Other `/api/action/*`, `/api/alerts/ack`, `/api/operations/log` | no | no | yes | yes |
-| `/api/audit-log`, `/api/roles`, `/api/settings`, `/api/alerts/test-notification`, `/api/operations/cancel` | no | no | no | yes |
+| `/api/audit-log`, `/api/roles`, `/api/settings`, `/api/alerts/test-notification`, `/api/operations/cancel`, `/api/configuration/parameter`, `/api/configuration/preview`, `/api/configuration/change` | no | no | no | yes |
 
 "Own" means that the server adds the user name to the request:
 
@@ -846,6 +846,10 @@ When `auth.enabled` is true, every route has a lowest role in one table
 | `GET` | `/api/operations/detail` | One operation. Query param: `id`. |
 | `GET` | `/api/operations/log` | A part of the output: `text`, `offset`, `next`, `size`. Query params: `id`, `offset` (`-1` is the last part). Operator and admin. |
 | `POST` | `/api/operations/cancel` | Asks the running utility of `{id}` to stop. `400` with the reason when that is not safe. Admin only, audited. |
+| `GET` | `/api/configuration/changes` | `enabled`, `editable[]` (names that can be changed), `waiting[]` (parameters that wait for a restart, with `instances[]`), `waitingError`, `restartCommand`, and `changes[]`, newest first: `id` (of the operation), `name`, `user`, `reason`, `state`, `message`, `started`, `finished`, `old`, `new`, `mixed` (the segments had different values before). |
+| `GET` | `/api/configuration/parameter` | One parameter that can be changed. Query param: `name`. Returns `parameter` (type, unit, range), `effect` (`reload`, `new-sessions` or `restart`), `instances[]` (`content`, `host`, `file`, `running`, `pending`), `values` and `mixed`. Admin only. |
+| `POST` | `/api/configuration/preview` | What a change would do. Body: `name`, `coordinator`, `segments`; `null` means "not set". Returns the fields of `/api/configuration/parameter`, and `new`, `changes[]`, `commands[]`, `warnings[]`, `blockers[]` and `hash`. `400` for a value or a parameter that is not allowed. Admin only. |
+| `POST` | `/api/configuration/change` | Starts the change of a preview: its body, `hash` and an optional `reason`. Returns the operation. `409` when the values changed since the preview or another operation runs, `403` while `cluster_operations.parameter_edit_enabled` is off. Admin only, audited. |
 | `GET` | `/api/settings` | Read-only effective Command Center configuration snapshot. Requires the admin role when authentication is enabled. |
 | `GET` | `/api/metrics/trends` | Host and cluster trends, see [Metric trends](#metric-trends). |
 | `GET` | `/api/cluster/info` | Database identity parsed from the coordinator `SELECT version()` string: `system`, `version`, `postgresVersion`, `build`, `platform`, and the raw `raw` value. |

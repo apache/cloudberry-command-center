@@ -114,6 +114,7 @@ var policies = map[string]Policy{
 	"/api/config-advisor":               readAll,
 	"/api/config-advisor/os":            readAll,
 	"/api/configuration":                readAll,
+	"/api/configuration/changes":        readAll,
 	"/api/databases":                    readAll,
 	"/api/databases/table":              readAll,
 	"/api/databases/tree":               readAll,
@@ -147,6 +148,10 @@ var policies = map[string]Policy{
 	// The output has names of hosts and tables.
 	"/api/operations/log":    {Method: http.MethodGet, MinRole: RoleOperator},
 	"/api/operations/cancel": administer,
+
+	"/api/configuration/parameter": readAdmin,
+	"/api/configuration/preview":   administer,
+	"/api/configuration/change":    administer,
 
 	"/api/alerts/test-notification": {Method: http.MethodPost, MinRole: RoleAdmin},
 	"/api/audit-log":                readAdmin,

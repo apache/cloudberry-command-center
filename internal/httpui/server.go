@@ -39,6 +39,7 @@ import (
 	ygrpc "github.com/apache/cloudberry-command-center/internal/grpc"
 	"github.com/apache/cloudberry-command-center/internal/metricshistory"
 	"github.com/apache/cloudberry-command-center/internal/operations"
+	"github.com/apache/cloudberry-command-center/internal/parameters"
 	"github.com/apache/cloudberry-command-center/internal/queryhistory"
 	"github.com/apache/cloudberry-command-center/internal/recommendations"
 	"github.com/apache/cloudberry-command-center/internal/sqleditor"
@@ -67,6 +68,7 @@ type Server struct {
 	workloadRules         *workload.RuleService
 	settings              *settingsSnapshot
 	operations            *operations.Service
+	parameters            *parameters.Service
 	loginLimiter          *loginLimiter
 	// authenticateLogin checks a login password; tests replace it.
 	authenticateLogin func(ctx context.Context, pg config.PGConfig, authConfig config.AuthConfig, username, password string) (*authn.Identity, error)
@@ -175,6 +177,9 @@ func (s *Server) RegisterRoutes(mux routeMux) {
 	handle("/api/cluster/vacuum", s.handleGetClusterVacuum)
 	handle("/api/cluster/failover-history", s.handleGetFailoverHistory)
 	handle("/api/configuration", s.handleGetConfiguration)
+	handle("/api/configuration/changes", s.handleGetParameterChanges)
+	handle("/api/configuration/parameter", s.handleGetParameter)
+	handle("/api/configuration/preview", s.handlePreviewParameter)
 	handle("/api/storage", s.handleGetStorage)
 	handle("/api/recommendations", s.handleGetRecommendations)
 	handle("/api/config-advisor", s.handleGetConfigAdvisor)
@@ -201,6 +206,7 @@ func (s *Server) RegisterRoutes(mux routeMux) {
 	action("/api/action/terminate-sessions", "terminate-sessions", s.handleTerminateSessions)
 	action("/api/action/move-query-rsg", "move-query-rsg", s.handleMoveQueryToResourceGroup)
 	action("/api/alerts/ack", "ack-alert", s.handleAckAlert)
+	action("/api/configuration/change", "change-parameter", s.handleChangeParameter)
 	action("/api/operations/cancel", "cancel-operation", s.handleCancelOperation)
 	action("/api/alerts/test-notification", "test-notification", s.handleTestNotification)
 	handle("/api/sql/meta", s.handleGetSQLMeta)

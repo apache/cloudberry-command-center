@@ -74,13 +74,14 @@ func TestBuildSegmentConsistencyChecks(t *testing.T) {
 	for _, definition := range configAdvisorSettings {
 		params[definition.Name] = map[int]string{0: "same", 1: "same", 2: "same", 3: "same"}
 	}
-	checks := buildSegmentConsistencyChecks(primaryByHost, params)
+	coordinator := map[string]GpSetting{"max_connections": {Setting: "250"}}
+	checks := buildSegmentConsistencyChecks(coordinator, primaryByHost, params)
 	require.Len(t, checks, 1)
 	assert.Equal(t, "segment-consistency", checks[0].ID)
 	assert.Equal(t, "ok", checks[0].Severity)
 
 	params["statement_mem"][1] = "different"
-	checks = buildSegmentConsistencyChecks(primaryByHost, params)
+	checks = buildSegmentConsistencyChecks(coordinator, primaryByHost, params)
 	require.Len(t, checks, 1)
 	assert.Equal(t, "consistency:statement_mem", checks[0].ID)
 	assert.Equal(t, "warning", checks[0].Severity)
@@ -93,4 +94,17 @@ func TestMaxPromotedOnHostFailureUsesMirrorLayout(t *testing.T) {
 	// Spread mirroring: one mirror from each host, so one failure adds one.
 	assert.Equal(t, 1, maxPromotedOnHostFailure([]int{0, 2}, primaryHost))
 	assert.Equal(t, 0, maxPromotedOnHostFailure(nil, primaryHost))
+}
+
+func TestAdvisorFixIsWhatThePreviewGets(t *testing.T) {
+	// gpconfig refuses max_connections when the segments have no more than the coordinator.
+	checks := buildMaxConnectionsCheck(map[string]GpSetting{"max_connections": {Setting: "250"}},
+		map[string][]int{"sdw1": {0}}, map[string]map[int]string{"max_connections": {0: "200"}})
+	assert.Equal(t, "gpconfig -c max_connections -v 750 -m 250", checks[0].Fix)
+	assert.Equal(t, &ConfigAdvisorChange{Name: "max_connections", Coordinator: "250", Segments: "750"}, checks[0].Change)
+
+	// Making the segments equal must not change the coordinator.
+	checks = buildSegmentConsistencyChecks(map[string]GpSetting{"max_connections": {Setting: "250"}},
+		map[string][]int{"sdw1": {0, 1, 2}}, map[string]map[int]string{"max_connections": {0: "750", 1: "750", 2: "500"}})
+	assert.Equal(t, "gpconfig -c max_connections -v 750 -m 250", checks[0].Fix)
 }

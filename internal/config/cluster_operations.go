@@ -27,10 +27,14 @@ type ClusterOperationsConfig struct {
 	Enabled bool `config:"enabled" yaml:"enabled" json:"enabled"`
 	// StateDir keeps the state and the log of each operation.
 	StateDir string `config:"state_dir" yaml:"state_dir" json:"stateDir"`
+	// ParameterEditEnabled also lets admins change database parameters.
+	ParameterEditEnabled bool `config:"parameter_edit_enabled" yaml:"parameter_edit_enabled" json:"parameterEditEnabled"`
 }
 
 func (cfg ClusterOperationsConfig) validate(authEnabled bool) error {
 	switch {
+	case cfg.ParameterEditEnabled && !cfg.Enabled:
+		return errors.New("cluster_operations.parameter_edit_enabled needs cluster_operations.enabled: true")
 	case !cfg.Enabled:
 		return nil
 	case !authEnabled:

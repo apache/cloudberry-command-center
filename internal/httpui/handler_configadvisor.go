@@ -22,6 +22,7 @@ import (
 	"time"
 
 	"github.com/apache/cloudberry-command-center/internal/gp"
+	"github.com/apache/cloudberry-command-center/internal/parameters"
 )
 
 // handleGetConfigAdvisor handles GET /api/config-advisor.
@@ -46,6 +47,11 @@ func (s *Server) handleGetConfigAdvisor(w http.ResponseWriter, r *http.Request) 
 		s.logger.Errorf("UI GetConfigAdvisorReport error: %v", err)
 		writeJSONError(w, http.StatusInternalServerError, err.Error())
 		return
+	}
+	for i, check := range report.Checks {
+		if check.Change != nil && !parameters.Editable(check.Change.Name) {
+			report.Checks[i].Change = nil
+		}
 	}
 	writeJSON(w, http.StatusOK, report)
 }

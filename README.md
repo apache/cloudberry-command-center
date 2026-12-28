@@ -652,6 +652,45 @@ the command line.
 - **Records.** The state and the output of the last 100 operations are in `state_dir` (mode 0600,
   passwords and keys removed). Every start, end and cancel is in the Audit Log.
 
+### Database parameters
+
+**Database Config** shows the parameters of the coordinator. Admins can also change some of them
+for the whole cluster. This is off by default:
+
+```yaml
+cluster_operations:
+  enabled: true
+  state_dir: /var/lib/cloudberry-command-center/operations
+  parameter_edit_enabled: true
+```
+
+It has the same needs as the other [cluster operations](#cluster-operations).
+
+- **Change.** Choose a value for all servers, another one for the coordinator, or "not set", which
+  removes the line from `postgresql.conf`. The server checks type, unit, range and choices with
+  `pg_settings`. A value that a session can set is also tried out in a test session.
+- **Preview.** It shows the value in use and the value in the file on the coordinator and all
+  segments, the new one, when it is used, roles and databases with a value of their own, and the
+  exact `gpconfig` and `gpstop -u` commands.
+- **Restart.** Command Center never restarts the database. The page lists the parameters that wait
+  for a restart, and the command to run by hand.
+- **Result.** `gpconfig` ends without an error even when it could not write some files. So the
+  values are read back from the coordinator and all acting primaries, and each difference is shown.
+  Mirrors and the standby cannot be asked; for them, only the errors of `gpconfig` are known.
+- **Two admins.** When the values changed after the preview, the start is refused and there is a new
+  preview.
+- **Going back.** The **Changes** tab has the changes with user, time, old and new value. **Go back**
+  opens the preview with the old value, also when it was "not set". It has the changes among the
+  last 100 cluster operations; the Audit Log has all of them.
+
+Only the parameters of a fixed list can be changed
+([`internal/parameters/allowed.go`](internal/parameters/allowed.go)): memory, spill files,
+connections and timeouts, locks, interconnect, vacuum, checkpoints, planner, statistics, and
+logging. Everything else is refused by the server, for example what loads code or runs commands,
+authentication and TLS, file locations, ports and addresses, replication, what Cloudberry sets
+itself, and what the collector of Command Center needs. A value set with `ALTER SYSTEM` wins over
+`gpconfig`, so such a parameter is refused too.
+
 ### Resource queues
 
 For clusters with `gp_resource_manager = queue`, the **Workload → Resources**

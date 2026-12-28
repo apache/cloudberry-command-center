@@ -54,6 +54,7 @@ app:
 # cluster_operations:
 #   enabled: true
 #   state_dir: /var/lib/cloudberry-command-center/operations
+#   parameter_edit_enabled: true   # also change database parameters
 # Alert notifications (see "Alert notifications" in README.md). The *_env
 # settings name environment variables; never put the secrets in this file.
 # alerts:

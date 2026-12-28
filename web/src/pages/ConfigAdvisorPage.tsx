@@ -17,6 +17,7 @@
  */
 
 import { useState } from "react";
+import { Link } from "react-router-dom";
 import { Alert, Button, Card, Col, Empty, Row, Select, Space, Spin, Statistic, Table, Tabs, Tag, Typography } from "antd";
 import { ReloadOutlined } from "@ant-design/icons";
 import { useApi } from "../hooks/useApi";
@@ -26,6 +27,8 @@ import ErrorAlert from "../components/ErrorAlert";
 import { useTheme } from "../contexts/ThemeContext";
 import { getCodeBlockStyle } from "../theme";
 import { formatBytes } from "../format";
+import { useCanEditParameters } from "../hooks/useCan";
+import { editLink } from "../parameters";
 
 const { Title, Text } = Typography;
 
@@ -44,6 +47,7 @@ function severityLabel(severity: string): string {
 function CheckCard({ check }: { check: ConfigAdvisorCheck }) {
   const { mode } = useTheme();
   const codeStyle = getCodeBlockStyle(mode);
+  const canEdit = useCanEditParameters();
   return (
     <Card size="small" style={{ marginBottom: 12 }}>
       <Space wrap align="center" size={[8, 8]}>
@@ -70,6 +74,11 @@ function CheckCard({ check }: { check: ConfigAdvisorCheck }) {
       )}
       {check.fix && (
         <pre style={{ ...codeStyle, marginTop: 12, marginBottom: 0 }}>{check.fix}</pre>
+      )}
+      {check.change && check.severity !== "ok" && canEdit && (
+        <div style={{ marginTop: 10 }}>
+          <Link to={editLink({ name: check.change.name, values: check.change })}>Preview this change</Link>
+        </div>
       )}
       {check.docUrl && (
         <div style={{ marginTop: 10 }}>

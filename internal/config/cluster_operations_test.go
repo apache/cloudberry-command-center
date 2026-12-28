@@ -27,5 +27,6 @@ func TestClusterOperationsConfig(t *testing.T) {
 	assert.NoError(t, ClusterOperationsConfig{Enabled: true, StateDir: "/var/lib/cc/operations"}.validate(true))
 	assert.ErrorContains(t, ClusterOperationsConfig{Enabled: true, StateDir: "/var/lib/cc/operations"}.validate(false), "auth.enabled")
 	assert.ErrorContains(t, ClusterOperationsConfig{Enabled: true}.validate(true), "state_dir")
+	assert.ErrorContains(t, ClusterOperationsConfig{ParameterEditEnabled: true}.validate(true), "cluster_operations.enabled")
 	assert.ErrorContains(t, ClusterOperationsConfig{Enabled: true, StateDir: "operations"}.validate(true), "state_dir")
 }

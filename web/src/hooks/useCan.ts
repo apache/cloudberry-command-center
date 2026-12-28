@@ -47,6 +47,12 @@ export function useCan(capability: Capability): boolean {
   return roleCan(user?.role, capability, enabled);
 }
 
+/** Admins may change parameters, but never without a login. */
+export function useCanEditParameters(): boolean {
+  const { enabled } = useAuth();
+  return useCan("admin") && enabled;
+}
+
 /** Operators cancel any query; the other roles only the queries of their own user. */
 export function canCancelQueryOf(
   owner: string | null | undefined,
