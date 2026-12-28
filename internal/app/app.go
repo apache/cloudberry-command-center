@@ -24,6 +24,7 @@ import (
 	"os"
 	"os/signal"
 	"path/filepath"
+	"strings"
 	"sync"
 	"syscall"
 	"time"
@@ -50,8 +51,10 @@ import (
 	"github.com/apache/cloudberry-command-center/internal/httpui"
 	"github.com/apache/cloudberry-command-center/internal/metrics"
 	"github.com/apache/cloudberry-command-center/internal/metricshistory"
+	"github.com/apache/cloudberry-command-center/internal/operations"
 	"github.com/apache/cloudberry-command-center/internal/queryhistory"
 	"github.com/apache/cloudberry-command-center/internal/recommendations"
+	"github.com/apache/cloudberry-command-center/internal/resize"
 	"github.com/apache/cloudberry-command-center/internal/sqleditor"
 	"github.com/apache/cloudberry-command-center/internal/storage"
 	"github.com/apache/cloudberry-command-center/internal/uds"
@@ -467,6 +470,20 @@ func (app *AgentApp) RunCSVHandler() error {
 	return nil
 }
 
+// lastBackupSegments returns the number of segments of the last good backup.
+func lastBackupSegments(ctx context.Context) (int, bool, error) {
+	report, err := gp.GetBackupHistory(ctx)
+	if err != nil {
+		return 0, false, err
+	}
+	for _, backup := range report.Backups { // the newest first
+		if strings.EqualFold(backup.Status, "Success") && !backup.Deleted {
+			return int(backup.SegmentCount), true, nil
+		}
+	}
+	return 0, false, nil
+}
+
 // RunUIHandler starts the HTTP server that serves the web UI and JSON API endpoints.
 func (app *AgentApp) RunUIHandler() error {
 	uiServer := httpui.NewServer(app.L(), app.getCoordinatorServer, app.actionServer, app.Config.ClusterID)
@@ -481,6 +498,10 @@ func (app *AgentApp) RunUIHandler() error {
 	uiServer.SetWorkloadRuleService(app.workloadRuleService)
 	uiServer.SetSettingsConfig(app.Config)
 	uiAddr := fmt.Sprintf("[::1]:%d", app.Config.UIPort)
+	operationsService := operations.NewService(app.Config.ClusterOperations, app.Config.CoordinatorConnection, app.L(), app.auditLog().Append)
+	uiServer.SetResize(resize.NewService(app.Config, operationsService, lastBackupSegments))
+	operationsService.Resume(app.ShutdownContext())
+	uiServer.SetOperations(operationsService)
 	app.uiHttp = httpui.NewHTTPServer(uiAddr, uiServer)
 	if app.Config.UITLS.Enabled {
 		tlsConfig, err := config.LoadUIServerTLS(app.Config.UITLS)

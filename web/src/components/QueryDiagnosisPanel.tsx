@@ -19,8 +19,10 @@
 import { Link } from "react-router-dom";
 import { Alert, Card, Space, Spin, Table, Tag, Typography } from "antd";
 import { useApi } from "../hooks/useApi";
+import { useCan } from "../hooks/useCan";
 import { getQueryRuntimeReplay } from "../api/client";
 import { diagnoseQuery, type DiagnosisFinding, type QueryDiagnosisSource } from "../diagnosis";
+import { isNotFound } from "../api/http";
 import ErrorAlert from "./ErrorAlert";
 
 const { Text } = Typography;
@@ -42,15 +44,20 @@ export default function QueryDiagnosisPanel({
   ccnt: number;
   completed?: boolean;
 }) {
-  const { data: replay, loading, error } = useApi(
+  const canViewAll = useCan("viewAll"); // the links lead to cluster pages
+  const { data: loaded, loading, error } = useApi(
     () => getQueryRuntimeReplay(ssid, ccnt),
     [ssid, ccnt],
     completed ? 0 : 5000,
   );
+  // 404: an ended session, for a user who sees only their own work. The hook
+  // keeps the last data, which must not stay in the diagnosis.
+  const notFound = isNotFound(error);
+  const replay = notFound ? null : loaded;
   const report = diagnoseQuery(source, replay);
   const warningCount = report.findings.filter((finding) => finding.severity !== "info").length;
   const issueCount = report.findings.length;
-  const noReplay = !loading && !error && replay && !replay.available;
+  const noReplay = notFound || (!loading && !error && replay && !replay.available);
 
   return (
     <Card
@@ -63,7 +70,7 @@ export default function QueryDiagnosisPanel({
         </Text>
       }
     >
-      <ErrorAlert error={error} />
+      <ErrorAlert error={notFound ? null : error} />
       <Spin spinning={loading && !replay}>
         <Text type="secondary">
           Rules use the plan text, query counters and the retained procfs replay. Suggestions are read-only.
@@ -106,7 +113,7 @@ export default function QueryDiagnosisPanel({
                 <Text strong>Suggestion: </Text>
                 {finding.suggestion}
               </Text>
-              {finding.links.length > 0 && (
+              {canViewAll && finding.links.length > 0 && (
                 <div style={{ marginTop: 8 }}>
                   <Space wrap size={[12, 4]}>
                     {finding.links.map((link) => (

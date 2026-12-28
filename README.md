@@ -10,6 +10,7 @@
 - Provides an HTTP CSV export API mirroring the gRPC GetGPInfo service for easy scripting and spreadsheet integration.
 - Optionally archives telemetry (sessions, statements, segments) to **ClickHouse** via native batch inserts, running as a fan-out target alongside the file archive writer.
 - **Web UI** — a browser-based Command Center for monitoring sessions, queries, cluster health, and managing resources (terminate sessions/queries, move queries between resource groups).
+- **Expand and shrink** — adds segments and hosts to a running cluster, moves the tables, and removes segments, [from the browser](#expand-and-shrink). Off by default.
 
 ## Documentation
 
@@ -189,15 +190,51 @@ auth:
   session_ttl: 12h
   admin_roles: [gpadmin]
   operator_roles: [cc_operator]
+  default_role: basic   # basic | self
+  basic_roles: []       # only used with default_role: self
   audit_log_file: /opt/cc/audit.log
   audit_log_limit: 1000
 ```
 
 Role mapping:
 
-- **basic** — read-only monitoring APIs.
+- **self** — only the user's own queries, sessions and history, and cancelling the user's own queries.
+- **basic** — read-only monitoring of the whole cluster, with the SQL text of every user, and cancelling the user's own queries.
 - **operator** — basic plus management actions (terminate session/query, move query to resource group).
 - **admin** — operator plus the Audit Log view. Superusers and members of `admin_roles` are admins.
+
+#### Users who must not see each other's SQL
+
+By default every database role that can log in gets `basic`, and so sees the SQL
+text of all users, which can contain personal data or secrets. We recommend
+`default_role: self` where users should not see each other's SQL:
+
+```yaml
+auth:
+  default_role: self
+  basic_roles: [cc_viewers]   # members still get basic
+```
+
+- The server applies the limit; the UI only hides what would be denied. An object of
+  another user gives the same 404 as a missing one, and the user name has to match
+  exactly. A blocked query says only that another session blocks it.
+- `self` cannot use the cluster pages, alerts, settings, the SQL editor
+  (`sql_editor.allowed_roles` cannot change that), the CSV service or session
+  termination.
+- The owner of a live session is the user who logged in to it. The owner of an archived
+  query is the user recorded with it. When an administrator runs a query under
+  `SET SESSION AUTHORIZATION bob`, the archived query is one of bob's.
+  The archive knows only the name: a new role with the name of a dropped one sees its history.
+- `self` sees only archived queries with the configured `cluster_id`. Give each cluster that
+  writes to the same ClickHouse database its own `cluster_id`. After a change of
+  `cluster_id`, `self` no longer sees the older queries; the other roles still do.
+- A new session shows up for `self` after the next read of `pg_stat_activity`.
+- `default_role: self` needs `auth.enabled: true`; Command Center does not start
+  otherwise.
+- The limit is only for the Web UI, its JSON API and the CSV service. The gRPC API uses
+  mTLS between services and knows no end user, so anyone who can call it sees and
+  cancels everything. The metrics and pprof address
+  (`app.instrumentation.addr`) has no login either. Do not open these ports to users.
 
 Management actions and login/logout are written to the Audit Log page with user,
 role, target, outcome, HTTP status and client IP. When `session_secret` is empty,
@@ -243,7 +280,7 @@ with `~/.pgpass` and `coordinator_connection.password`.
 
 The **Admin → Users & Roles** page lists non-system database roles and the UI
 permission each role would receive: superuser and `admin_roles` members are Admin,
-`operator_roles` members are Operator, and all other login roles are Basic. It
+`operator_roles` members are Operator, and all other login roles get `default_role`. It
 uses PostgreSQL role membership (`pg_has_role`) and is read-only; manage role
 membership in the database or change the configured role lists and restart.
 
@@ -290,7 +327,8 @@ Certificates are loaded at startup; rotate them by replacing the files and
 restarting the processes. `grpc_listen_address` restricts the gRPC listener to
 a specific interface, for example `127.0.0.1` or `::1`.
 
-gRPC authentication is transport-level mTLS, not per-user RBAC.
+gRPC authentication is transport-level mTLS, not per-user RBAC: the UI roles, `self`
+included, do not limit a gRPC client.
 
 ### CSV API authentication and TLS
 
@@ -299,6 +337,7 @@ The CSV listener is loopback-only by default (`csv_listen_address: "::1"`). When
 UI. Log in through `POST /api/auth/login` with a database role and reuse the
 `cc_session` cookie, or send the token as `Authorization: Bearer <token>`. A
 `basic` (read-only) role is enough because every CSV endpoint is a read-only GET.
+The `self` role gets HTTP 403: CSV endpoints return data of all users.
 
 ```yaml
 csv_listen_address: 0.0.0.0   # default "::1"; expose only when needed
@@ -585,6 +624,71 @@ as `sql.read` or `sql.write`. Multiple statements in one request are rejected.
 viewer as query details. Query history is per authenticated user and persisted when
 `history_file` is set; CSV export is generated in the browser. Per-user query history
 is not a replacement for database logging or the admin Audit Log.
+
+### Cluster operations
+
+Admins can run some utilities of the cluster from the UI. This is off by default. While it is
+off, the pages still show the state and what an operation would do.
+
+```yaml
+cluster_operations:
+  enabled: false       # needs auth.enabled: true
+  state_dir: /var/lib/cloudberry-command-center/operations   # absolute path, required to run
+```
+
+Command Center must run on the host of the active coordinator, as the user who owns the
+database (usually `gpadmin`), and that user needs the same SSH access to the other hosts as on
+the command line.
+
+- **Preview.** You see what will change, the exact commands, and the reasons that keep it from
+  starting. When the cluster changes before you start, you get a new preview instead.
+- **One at a time.** Operations that change the segments or the standby exclude each other.
+  Backup and restore exclude each other too, but they do not block a recovery. A utility that
+  somebody started by hand on the coordinator host counts as well.
+- **Restart.** A running utility goes on when Command Center restarts, and the page finds it
+  again. With systemd this needs `KillMode=process` in the unit;
+  without it the UI refuses to start an operation.
+- **Result.** An operation succeeded only when the utility ended without an error and a check of
+  the cluster confirms it. When nobody can tell, the result is "unknown".
+- **Records.** The state and the output of the last 100 operations are in `state_dir` (mode 0600,
+  passwords and keys removed). Every start, end and cancel is in the Audit Log.
+
+### Expand and shrink
+
+**Operations → Cluster → Expand and shrink** shows the state of `gpexpand` and `gpshrink`. With
+[cluster operations](#cluster-operations) on, admins can change the size of the cluster there.
+
+**Expand** has two steps:
+
+1. *Add segments*, on new hosts, on the present ones, or both, with mirrors when the cluster has
+   them. Command Center first checks all hosts: SSH, version, directories, free space, ports and
+   settings of the operating system. Nobody can create or change tables while this step runs. When it
+   fails, the page offers a rollback, or to go on when the new segments are in the catalog already.
+2. *Move the tables*. You choose how many move at a time, which go first, and when to stop. A
+   run can be stopped, and the next one goes on with the tables that are left. A table is locked
+   while it moves, and needs its size once more as free space. The remaining time is an estimate.
+   There is no start at a later time.
+
+A new host must be prepared: the same Cloudberry version in the same directory, the account
+of the database owner, SSH without a password in all directions, and parent directories
+for the data that the owner can write to. Command Center never asks for a root password; it lists
+what is missing. Install its agent there too, else the host has no metrics.
+
+**Shrink** moves the tables off the segments that were added last and then removes these. The
+preview shows the segments and if the data fits on the rest, and you type the name of the
+cluster to confirm. A shrink can only stop at the end time that you give, not in the middle. The
+data directories stay on the hosts; the page lists them.
+
+> `gpshrink` of Cloudberry 2.2.0 can lose data: it removes segments that still have rows when
+> the time is over or when a table was created meanwhile. Command Center looks into the installed
+> `gpshrink` and offers a shrink only when that one checks that the segments are empty.
+
+Command Center refuses to start when a segment is down or not in sync, when the cluster has
+tablespaces of its own (`gpexpand` does not create them on new segments), when it uses the proxy
+interconnect, or when a data directory exists and is not empty (a rollback would delete it).
+
+Afterwards the page lists what to look at: segments, standby, statistics, agents, client access,
+memory settings and backups. A backup from before needs `gprestore --resize-cluster`.
 
 ### Resource queues
 

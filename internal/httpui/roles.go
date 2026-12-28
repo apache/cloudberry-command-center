@@ -28,14 +28,13 @@ type rolesResponse struct {
 	Roles         []authn.DatabaseRole `json:"roles"`
 	AdminRoles    []string             `json:"adminRoles"`
 	OperatorRoles []string             `json:"operatorRoles"`
+	DefaultRole   string               `json:"defaultRole"`
+	BasicRoles    []string             `json:"basicRoles"`
 }
 
 func (s *Server) handleGetRoles(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodGet {
 		writeJSONError(w, http.StatusMethodNotAllowed, "method not allowed")
-		return
-	}
-	if !s.requireAdmin(w, r) {
 		return
 	}
 	ctx, cancel := context.WithTimeout(r.Context(), 5*time.Second)
@@ -50,5 +49,7 @@ func (s *Server) handleGetRoles(w http.ResponseWriter, r *http.Request) {
 		Roles:         roles,
 		AdminRoles:    s.authConfig.AdminRoles,
 		OperatorRoles: s.authConfig.OperatorRoles,
+		DefaultRole:   s.authConfig.DefaultRole,
+		BasicRoles:    s.authConfig.BasicRoles,
 	})
 }
