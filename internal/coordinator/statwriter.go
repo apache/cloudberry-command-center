@@ -56,7 +56,11 @@ func StoreSerializableData(ctx context.Context, l *zap.SugaredLogger, sChan Seri
 	writeJS := make([]byte, 0)
 	for {
 		select {
-		case val := <-sChan:
+		case val, ok := <-sChan:
+			if !ok {
+				// The sender closes the channel when ctx is done.
+				return
+			}
 			myJS, err := val.ToJSON()
 			if err != nil {
 				l.Errorf("fail to convert sessions data %v with error %v", val, err)
