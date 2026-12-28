@@ -41,6 +41,7 @@ import (
 	"github.com/apache/cloudberry-command-center/internal/operations"
 	"github.com/apache/cloudberry-command-center/internal/queryhistory"
 	"github.com/apache/cloudberry-command-center/internal/recommendations"
+	"github.com/apache/cloudberry-command-center/internal/recovery"
 	"github.com/apache/cloudberry-command-center/internal/sqleditor"
 	"github.com/apache/cloudberry-command-center/internal/workload"
 	"go.uber.org/zap"
@@ -67,6 +68,7 @@ type Server struct {
 	workloadRules         *workload.RuleService
 	settings              *settingsSnapshot
 	operations            *operations.Service
+	recovery              *recovery.Service
 	loginLimiter          *loginLimiter
 	// authenticateLogin checks a login password; tests replace it.
 	authenticateLogin func(ctx context.Context, pg config.PGConfig, authConfig config.AuthConfig, username, password string) (*authn.Identity, error)
@@ -174,6 +176,8 @@ func (s *Server) RegisterRoutes(mux routeMux) {
 	handle("/api/cluster/replication", s.handleGetClusterReplication)
 	handle("/api/cluster/vacuum", s.handleGetClusterVacuum)
 	handle("/api/cluster/failover-history", s.handleGetFailoverHistory)
+	handle("/api/cluster/recovery", s.handleGetRecovery)
+	handle("/api/cluster/recovery/preview", s.handlePreviewRecovery)
 	handle("/api/configuration", s.handleGetConfiguration)
 	handle("/api/storage", s.handleGetStorage)
 	handle("/api/recommendations", s.handleGetRecommendations)
@@ -201,6 +205,7 @@ func (s *Server) RegisterRoutes(mux routeMux) {
 	action("/api/action/terminate-sessions", "terminate-sessions", s.handleTerminateSessions)
 	action("/api/action/move-query-rsg", "move-query-rsg", s.handleMoveQueryToResourceGroup)
 	action("/api/alerts/ack", "ack-alert", s.handleAckAlert)
+	action("/api/cluster/recovery/start", "start-recovery", s.handleStartRecovery)
 	action("/api/operations/cancel", "cancel-operation", s.handleCancelOperation)
 	action("/api/alerts/test-notification", "test-notification", s.handleTestNotification)
 	handle("/api/sql/meta", s.handleGetSQLMeta)

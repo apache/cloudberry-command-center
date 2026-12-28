@@ -53,6 +53,7 @@ import (
 	"github.com/apache/cloudberry-command-center/internal/operations"
 	"github.com/apache/cloudberry-command-center/internal/queryhistory"
 	"github.com/apache/cloudberry-command-center/internal/recommendations"
+	"github.com/apache/cloudberry-command-center/internal/recovery"
 	"github.com/apache/cloudberry-command-center/internal/sqleditor"
 	"github.com/apache/cloudberry-command-center/internal/storage"
 	"github.com/apache/cloudberry-command-center/internal/uds"
@@ -483,6 +484,7 @@ func (app *AgentApp) RunUIHandler() error {
 	uiServer.SetSettingsConfig(app.Config)
 	uiAddr := fmt.Sprintf("[::1]:%d", app.Config.UIPort)
 	operationsService := operations.NewService(app.Config.ClusterOperations, app.Config.CoordinatorConnection, app.L(), app.auditLog().Append)
+	uiServer.SetRecovery(recovery.NewService(app.Config.CoordinatorConnection, operationsService))
 	operationsService.Resume(app.ShutdownContext())
 	uiServer.SetOperations(operationsService)
 	app.uiHttp = httpui.NewHTTPServer(uiAddr, uiServer)
