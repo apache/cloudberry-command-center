@@ -207,6 +207,8 @@ func parseSessionsRequest(r *http.Request) *pbm.GetGPSessionsReq {
 		PageSize:      pageSize,
 		PageToken:     pageToken,
 		ShowQueryType: queryType,
+		Owner:         requestOwner(r),
+		HideOwn:       !parseShowOwn(r),
 	}
 }
 
@@ -214,6 +216,7 @@ func parseSessionsRequest(r *http.Request) *pbm.GetGPSessionsReq {
 //
 // Query parameters (same as CSV endpoint):
 //   - show_system: bool (default false)
+//   - show_own: bool (default false), include Command Center's own sessions
 //   - show_query_type: RQT_TOP|RQT_LAST (default RQT_UNSPECIFIED)
 //   - page_size: int (default 100)
 //   - page_token: string
@@ -233,7 +236,7 @@ func (s *Server) handleGetSessions(w http.ResponseWriter, r *http.Request) {
 	resp, err := s.grpcServer.GetGPSessions(r.Context(), req)
 	if err != nil {
 		s.logger.Errorf("UI GetGPSessions error: %v", err)
-		writeJSONError(w, http.StatusInternalServerError, fmt.Sprintf("error: %v", err))
+		writeJSONError(w, http.StatusInternalServerError, requestErrorText(r, err))
 		return
 	}
 
@@ -249,6 +252,7 @@ func (s *Server) handleGetSessions(w http.ResponseWriter, r *http.Request) {
 		"sessions":      sessions,
 		"nextPageToken": resp.GetNextPageToken(),
 		"totalCount":    fmt.Sprintf("%d", len(sessions)),
+		"hiddenOwn":     resp.GetHiddenOwnCount(),
 	}
 
 	writeJSON(w, http.StatusOK, response)
@@ -280,17 +284,23 @@ func (s *Server) handleGetSession(w http.ResponseWriter, r *http.Request) {
 		SessionKey: &pbc.SessionKey{
 			SessId: sessID,
 		},
+		Owner: requestOwner(r),
 	}
 
 	resp, err := s.grpcServer.GetGPSession(r.Context(), req)
 	if err != nil {
 		s.logger.Errorf("UI GetGPSession error: %v", err)
-		writeJSONError(w, http.StatusInternalServerError, fmt.Sprintf("error: %v", err))
+		writeJSONError(w, http.StatusInternalServerError, requestErrorText(r, err))
 		return
 	}
 
 	session := convertSessionState(resp.GetSessionsState())
 	if session == nil {
+		if requestOwner(r) != "" {
+			// Missing, or of another user.
+			writeJSONError(w, http.StatusNotFound, "session not found")
+			return
+		}
 		writeJSON(w, http.StatusOK, map[string]interface{}{
 			"session": nil,
 		})
@@ -300,6 +310,12 @@ func (s *Server) handleGetSession(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]interface{}{
 		"session": session,
 	})
+}
+
+// parseShowOwn reports whether to include Command Center's own sessions.
+func parseShowOwn(r *http.Request) bool {
+	showOwn, _ := strconv.ParseBool(r.URL.Query().Get("show_own"))
+	return showOwn
 }
 
 // parseSessionFilters parses filter query parameters.

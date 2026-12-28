@@ -37,9 +37,10 @@ import { formatBytes, formatDuration, megabytesToBytes } from "../format";
 import { confirmWithReason } from "../components/confirmWithReason";
 import ErrorAlert from "../components/ErrorAlert";
 import ExportButton from "../components/ExportButton";
+import OwnSessionsSwitch, { useShowOwn, hiddenOwnText } from "../components/OwnSessionsSwitch";
 import QueryStatusBadge from "../components/QueryStatusBadge";
 import QueryHistoryTab from "./QueryHistoryTab";
-import { useCan } from "../hooks/useCan";
+import { useCan, useCanCancelQueryOf } from "../hooks/useCan";
 
 const { Title, Text } = Typography;
 const { Search } = Input;
@@ -68,6 +69,7 @@ function RunningQueriesPage() {
   const [minDuration, setMinDuration] = useState<number | null>(null);
   const [minSpillMb, setMinSpillMb] = useState<number | null>(null);
   const [selectedKeys, setSelectedKeys] = useState<string[]>([]);
+  const showOwn = useShowOwn();
   const [page, setPage] = useState(1);
   const [pageTokens, setPageTokens] = useState<Record<number, string>>({ 1: "" });
 
@@ -84,14 +86,16 @@ function RunningQueriesPage() {
     if (activity) filters["activity"] = activity;
     if (minDuration) filters["min_duration_sec"] = String(minDuration);
     if (minSpillMb) filters["min_spill_bytes"] = String(megabytesToBytes(minSpillMb));
-    return { ...params, pageToken: pageTokens[page] ?? "", filters };
-  }, [params, filterUser, filterDatabase, filterRsg, activity, minDuration, minSpillMb, page, pageTokens]);
+    return { ...params, showOwn, pageToken: pageTokens[page] ?? "", filters };
+  }, [params, showOwn, filterUser, filterDatabase, filterRsg, activity, minDuration, minSpillMb, page, pageTokens]);
 
   const filtered = Boolean(filterUser || filterDatabase || filterRsg || activity || minDuration || minSpillMb);
-  const canOperate = useCan("operate");
+  const canCancel = useCan("cancel");
+  const canCancelQueryOf = useCanCancelQueryOf();
+  const canViewAll = useCan("viewAll");
   const { data, loading, error, refresh } = useApi(
     (signal) => getQueries(buildParams(), { signal }),
-    [params, filterUser, filterDatabase, filterRsg, activity, minDuration, minSpillMb, page, pageTokens],
+    [params, showOwn, filterUser, filterDatabase, filterRsg, activity, minDuration, minSpillMb, page, pageTokens],
   );
 
   useEffect(() => {
@@ -124,7 +128,7 @@ function RunningQueriesPage() {
   // Only rows on screen count as selected, so a query that ended or moved to
   // another page is never cancelled unseen.
   const selectedQueries = (data?.queries ?? []).filter(
-    (query) => query.queryKey && isRunningQuery(query.status) && selectedKeys.includes(queryRowKey(query)),
+    (query) => query.queryKey && isRunningQuery(query.status) && canCancelQueryOf(query.user) && selectedKeys.includes(queryRowKey(query)),
   );
 
   const handleTerminateSelected = () => {
@@ -241,7 +245,7 @@ function RunningQueriesPage() {
       fixed: "right" as const,
       width: 80,
       render: (_: unknown, r: QueryInfo) =>
-        isRunningQuery(r.status) ? (
+        isRunningQuery(r.status) && canCancelQueryOf(r.user) ? (
           <Tooltip title={r.queryKey ? undefined : "Query key not reported yet"}>
             <Button
               danger
@@ -268,15 +272,17 @@ function RunningQueriesPage() {
 
       <Card style={{ marginBottom: 16 }}>
         <Space wrap>
-          <Search
-            placeholder="Filter by user"
-            allowClear
-            onSearch={(v) => {
-              setFilterUser(v);
-              resetPagination();
-            }}
-            style={{ width: 180 }}
-          />
+          {canViewAll && (
+            <Search
+              placeholder="Filter by user"
+              allowClear
+              onSearch={(v) => {
+                setFilterUser(v);
+                resetPagination();
+              }}
+              style={{ width: 180 }}
+            />
+          )}
           <Search
             placeholder="Filter by database"
             allowClear
@@ -332,11 +338,18 @@ function RunningQueriesPage() {
             }}
             style={{ width: 140 }}
           />
+          {canViewAll && (
+            <OwnSessionsSwitch
+              noun="query"
+              hidden={data?.hiddenOwn ?? 0}
+              onChange={resetPagination}
+            />
+          )}
           <Button icon={<ReloadOutlined />} onClick={refresh}>
             Refresh
           </Button>
           <ExportButton urlFor={(format) => queriesExportUrl(buildParams(), format)} />
-          {canOperate && (
+          {canCancel && (
             <Button
               danger
               icon={<StopOutlined />}
@@ -353,12 +366,12 @@ function RunningQueriesPage() {
         <Table
           loading={loading}
           dataSource={data?.queries ?? []}
-          columns={canOperate ? columns : columns.filter((column) => column.key !== "actions")}
+          columns={canCancel ? columns : columns.filter((column) => column.key !== "actions")}
           rowKey={queryRowKey}
-          rowSelection={canOperate ? {
+          rowSelection={canCancel ? {
             selectedRowKeys: selectedQueries.map(queryRowKey),
             onChange: (keys) => setSelectedKeys(keys.map(String)),
-            getCheckboxProps: (query) => ({ disabled: !query.queryKey || !isRunningQuery(query.status) }),
+            getCheckboxProps: (query) => ({ disabled: !query.queryKey || !isRunningQuery(query.status) || !canCancelQueryOf(query.user) }),
           } : undefined}
           size="small"
           pagination={{
@@ -381,7 +394,13 @@ function RunningQueriesPage() {
             },
           }}
           scroll={{ x: 2400 }}
-          locale={{ emptyText: filtered ? "No running queries match these filters." : "No queries are currently running." }}
+          locale={{
+            emptyText: filtered
+              ? "No running queries match these filters."
+              : data?.hiddenOwn
+                ? `No other queries are currently running. ${hiddenOwnText(data.hiddenOwn, "query")}.`
+                : "No queries are currently running.",
+          }}
         />
       </Card>
     </div>

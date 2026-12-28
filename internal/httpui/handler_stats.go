@@ -17,13 +17,15 @@
 package httpui
 
 import (
-	"fmt"
 	"net/http"
 
 	pbm "github.com/apache/cloudberry-command-center/api/proto/agent_coordinator"
 )
 
 // handleGetTotalSessionsStat handles GET /api/stats/sessions
+//
+// Query parameters:
+//   - show_own: bool (default false), include Command Center's own sessions
 func (s *Server) handleGetTotalSessionsStat(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodGet {
 		writeJSONError(w, http.StatusMethodNotAllowed, "method not allowed")
@@ -33,12 +35,12 @@ func (s *Server) handleGetTotalSessionsStat(w http.ResponseWriter, r *http.Reque
 		return
 	}
 
-	req := &pbm.GetTotalSessionsReq{}
+	req := &pbm.GetTotalSessionsReq{Owner: requestOwner(r), HideOwn: !parseShowOwn(r)}
 
 	resp, err := s.grpcServer.GetTotalSessionsStat(r.Context(), req)
 	if err != nil {
 		s.logger.Errorf("UI GetTotalSessionsStat error: %v", err)
-		writeJSONError(w, http.StatusInternalServerError, fmt.Sprintf("error: %v", err))
+		writeJSONError(w, http.StatusInternalServerError, requestErrorText(r, err))
 		return
 	}
 
@@ -52,6 +54,7 @@ func (s *Server) handleGetTotalSessionsStat(w http.ResponseWriter, r *http.Reque
 	}
 
 	writeJSON(w, http.StatusOK, map[string]interface{}{
-		"stats": stats,
+		"stats":     stats,
+		"hiddenOwn": resp.GetHiddenOwnCount(),
 	})
 }

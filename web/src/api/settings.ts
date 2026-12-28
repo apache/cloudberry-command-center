@@ -39,6 +39,7 @@ export interface SettingsInstanceInfo {
   csvPort: number;
   grpcListenAddress: string;
   csvListenAddress: string;
+  uiListenAddress: string;
   build: SettingsBuildInfo;
 }
 
@@ -47,6 +48,8 @@ export interface SettingsSecurityInfo {
   sessionTtlSeconds: number;
   adminRoles: string[];
   operatorRoles: string[];
+  defaultRole: string;
+  basicRoles: string[];
   auditLogLimit: number;
   uiTlsEnabled: boolean;
   grpcTlsEnabled: boolean;

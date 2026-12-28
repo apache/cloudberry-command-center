@@ -46,6 +46,7 @@ type GetCoordinatorInfoServer struct {
 	extensionsCacheTTL time.Duration
 	extendedProcfsStat bool
 	resourceManager    func(context.Context) (string, error)
+	serviceRole        string
 }
 
 func NewGetCoordinatorInfoServer(clusterID string, logger *zap.SugaredLogger, maxMessageSize int, backgroundStorage *coordinator.BackgroundStorage, extensionsCacheTTL time.Duration, extendedProcfsStat bool) *GetCoordinatorInfoServer {
@@ -58,6 +59,25 @@ func NewGetCoordinatorInfoServer(clusterID string, logger *zap.SugaredLogger, ma
 		extendedProcfsStat: extendedProcfsStat,
 		resourceManager:    gp.GetResourceManager,
 	}
+}
+
+// SetServiceRole sets the database role that Command Center connects with.
+// Without it, hide_own hides nothing.
+func (s *GetCoordinatorInfoServer) SetServiceRole(role string) {
+	s.serviceRole = role
+}
+
+// ownSessions returns the IDs of the sessions that hide_own leaves out. When
+// they cannot be determined it returns none, so that no user session is hidden.
+func (s *GetCoordinatorInfoServer) ownSessions(ctx context.Context, hideOwn bool) map[int64]bool {
+	if !hideOwn || s.serviceRole == "" {
+		return nil
+	}
+	own, err := s.backgroundStorage.OwnSessions(ctx, s.serviceRole)
+	if err != nil {
+		s.logger.Warnf("cannot tell Command Center's own sessions apart, showing all: %v", err)
+	}
+	return own
 }
 
 func FilterOutSession(filters []*pbm.SessionFilter, sessionState *pbc.SessionState) bool {
@@ -157,14 +177,17 @@ func (s *GetCoordinatorInfoServer) GetGPSessions(ctx context.Context, in *pbm.Ge
 			Filter:    in.Filter,
 			PageSize:  in.PageSize,
 			PageToken: in.PageToken,
+			Owner:     in.GetOwner(),
+			HideOwn:   in.HideOwn,
 		})
 	}
-	filteredState, err := s.ListSessions(ctx, in)
+	filteredState, hiddenOwn, err := s.ListSessions(ctx, in)
 	if err != nil {
 		return nil, err
 	}
 	result := &pbm.GetGPSessionsResponse{
-		SessionsState: make([]*pbc.SessionState, 0),
+		SessionsState:  make([]*pbc.SessionState, 0),
+		HiddenOwnCount: hiddenOwn,
 	}
 	result.SessionsState, result.NextPageToken, err = paginateProtoMessages(filteredState, in.PageSize, in.PageToken, 100, s.maxMessageSize)
 	if err != nil {
@@ -180,9 +203,10 @@ func (s *GetCoordinatorInfoServer) GetGPSessions(ctx context.Context, in *pbm.Ge
 	return result, nil
 }
 
-// ListSessions returns every session that matches the request, sorted. Page
-// fields and hide_empty_queries are ignored.
-func (s *GetCoordinatorInfoServer) ListSessions(ctx context.Context, in *pbm.GetGPSessionsReq) ([]*pbc.SessionState, error) {
+// ListSessions returns every session that matches the request, sorted, and how
+// many matches hide_own left out. Page fields and hide_empty_queries are
+// ignored.
+func (s *GetCoordinatorInfoServer) ListSessions(ctx context.Context, in *pbm.GetGPSessionsReq) ([]*pbc.SessionState, int64, error) {
 	start := time.Now()
 	queryType := in.ShowQueryType
 	if queryType == pbm.RunningQueryType_RQT_UNSPECIFIED {
@@ -198,14 +222,30 @@ func (s *GetCoordinatorInfoServer) ListSessions(ctx context.Context, in *pbm.Get
 	s.logger.Debugf("got session list len %v", len(responseI.SessionsState))
 	if err != nil {
 		s.logger.Errorf("error while get session list: %v", err)
-		return nil, fmt.Errorf("error while get session list: %w", err)
+		return nil, 0, fmt.Errorf("error while get session list: %w", err)
 	}
 	if len(responseI.SessionsState) > 0 {
 		s.logger.Debugf("first session state data is %v len is %v", responseI.SessionsState[0], len(responseI.SessionsState))
 	}
+	owner := in.GetOwner()
+	filters := withoutUserFilter(in.Filter, owner)
+	own := s.ownSessions(ctx, in.HideOwn)
+	hiddenOwn := int64(0)
 	filteredState := make([]*pbc.SessionState, 0)
 	for _, sessionState := range responseI.SessionsState {
-		if FilterOutSession(in.Filter, sessionState) {
+		if owner != "" && !s.ownsState(owner, sessionState) {
+			continue
+		}
+		if FilterOutSession(filters, sessionState) {
+			continue
+		}
+		if owner != "" {
+			// After the filters, which can ask for blocked sessions, and before
+			// the sort, which can order by the blocking session.
+			hideOthers(sessionState)
+		}
+		if own[sessionState.SessionKey.SessId] {
+			hiddenOwn++
 			continue
 		}
 		filteredState = append(filteredState, sessionState)
@@ -221,7 +261,7 @@ func (s *GetCoordinatorInfoServer) ListSessions(ctx context.Context, in *pbm.Get
 	if len(filteredState) > 0 {
 		s.logger.Debugf("first filtered state data is %v", filteredState[0])
 	}
-	return filteredState, nil
+	return filteredState, hiddenOwn, nil
 }
 
 func (s *GetCoordinatorInfoServer) GetGPSession(ctx context.Context, in *pbm.GetGPSessionReq) (*pbm.GetGPSessionResponse, error) {
@@ -235,7 +275,9 @@ func (s *GetCoordinatorInfoServer) GetGPSession(ctx context.Context, in *pbm.Get
 	}
 	sesI, ok := s.backgroundStorage.SessionStorage.GetSession(sKey)
 	res := &pbm.GetGPSessionResponse{}
-	if ok {
+	owner := in.GetOwner()
+	// Check first: an error would show that the session exists.
+	if ok && (owner == "" || s.ownsSession(owner, sKey.SessID)) {
 		sessionState, err := s.backgroundStorage.SessionStorage.GetSessionDesc(
 			sKey,
 			sesI,
@@ -245,7 +287,13 @@ func (s *GetCoordinatorInfoServer) GetGPSession(ctx context.Context, in *pbm.Get
 		if err != nil {
 			return nil, fmt.Errorf("fail to get session desc %w", err)
 		}
-		res.SessionsState = sessionState
+		switch {
+		case owner == "":
+			res.SessionsState = sessionState
+		case s.ownsState(owner, sessionState):
+			hideOthers(sessionState)
+			res.SessionsState = sessionState
+		}
 	}
 	if metrics.AgentMetrics != nil {
 		metrics.AgentMetrics.HandleLatencies.With(map[string]string{"method": "GetGPSession"}).Observe(time.Since(start).Seconds())
@@ -259,8 +307,18 @@ func (s *GetCoordinatorInfoServer) GetTotalSessionsStat(ctx context.Context, in 
 	totalResponse := pbm.GetTotalSessionsResponse{}
 	statMap := make(map[string]int)
 	sMap := s.backgroundStorage.SessionStorage.GetSessions()
-	for _, valSO := range sMap {
+	own := s.ownSessions(ctx, in.HideOwn)
+	for key, valSO := range sMap {
 		valSO.SessionLock.RLock()
+		if owner := in.GetOwner(); owner != "" && valSO.SessionData.LoginUser != owner {
+			valSO.SessionLock.RUnlock()
+			continue
+		}
+		if own[int64(key.SessID)] {
+			valSO.SessionLock.RUnlock()
+			totalResponse.HiddenOwnCount++
+			continue
+		}
 		state := "Unknown"
 		if valSO.SessionData.GpStatInfo != nil && valSO.SessionData.GpStatInfo.State != nil {
 			state = strings.ToLower(*valSO.SessionData.GpStatInfo.State)
@@ -289,9 +347,10 @@ func (s *GetCoordinatorInfoServer) GetTotalSessionsStat(ctx context.Context, in 
 func (s *GetCoordinatorInfoServer) GetGPQueries(ctx context.Context, in *pbm.GetGPQueriesReq) (*pbm.GetGPSessionsResponse, error) {
 	s.logger.Debugf("got running queries request %v", in)
 	start := time.Now()
-	filteredState := s.ListQueries(ctx, in)
+	filteredState, hiddenOwn := s.ListQueries(ctx, in)
 	result := &pbm.GetGPSessionsResponse{
-		SessionsState: make([]*pbc.SessionState, 0),
+		SessionsState:  make([]*pbc.SessionState, 0),
+		HiddenOwnCount: hiddenOwn,
 	}
 	var err error
 	result.SessionsState, result.NextPageToken, err = paginateProtoMessages(filteredState, in.PageSize, in.PageToken, 100, s.maxMessageSize)
@@ -306,18 +365,22 @@ func (s *GetCoordinatorInfoServer) GetGPQueries(ctx context.Context, in *pbm.Get
 	return result, nil
 }
 
-// ListQueries returns every query that matches the request, sorted. Page
-// fields are ignored.
-func (s *GetCoordinatorInfoServer) ListQueries(ctx context.Context, in *pbm.GetGPQueriesReq) []*pbc.SessionState {
+// ListQueries returns every query that matches the request, sorted, and how
+// many matches hide_own left out. Page fields are ignored.
+func (s *GetCoordinatorInfoServer) ListQueries(ctx context.Context, in *pbm.GetGPQueriesReq) ([]*pbc.SessionState, int64) {
 	start := time.Now()
-	if in.GetRunningFilter() != nil {
-		// These conditions use the session's state, which is otherwise only
-		// as fresh as session_refresh_interval.
+	owner := in.GetOwner()
+	filters := withoutUserFilter(in.Filter, owner)
+	if in.GetRunningFilter() != nil || owner != "" {
+		// These conditions use the session's state and user, which are
+		// otherwise only as fresh as session_refresh_interval.
 		if err := s.backgroundStorage.TryRefreshSessionsFromGP(ctx, true); err != nil {
 			s.logger.Errorf("error while refreshing session list: %v", err)
 		}
 	}
 	rQueries := s.backgroundStorage.RQStorage.GetQueries()
+	own := s.ownSessions(ctx, in.HideOwn)
+	hiddenOwn := int64(0)
 	filteredState := make([]*pbc.SessionState, 0)
 	// Go through the queries in a fixed order. Otherwise rows change places on
 	// every refresh, and pages of an unsorted list overlap.
@@ -333,11 +396,21 @@ func (s *GetCoordinatorInfoServer) ListQueries(ctx context.Context, in *pbm.GetG
 		if in.GetRunningOnly() && !IsRunningQuery(sessionState) {
 			continue
 		}
-		if FilterOutSession(in.Filter, sessionState) {
+		if owner != "" && !s.ownsState(owner, sessionState) {
+			continue
+		}
+		if FilterOutSession(filters, sessionState) {
 			continue
 		}
 		if !matchesRunningFilter(in.GetRunningFilter(), sessionState, start) {
 			continue
+		}
+		if own[sessionState.SessionKey.SessId] {
+			hiddenOwn++
+			continue
+		}
+		if owner != "" {
+			hideOthers(sessionState)
 		}
 		filteredState = append(filteredState, sessionState)
 	}
@@ -347,7 +420,7 @@ func (s *GetCoordinatorInfoServer) ListQueries(ctx context.Context, in *pbm.GetG
 		s.logger.Debugf("data not sorted: no sort field specified")
 	}
 	s.logger.Debugf("Sort data len %v took %v", len(filteredState), time.Since(start))
-	return filteredState
+	return filteredState, hiddenOwn
 }
 
 func (s *GetCoordinatorInfoServer) GetGPQuery(ctx context.Context, in *pbm.GetGPQueryReq) (*pbm.GetGPQueryResponse, error) {
@@ -362,10 +435,24 @@ func (s *GetCoordinatorInfoServer) GetGPQuery(ctx context.Context, in *pbm.GetGP
 		Ccnt: in.QueryKey.Ccnt,
 	}
 
+	owner := in.GetOwner()
+	if owner != "" && !s.ownsSession(owner, int(qKey.Ssid)) {
+		return &queryResponse, nil
+	}
+
 	tmID := atomic.LoadInt64(&gp.DiscoveredTmID)
 	queryData, err := s.backgroundStorage.RQStorage.GetQueryData(qKey, tmID)
 	if err != nil {
 		return nil, err
+	}
+	if owner != "" && !ownsQueryInfo(owner, queryData.GetQueryStat().GetQueryInfo()) {
+		return &queryResponse, nil
+	}
+	if owner != "" && queryData.GetQueryStat() != nil {
+		if queryData.QueryStat.GetBlockedBySessId() != 0 {
+			queryData.QueryStat.BlockedBySessId = hiddenBlocker
+		}
+		queryData.QueryStat.LockedMode = ""
 	}
 	queryResponse.QueriesData = queryData
 
@@ -377,6 +464,12 @@ func (s *GetCoordinatorInfoServer) GetGPQuery(ctx context.Context, in *pbm.GetGP
 }
 
 func (s *GetCoordinatorInfoServer) GetGPQueryRunningMatrics(ctx context.Context, in *pbm.GetGPQueryRunningMatricsReq) (*pbm.GetGPQueryRunningMatricsResponse, error) {
+	return s.GetQueryRunningMetricsSince(in, time.Time{})
+}
+
+// GetQueryRunningMetricsSince is GetGPQueryRunningMatrics without the snapshots
+// taken before since.
+func (s *GetCoordinatorInfoServer) GetQueryRunningMetricsSince(in *pbm.GetGPQueryRunningMatricsReq, since time.Time) (*pbm.GetGPQueryRunningMatricsResponse, error) {
 	s.logger.Debugf("got get query running metrics request %v", in)
 	if in.QueryKey == nil {
 		return nil, fmt.Errorf("invalid input - query key cannot be nil")
@@ -388,7 +481,7 @@ func (s *GetCoordinatorInfoServer) GetGPQueryRunningMatrics(ctx context.Context,
 		CellMetrics: make([]*pbm.CellMetrics, 0),
 	}
 
-	cellMetrics, skew, dataQuality, err := s.backgroundStorage.GetQueryRunningMetrics(in.QueryKey)
+	cellMetrics, skew, dataQuality, err := s.backgroundStorage.GetQueryRunningMetrics(in.QueryKey, since)
 	if err != nil {
 		s.logger.Errorf("failed to get query running metrics: %v", err)
 		if metrics.AgentMetrics != nil {
@@ -420,15 +513,16 @@ func (s *GetCoordinatorInfoServer) GetGPQueryRunningMatrics(ctx context.Context,
 }
 
 // GetQueryRuntimeReplay returns retained per-slice runtime snapshots for a
-// query. It is used by the Query Detail / History plan replay UI.
-func (s *GetCoordinatorInfoServer) GetQueryRuntimeReplay(queryKey *pbc.QueryKey) (*storage.QueryRuntimeReplay, error) {
+// query, without those taken before since. It is used by the Query Detail /
+// History plan replay UI.
+func (s *GetCoordinatorInfoServer) GetQueryRuntimeReplay(queryKey *pbc.QueryKey, since time.Time) (*storage.QueryRuntimeReplay, error) {
 	if queryKey == nil {
 		return nil, fmt.Errorf("query key cannot be nil")
 	}
 	if s.backgroundStorage == nil {
 		return nil, fmt.Errorf("background storage is not initialized")
 	}
-	return s.backgroundStorage.GetQueryRuntimeReplay(queryKey)
+	return s.backgroundStorage.GetQueryRuntimeReplay(queryKey, since)
 }
 
 // GetMetricsTrend returns the short-window cluster and per-host metric series.

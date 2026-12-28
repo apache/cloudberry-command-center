@@ -64,14 +64,40 @@ func (h *Handler) grpcServerReady(w http.ResponseWriter) bool {
 	return true
 }
 
+// routeMux is what RegisterRoutes needs of http.ServeMux. A test uses it to see
+// every route that is really registered.
+type routeMux interface {
+	HandleFunc(pattern string, handler func(http.ResponseWriter, *http.Request))
+}
+
 // RegisterRoutes registers all CSV endpoints on the given mux.
-func (h *Handler) RegisterRoutes(mux *http.ServeMux) {
-	mux.HandleFunc("/csv/sessions", h.handleGetGPSessions)
-	mux.HandleFunc("/csv/session", h.handleGetGPSession)
-	mux.HandleFunc("/csv/queries", h.handleGetGPQueries)
-	mux.HandleFunc("/csv/query", h.handleGetGPQuery)
-	mux.HandleFunc("/csv/total_sessions_stat", h.handleGetTotalSessionsStat)
-	mux.HandleFunc("/csv/extensions", h.handleGetGPExtensions)
+//
+// Each route needs an entry in the policy table of package auth. Without one it
+// is denied to everyone.
+func (h *Handler) RegisterRoutes(mux routeMux) {
+	handle := func(pattern string, handler http.HandlerFunc) {
+		mux.HandleFunc(pattern, h.guard(pattern, handler))
+	}
+	handle("/csv/sessions", h.handleGetGPSessions)
+	handle("/csv/session", h.handleGetGPSession)
+	handle("/csv/queries", h.handleGetGPQueries)
+	handle("/csv/query", h.handleGetGPQuery)
+	handle("/csv/total_sessions_stat", h.handleGetTotalSessionsStat)
+	handle("/csv/extensions", h.handleGetGPExtensions)
+}
+
+// parseShowOwn reports whether to include Command Center's own sessions.
+func parseShowOwn(r *http.Request) bool {
+	showOwn, _ := strconv.ParseBool(r.URL.Query().Get("show_own"))
+	return showOwn
+}
+
+// setHiddenOwnHeader tells the client how many rows were left out because they
+// belong to Command Center itself.
+func setHiddenOwnHeader(w http.ResponseWriter, count int64) {
+	if count > 0 {
+		w.Header().Set("X-Hidden-Own-Count", strconv.FormatInt(count, 10))
+	}
 }
 
 // parseSessionFilters parses filter query parameters.
@@ -134,6 +160,7 @@ func parseSortFields(r *http.Request) []*pbm.SessionFieldWrapper {
 //
 // Query parameters:
 //   - show_system: bool (default false)
+//   - show_own: bool (default false), include Command Center's own sessions
 //   - show_query_type: RQT_TOP|RQT_LAST (default RQT_TOP)
 //   - hide_empty_queries: bool (default false)
 //   - page_size: int (default 100)
@@ -180,6 +207,7 @@ func (h *Handler) handleGetGPSessions(w http.ResponseWriter, r *http.Request) {
 		PageToken:        pageToken,
 		HideEmptyQueries: hideEmptyQueries,
 		ShowQueryType:    queryType,
+		HideOwn:          !parseShowOwn(r),
 	}
 
 	resp, err := h.grpcServer.GetGPSessions(r.Context(), req)
@@ -189,6 +217,7 @@ func (h *Handler) handleGetGPSessions(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	setHiddenOwnHeader(w, resp.HiddenOwnCount)
 	h.writeSessionsCSV(w, resp.SessionsState, resp.NextPageToken, "sessions.csv")
 }
 
@@ -242,6 +271,7 @@ func (h *Handler) handleGetGPSession(w http.ResponseWriter, r *http.Request) {
 // handleGetGPQueries handles GET /csv/queries
 //
 // Query parameters:
+//   - show_own: bool (default false), include Command Center's own queries
 //   - page_size: int (default 100)
 //   - page_token: string
 //   - sort: FIELD_NAME:ASC|DESC (repeatable)
@@ -272,6 +302,7 @@ func (h *Handler) handleGetGPQueries(w http.ResponseWriter, r *http.Request) {
 		Filter:    filters,
 		PageSize:  pageSize,
 		PageToken: pageToken,
+		HideOwn:   !parseShowOwn(r),
 	}
 
 	resp, err := h.grpcServer.GetGPQueries(r.Context(), req)
@@ -281,6 +312,7 @@ func (h *Handler) handleGetGPQueries(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	setHiddenOwnHeader(w, resp.HiddenOwnCount)
 	h.writeSessionsCSV(w, resp.SessionsState, resp.NextPageToken, "queries.csv")
 }
 
@@ -341,6 +373,9 @@ func (h *Handler) handleGetGPQuery(w http.ResponseWriter, r *http.Request) {
 }
 
 // handleGetTotalSessionsStat handles GET /csv/total_sessions_stat
+//
+// Query parameters:
+//   - show_own: bool (default false), include Command Center's own sessions
 func (h *Handler) handleGetTotalSessionsStat(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodGet {
 		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
@@ -350,7 +385,7 @@ func (h *Handler) handleGetTotalSessionsStat(w http.ResponseWriter, r *http.Requ
 		return
 	}
 
-	req := &pbm.GetTotalSessionsReq{}
+	req := &pbm.GetTotalSessionsReq{HideOwn: !parseShowOwn(r)}
 
 	resp, err := h.grpcServer.GetTotalSessionsStat(r.Context(), req)
 	if err != nil {
@@ -361,6 +396,7 @@ func (h *Handler) handleGetTotalSessionsStat(w http.ResponseWriter, r *http.Requ
 
 	w.Header().Set("Content-Type", "text/csv; charset=utf-8")
 	w.Header().Set("Content-Disposition", "attachment; filename=total_sessions_stat.csv")
+	setHiddenOwnHeader(w, resp.HiddenOwnCount)
 
 	if err := WriteTotalSessionsStatCSV(w, resp.SessionsStat); err != nil {
 		h.logger.Errorf("error writing CSV: %v", err)

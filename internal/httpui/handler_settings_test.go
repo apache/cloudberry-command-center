@@ -42,6 +42,7 @@ func settingsTestConfig(t *testing.T) *config.Config {
 	cfg.CSVPort = 1440
 	cfg.GRPCListenAddress = "0.0.0.0"
 	cfg.CSVListenAddress = "0.0.0.0"
+	cfg.UIListenAddress = "0.0.0.0"
 
 	cfg.Auth.Enabled = true
 	cfg.Auth.SessionSecret = "do-not-leak-session-secret"
@@ -100,6 +101,7 @@ func TestGetSettingsReturnsSafeSnapshot(t *testing.T) {
 	assert.Equal(t, uint32(1440), got.Instance.CSVPort)
 	assert.Equal(t, "0.0.0.0", got.Instance.GRPCListenAddress)
 	assert.Equal(t, "0.0.0.0", got.Instance.CSVListenAddress)
+	assert.Equal(t, "0.0.0.0", got.Instance.UIListenAddress)
 	assert.GreaterOrEqual(t, got.Instance.UptimeSeconds, int64(179))
 	assert.NotEmpty(t, got.Instance.Build.Version)
 	assert.NotEmpty(t, got.Instance.Build.GoVersion)
@@ -108,6 +110,8 @@ func TestGetSettingsReturnsSafeSnapshot(t *testing.T) {
 	assert.Equal(t, 12*time.Hour.Seconds(), got.Security.SessionTTLSeconds)
 	assert.Equal(t, []string{"gpadmin"}, got.Security.AdminRoles)
 	assert.Equal(t, []string{"cc_operator"}, got.Security.OperatorRoles)
+	assert.Equal(t, "basic", got.Security.DefaultRole)
+	assert.Empty(t, got.Security.BasicRoles)
 	assert.Equal(t, 1500, got.Security.AuditLogLimit)
 	assert.True(t, got.Security.UITLSEnabled)
 	assert.True(t, got.Security.GRPCTLSEnabled)
@@ -178,7 +182,7 @@ func TestSettingsRequiresAdmin(t *testing.T) {
 	server := newTestServer()
 	server.ConfigureAuth(cfg.Auth, cfg.CoordinatorConnection)
 	server.SetSettingsConfig(cfg)
-	handler := server.authMiddleware(http.HandlerFunc(server.handleGetSettings))
+	handler := server.authMiddleware(server.guard("/api/settings", server.handleGetSettings))
 
 	withoutCookie := httptest.NewRecorder()
 	handler.ServeHTTP(withoutCookie, httptest.NewRequest(http.MethodGet, "/api/settings", nil))

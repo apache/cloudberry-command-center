@@ -120,6 +120,10 @@ function SettingsContent({ data }: { data: SettingsResponse }) {
     { label: "Session TTL", value: formatDuration(security.sessionTtlSeconds) },
     { label: "Admin roles", value: <RoleList roles={security.adminRoles} /> },
     { label: "Operator roles", value: <RoleList roles={security.operatorRoles} /> },
+    { label: "Default role", value: security.defaultRole },
+    ...(security.basicRoles.length > 0
+      ? [{ label: "Basic roles", value: <RoleList roles={security.basicRoles} /> }]
+      : []),
     { label: "Audit log buffer", value: `${security.auditLogLimit.toLocaleString()} entries` },
     { label: "UI TLS", value: <EnabledState enabled={security.uiTlsEnabled} /> },
     {
@@ -201,7 +205,7 @@ function SettingsContent({ data }: { data: SettingsResponse }) {
           />
           <SettingsField label="Build time" value={formatTimestamp(build.buildTime)} />
           <SettingsField label="Go version" value={<span className="mono">{build.goVersion}</span>} />
-          <SettingsField label="UI port" value={instance.uiPort || "disabled"} />
+          <SettingsField label="UI listener" value={<span className="mono">{listener(instance.uiListenAddress, instance.uiPort)}</span>} />
           <SettingsField label="gRPC listener" value={<span className="mono">{listener(instance.grpcListenAddress, instance.grpcPort)}</span>} />
           <SettingsField label="CSV listener" value={<span className="mono">{listener(instance.csvListenAddress, instance.csvPort)}</span>} />
         </div>

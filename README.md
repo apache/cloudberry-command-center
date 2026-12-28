@@ -176,6 +176,40 @@ ui_port: 1441
 
 The UI is disabled by default (`ui_port: 0`). When enabled, the web UI is available at `http://[::1]:1441/`.
 
+The UI listens on the loopback address only. To reach it from other hosts, set
+`ui_listen_address` to a host name, an IPv4 or IPv6 address (without brackets),
+`0.0.0.0` or `::` (all interfaces, IPv4 and IPv6):
+
+```yaml
+ui_listen_address: 0.0.0.0   # default "::1"; expose only when needed
+```
+
+Enable [authentication](#web-ui-authentication) and `ui_tls` first. Without
+authentication, everyone who can reach the address can use the UI, including its
+actions; Command Center only logs a warning about this at startup. The CSV
+listener logs the same warning.
+
+### Command Center's own queries
+
+Command Center connects to the database with the application name
+`cloudberry-command-center`. The Queries and Sessions pages, the session totals
+on the Dashboard and the CSV API leave out these sessions and show how many they
+left out. Use the **Command Center** switch, or `show_own=true` in the APIs, to
+see them.
+
+- A session is left out only if it has this application name **and** the role in
+  `coordinator_connection.user`. Use a dedicated role for Command Center, so that
+  no other client can match both.
+- SQL editor statements are always shown.
+- A connection opened in the last few seconds can appear until Command Center
+  finds its name in `pg_stat_activity`.
+  Keep `coordinator_connection.max_idle_conn` above 0 (default 8): without idle
+  connections, every monitoring query opens a new one.
+- `/csv/queries` also has finished queries. Those of a service connection that
+  is already closed can appear there for a short time.
+- Host load, "Active queries" on the Dashboard, locks and the query history
+  include Command Center's own queries. The history has no application name.
+
 ### Web UI authentication
 
 Authentication is enabled by default. Users sign in with a Cloudberry database
@@ -189,15 +223,51 @@ auth:
   session_ttl: 12h
   admin_roles: [gpadmin]
   operator_roles: [cc_operator]
+  default_role: basic   # basic | self
+  basic_roles: []       # only used with default_role: self
   audit_log_file: /opt/cc/audit.log
   audit_log_limit: 1000
 ```
 
 Role mapping:
 
-- **basic** — read-only monitoring APIs.
+- **self** — only the user's own queries, sessions and history, and cancelling the user's own queries.
+- **basic** — read-only monitoring of the whole cluster, with the SQL text of every user, and cancelling the user's own queries.
 - **operator** — basic plus management actions (terminate session/query, move query to resource group).
 - **admin** — operator plus the Audit Log view. Superusers and members of `admin_roles` are admins.
+
+#### Users who must not see each other's SQL
+
+By default every database role that can log in gets `basic`, and so sees the SQL
+text of all users, which can contain personal data or secrets. We recommend
+`default_role: self` where users should not see each other's SQL:
+
+```yaml
+auth:
+  default_role: self
+  basic_roles: [cc_viewers]   # members still get basic
+```
+
+- The server applies the limit; the UI only hides what would be denied. An object of
+  another user gives the same 404 as a missing one, and the user name has to match
+  exactly. A blocked query says only that another session blocks it.
+- `self` cannot use the cluster pages, alerts, settings, the SQL editor
+  (`sql_editor.allowed_roles` cannot change that), the CSV service or session
+  termination.
+- The owner of a live session is the user who logged in to it. The owner of an archived
+  query is the user recorded with it. When an administrator runs a query under
+  `SET SESSION AUTHORIZATION bob`, the archived query is one of bob's.
+  The archive knows only the name: a new role with the name of a dropped one sees its history.
+- `self` sees only archived queries with the configured `cluster_id`. Give each cluster that
+  writes to the same ClickHouse database its own `cluster_id`. After a change of
+  `cluster_id`, `self` no longer sees the older queries; the other roles still do.
+- A new session shows up for `self` after the next read of `pg_stat_activity`.
+- `default_role: self` needs `auth.enabled: true`; Command Center does not start
+  otherwise.
+- The limit is only for the Web UI, its JSON API and the CSV service. The gRPC API uses
+  mTLS between services and knows no end user, so anyone who can call it sees and
+  cancels everything. The metrics and pprof address
+  (`app.instrumentation.addr`) has no login either. Do not open these ports to users.
 
 Management actions and login/logout are written to the Audit Log page with user,
 role, target, outcome, HTTP status and client IP. When `session_secret` is empty,
@@ -243,7 +313,7 @@ with `~/.pgpass` and `coordinator_connection.password`.
 
 The **Admin → Users & Roles** page lists non-system database roles and the UI
 permission each role would receive: superuser and `admin_roles` members are Admin,
-`operator_roles` members are Operator, and all other login roles are Basic. It
+`operator_roles` members are Operator, and all other login roles get `default_role`. It
 uses PostgreSQL role membership (`pg_has_role`) and is read-only; manage role
 membership in the database or change the configured role lists and restart.
 
@@ -290,7 +360,8 @@ Certificates are loaded at startup; rotate them by replacing the files and
 restarting the processes. `grpc_listen_address` restricts the gRPC listener to
 a specific interface, for example `127.0.0.1` or `::1`.
 
-gRPC authentication is transport-level mTLS, not per-user RBAC.
+gRPC authentication is transport-level mTLS, not per-user RBAC: the UI roles, `self`
+included, do not limit a gRPC client.
 
 ### CSV API authentication and TLS
 
@@ -299,6 +370,7 @@ The CSV listener is loopback-only by default (`csv_listen_address: "::1"`). When
 UI. Log in through `POST /api/auth/login` with a database role and reuse the
 `cc_session` cookie, or send the token as `Authorization: Bearer <token>`. A
 `basic` (read-only) role is enough because every CSV endpoint is a read-only GET.
+The `self` role gets HTTP 403: CSV endpoints return data of all users.
 
 ```yaml
 csv_listen_address: 0.0.0.0   # default "::1"; expose only when needed

@@ -69,6 +69,7 @@ Service for querying Apache Cloudberry sessions, queries, and aggregate statisti
 | `page_size` | `int64` | Page size for pagination. |
 | `page_token` | `string` | Token for next page (from previous response). |
 | `show_query_type` | `RunningQueryType` | `RQT_TOP` = top query, `RQT_LAST` = last executed query. |
+| `owner` | `string` | Exact user name. Only that user's data is returned, a user filter is ignored and the blocking session is hidden. Empty means everyone. The client chooses the value, so this is not access control. |
 
 #### GetGPSessionsResponse
 
@@ -87,20 +88,21 @@ Service for querying Apache Cloudberry sessions, queries, and aggregate statisti
 | `page_token` | `string` | Pagination token. |
 | `running_only` | `bool` | Keep only queries that are submitted, started or cancelling. |
 | `running_filter` | `RunningQueryFilter` | Extra conditions, applied before pagination: `activity` (running, queued or blocked), `min_duration_seconds`, `min_spill_bytes`. |
+| `owner` | `string` | As in `GetGPSessionsReq`. |
 
 #### GetGPQueryReq / GetGPQueryResponse
 
-- **GetGPQueryReq**: `query_key` (`QueryKey`) — identifies the query.
+- **GetGPQueryReq**: `query_key` (`QueryKey`) — identifies the query; `owner` — optional, a query of another user then gives an empty response.
 - **GetGPQueryResponse**: `queries_data` (`TotalQueryData`) — `QueryStat` plus `repeated SegmentMetrics`.
 
 #### GetGPSessionReq / GetGPSessionResponse
 
-- **GetGPSessionReq**: `session_key` (`SessionKey`).
+- **GetGPSessionReq**: `session_key` (`SessionKey`); `owner` — optional, a session of another user then gives an empty response.
 - **GetGPSessionResponse**: `sessions_state` (`SessionState`).
 
 #### GetTotalSessionsReq / GetTotalSessionsResponse
 
-- **GetTotalSessionsReq**: empty.
+- **GetTotalSessionsReq**: `owner` — optional, count only sessions of this user.
 - **GetTotalSessionsResponse**: `sessions_stat` — `repeated SessionStat` (each has `state` string and `count` double).
 
 #### GetResourceManagerReq / GetResourceManagerResponse
@@ -296,6 +298,7 @@ Service for terminating sessions/queries and moving a query to a resource group.
 |-------|------|-------------|
 | `query_key` | `QueryKey` | Query to terminate. |
 | `reason`, `requested_by` | `string` | Optional. Why, and who asked. The session's client sees `CC <requested_by>: <reason>`, cut to 127 bytes. |
+| `owner` | `string` | Optional. Cancel only a session of this user, checked in the database; any other session is `NotFound`. |
 
 #### TerminateSessionRequest
 
@@ -353,7 +356,7 @@ Session attributes (aligned with `pg_stat_activity`).
 | `rsgid` | `int64` | Resource group OID. |
 | `rsgname` | `string` | Resource group name. |
 | `rsgqueueduration` | `string` | Time queued, as text. Empty when not queued. `SESSION_FIELD_RSGQUEUEDURATION` sorts by `queued_seconds`. |
-| `blocked_by_sess_id` | `int64` | Session ID blocking this one. |
+| `blocked_by_sess_id` | `int64` | Session ID blocking this one. `-1` when the caller may not see it. |
 | `wait_mode` | `string` | Desired lock mode. |
 | `locked_item` | `string` | Locked relation/object. |
 | `locked_mode` | `string` | Lock mode held by blocker. |
@@ -655,9 +658,9 @@ extensions not installed in any database.
 
 The coordinator Command Center also exposes an **HTTP service** that mirrors the gRPC **GetGPInfo** service but returns data in **CSV format**. This is useful for quick data export, spreadsheet integration, and scripting with tools like `curl`.
 
-The CSV HTTP server listens on the port configured by `csv_port` (default **1440**) and binds to `[::1]` (localhost IPv6). It is available only on the **coordinator** role.
+The CSV HTTP server listens on the port configured by `csv_port` (default **1440**) and binds to `csv_listen_address` (default `::1`, localhost IPv6). It is available only on the **coordinator** role.
 
-All endpoints accept only **GET** requests. Business logic (filtering, sorting, pagination) is delegated to the same `GetCoordinatorInfoServer` implementation used by gRPC, so results are identical.
+All endpoints accept only **GET** requests. Business logic (filtering, sorting, pagination) is delegated to the same `GetCoordinatorInfoServer` implementation used by gRPC, so results are identical, except that the CSV and JSON APIs leave out Command Center's own sessions unless `show_own=true`. gRPC clients opt in with `hide_own`.
 
 ### Endpoints
 
@@ -677,6 +680,7 @@ All endpoints accept only **GET** requests. Business logic (filtering, sorting, 
 | Parameter | Type | Default | Description |
 |-----------|------|---------|-------------|
 | `show_system` | bool | `false` | Include system sessions. |
+| `show_own` | bool | `false` | Include sessions of Command Center itself. When some are left out, the `X-Hidden-Own-Count` response header has their number. |
 | `show_query_type` | string | `RQT_UNSPECIFIED` | `RQT_TOP` (top query) or `RQT_LAST` (last executed query). |
 | `hide_empty_queries` | bool | `false` | Hide sessions with no running query. |
 | `page_size` | int | `100` | Number of sessions per page. |
@@ -704,6 +708,7 @@ Same parameters as `/csv/sessions` except `show_system`, `show_query_type`, and 
 
 | Parameter | Type | Default | Description |
 |-----------|------|---------|-------------|
+| `show_own` | bool | `false` | Same as in `/csv/sessions`. |
 | `page_size` | int | `100` | Number of results per page. |
 | `page_token` | string | | Pagination token. |
 | `sort` | string | | Repeatable. Same format as `/csv/sessions`. |
@@ -718,7 +723,7 @@ Same parameters as `/csv/sessions` except `show_system`, `show_query_type`, and 
 
 #### GET /csv/total_sessions_stat
 
-No parameters. Returns aggregate session counts by state.
+Returns aggregate session counts by state. The only parameter is `show_own`, as in `/csv/sessions`.
 
 ### Response format
 
@@ -758,6 +763,8 @@ curl 'http://[::1]:1440/csv/extensions'
 | HTTP Status | Condition |
 |-------------|-----------|
 | `400 Bad Request` | Missing or invalid required parameters. |
+| `401 Unauthorized` | No valid session (when `auth.enabled`). |
+| `403 Forbidden` | The role is below `basic`. |
 | `405 Method Not Allowed` | Non-GET request. |
 | `500 Internal Server Error` | gRPC method returned an error. |
 
@@ -792,14 +799,40 @@ designed for consumption by the browser-based web UI. It is served on the port c
 All responses use `Content-Type: application/json; charset=utf-8`. Protobuf messages are
 serialized using `protojson` with camelCase field names and zero-value fields included.
 
+### Roles
+
+When `auth.enabled` is true, every route has a lowest role in one table
+(`internal/auth/policy.go`). A route without an entry is denied to everyone.
+
+| Routes | self | basic | operator | admin |
+|--------|------|-------|----------|-------|
+| `/api/auth/*` (no login needed), `/api/events` | yes | yes | yes | yes |
+| `/api/sessions`, `/api/session/*`, `/api/stats/sessions`, `/api/queries`, `/api/query/*`, `/api/history/*` and the exports | own | yes | yes | yes |
+| `/api/action/terminate-query`, `/api/action/terminate-queries` | own | own | yes | yes |
+| Other read endpoints, `/api/sql/*` (see also `sql_editor.allowed_roles`), `/csv/*` | no | yes | yes | yes |
+| Other `/api/action/*`, `/api/alerts/ack` | no | no | yes | yes |
+| `/api/audit-log`, `/api/roles`, `/api/settings`, `/api/alerts/test-notification` | no | no | no | yes |
+
+"Own" means that the server adds the user name to the request:
+
+- Lists, counts, pages and exports have only the user's own rows. `filter_user` and the
+  history `user` parameter are ignored.
+- The detail, replay and running metrics of another user's object return 404, like a
+  missing object. For other roles a missing object is still 200 with `null` or empty data.
+- `blockedBySessId` is `-1` when another session blocks this one, and `lockedMode` is empty.
+- Replay and running metrics need a session that is still connected.
+- HTTP 500 responses have no details; they are in the server log.
+
+`/api/events` sends only the time of each new snapshot.
+
 ### Read Endpoints
 
 | Method | Path | Description |
 |--------|------|-------------|
 | `GET` | `/api/resource-manager` | Read `gp_resource_manager` from the active coordinator. Returns `{ "resourceManager": "queue" }`, `group`, or `group-v2`; returns HTTP 503 when detection fails. |
-| `GET` | `/api/sessions` | List sessions (same query params as CSV: `show_system`, `show_query_type`, `hide_empty_queries`, `page_size`, `page_token`, `sort`, `filter_*`) |
+| `GET` | `/api/sessions` | List sessions (same query params as CSV: `show_system`, `show_own`, `show_query_type`, `hide_empty_queries`, `page_size`, `page_token`, `sort`, `filter_*`). `hiddenOwn` is the number of sessions of Command Center itself that were left out. |
 | `GET` | `/api/session/{sess_id}` | Get a single session by session ID |
-| `GET` | `/api/queries` | List currently running queries (SUBMIT/START/CANCELLING only; query params: `page_size`, `page_token`, `sort`, `filter_*`, `activity` (`running`, `queued` or `blocked`), `min_duration_sec`, `min_spill_bytes`) |
+| `GET` | `/api/queries` | List currently running queries (SUBMIT/START/CANCELLING only; query params: `show_own`, `page_size`, `page_token`, `sort`, `filter_*`, `activity` (`running`, `queued` or `blocked`), `min_duration_sec`, `min_spill_bytes`). `hiddenOwn` is the number of queries of Command Center itself that were left out. |
 | `GET` | `/api/history/queries` | Search the ClickHouse archive. Query params: `from`, `to`, `user`, `database`, `rsgname`, `q` (`user`, `database`, `rsgname` and `q` match substrings), `status`, `stat_kind`, `min_duration_sec`, `max_duration_sec`, `min_cpu_sec`, `min_peak_memory_kb` (peak virtual memory), `min_spill_bytes`, `min_disk_read_bytes`, `min_disk_write_bytes`, `min_plan_cost`, `show_system`, `page`, `page_size`. The plan cost is the planner's total from the first line of the archived plan text, so rows without a plan never match a positive `min_plan_cost`. |
 | `GET` | `/api/sessions/export`, `/api/queries/export`, `/api/history/export` | Download everything that matches the filters of `/api/sessions`, `/api/queries` or `/api/history/queries`. See "Exports" below. |
 | `GET` | `/api/query/{ssid}/{ccnt}` | Get a single query by SSID and CCNT |
@@ -807,7 +840,7 @@ serialized using `protojson` with camelCase field names and zero-value fields in
 | `GET` | `/api/hosts/running-queries` | Get aggregated host-level statistics for all hosts with running queries. Returns `hosts[]` with `hostName`, `segindex[]`, `activeQueries`, `activeSlices`, `cpuUsage`, `memoryUsage`, `diskUsage`, `spillBytes`, `skew`, `dataQuality`, `avg5`, `diskReads`, `diskWrites`, `totalSessions`. |
 | `GET` | `/api/hosts/{host_name}/running-queries` | Get paginated per-host process/query details. Query params: `page_size` (default 50), `page_token`. Idle session processes are grouped by session ID and returned with `isIdle=true`, parsed `queryKey.ccnt` when available, `dbName`/`queryText` from coordinator query metadata when available, and runtime metrics. |
 | `GET` | `/api/procfs/pid-proc-info` | Get paginated procfs process rows for a query/session. Query params: `ssid` (required), `hostname` or `segindex` (at least one required), optional `ccnt`, optional `slice_id`, `page_size` (default 50), `page_token`. Returns `pidProcData[]` and `nextPageToken`. Default sort is CPU descending. Rows are compact by default; full detailed procfs fields require `extended_procfs_stat: true`. |
-| `GET` | `/api/stats/sessions` | Get session state statistics (counts by state) |
+| `GET` | `/api/stats/sessions` | Get session state statistics (counts by state). Query param: `show_own`; returns `hiddenOwn` as in `/api/sessions`. |
 | `GET` | `/api/extensions` | List installed extensions (optional `database_name` param) plus the `available[]` installable extension catalog. The lists are cached; `refresh=true` reads them again. `readAt` is the time they were read. Each `databases[]` entry may include `error`; if the available catalog fails the response still returns installed data with top-level `availableError`. |
 | `GET` | `/api/extensions/consistency-check` | Compares the installed extensions on the segments with the coordinator, on every request. Per extension: `checkStatus` (`consistent` or `inconsistent`), `versionsByHost` (default version in the extension files, empty if missing) and `problems[]` (`host`, `message`). `hosts[]` lists the compared hosts: the coordinator and the hosts with an acting primary. The standby coordinator, hosts with only mirrors, and shared libraries are not checked. `databaseErrors[]` lists databases that could not be read. |
 | `GET` | `/api/databases` | List available databases |
@@ -843,7 +876,7 @@ host, `queryReadBytesPerSec` / `queryWriteBytesPerSec` only the query processes.
 
 Returns a read-only snapshot of the running Command Center instance and its
 effective configuration. When authentication is enabled, the caller must be an
-admin: unauthenticated requests return `401` and basic/operator roles return
+admin: unauthenticated requests return `401` and all other roles return
 `403`. The endpoint never returns passwords, session secrets, or certificate and
 key file paths.
 
@@ -860,6 +893,7 @@ key file paths.
     "csvPort": 1440,
     "grpcListenAddress": "0.0.0.0",
     "csvListenAddress": "0.0.0.0",
+    "uiListenAddress": "0.0.0.0",
     "build": {
       "version": "v0.0.0-20261218101634-90ca727c24e5",
       "revision": "90ca727c24e5703a6823fcc2bb36c6ba7d8f84b8",
@@ -873,6 +907,8 @@ key file paths.
     "sessionTtlSeconds": 43200,
     "adminRoles": ["gpadmin"],
     "operatorRoles": ["cc_operator"],
+    "defaultRole": "basic",
+    "basicRoles": [],
     "auditLogLimit": 1000,
     "uiTlsEnabled": true,
     "grpcTlsEnabled": true,
@@ -910,7 +946,7 @@ key file paths.
 
 Durations are returned as seconds. `instance.build.revision` and `buildTime`
 come from Go build metadata and may be empty for builds without VCS info.
-`security.adminRoles` / `operatorRoles`, `sqlEditor.allowedRoles` / `writeRoles` and all count
+`security.adminRoles` / `operatorRoles` / `defaultRole` / `basicRoles`, `sqlEditor.allowedRoles` / `writeRoles` and all count
 fields reflect the effective startup configuration. The `Settings` page in the
 UI renders this response as a read-only view; changing values requires editing
 `cloudberry-command-center.yaml` and restarting the service.
@@ -946,7 +982,7 @@ warning is raised while its source is failing.
 
 The export endpoints take the query params of their list endpoint, ignore the page
 params, and add `format`: `csv` (default) or `json`; any other value returns HTTP 400.
-Any signed-in user may export, and each export is written to the audit log.
+Any signed-in user may export (the `self` role only its own rows), and each export is written to the audit log.
 
 - **JSON**: `{"generatedAt": "...", "truncated": false, "rows": [...]}`. Rows have the
   field names of the list endpoint, and history rows also have `totalUserSeconds`,
@@ -1007,6 +1043,9 @@ for client-side routing.
 | HTTP Status | Condition |
 |-------------|-----------|
 | `400 Bad Request` | Missing or invalid required parameters / invalid JSON body. |
+| `401 Unauthorized` | No valid session. |
+| `403 Forbidden` | The role may not use the route. |
+| `404 Not Found` | Unknown route or object; also an object of another user for the `self` role. |
 | `405 Method Not Allowed` | Wrong HTTP method (e.g., POST to a GET endpoint). |
 | `500 Internal Server Error` | gRPC method returned an error. |
 | `503 Service Unavailable` | Coordinator or action server not initialized. |
@@ -1017,6 +1056,7 @@ Set `ui_port` in `cloudberry-command-center.yaml` to enable the JSON HTTP / Web 
 
 ```yaml
 ui_port: 1441
+ui_listen_address: "::1"   # default; see the README before you expose it
 ```
 
 ---

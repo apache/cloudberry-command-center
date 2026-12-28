@@ -44,6 +44,7 @@ type settingsInstanceResponse struct {
 	CSVPort           uint32                `json:"csvPort"`
 	GRPCListenAddress string                `json:"grpcListenAddress"`
 	CSVListenAddress  string                `json:"csvListenAddress"`
+	UIListenAddress   string                `json:"uiListenAddress"`
 	Build             settingsBuildResponse `json:"build"`
 }
 
@@ -52,6 +53,8 @@ type settingsSecurityResponse struct {
 	SessionTTLSeconds      float64  `json:"sessionTtlSeconds"`
 	AdminRoles             []string `json:"adminRoles"`
 	OperatorRoles          []string `json:"operatorRoles"`
+	DefaultRole            string   `json:"defaultRole"`
+	BasicRoles             []string `json:"basicRoles"`
 	AuditLogLimit          int      `json:"auditLogLimit"`
 	UITLSEnabled           bool     `json:"uiTlsEnabled"`
 	GRPCTLSEnabled         bool     `json:"grpcTlsEnabled"`
@@ -105,6 +108,7 @@ type settingsSnapshot struct {
 	csvPort           uint32
 	grpcListenAddress string
 	csvListenAddress  string
+	uiListenAddress   string
 	security          settingsSecurityResponse
 	monitoring        settingsMonitoringResponse
 	sqlEditor         settingsSQLEditorResponse
@@ -153,11 +157,14 @@ func buildSettingsSnapshot(cfg *config.Config) *settingsSnapshot {
 		csvPort:           cfg.CSVPort,
 		grpcListenAddress: cfg.GRPCListenAddress,
 		csvListenAddress:  cfg.CSVListenAddress,
+		uiListenAddress:   cfg.UIListenAddress,
 		security: settingsSecurityResponse{
 			AuthEnabled:            cfg.Auth.Enabled,
 			SessionTTLSeconds:      cfg.Auth.SessionTTL.Seconds(),
 			AdminRoles:             copyStrings(cfg.Auth.AdminRoles),
 			OperatorRoles:          copyStrings(cfg.Auth.OperatorRoles),
+			DefaultRole:            cfg.Auth.DefaultRole,
+			BasicRoles:             copyStrings(cfg.Auth.BasicRoles),
 			AuditLogLimit:          cfg.Auth.AuditLogLimit,
 			UITLSEnabled:           cfg.UITLS.Enabled,
 			GRPCTLSEnabled:         cfg.GRPCTLS.Enabled,
@@ -235,9 +242,6 @@ func (s *Server) handleGetSettings(w http.ResponseWriter, r *http.Request) {
 		writeJSONError(w, http.StatusMethodNotAllowed, "method not allowed")
 		return
 	}
-	if !s.requireAdmin(w, r) {
-		return
-	}
 	if s.settings == nil {
 		writeJSONError(w, http.StatusServiceUnavailable, "settings snapshot is not available")
 		return
@@ -258,6 +262,7 @@ func (s *Server) handleGetSettings(w http.ResponseWriter, r *http.Request) {
 			CSVPort:           s.settings.csvPort,
 			GRPCListenAddress: s.settings.grpcListenAddress,
 			CSVListenAddress:  s.settings.csvListenAddress,
+			UIListenAddress:   s.settings.uiListenAddress,
 			Build:             settingsBuildInfo(),
 		},
 		Security:   s.settings.security,

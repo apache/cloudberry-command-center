@@ -579,18 +579,18 @@ func forwardGCQueries(ctx context.Context, l *zap.SugaredLogger, rqStorage *stor
 	}
 }
 
-func (bs *BackgroundStorage) GetQueryRunningMetrics(queryKey *pbc.QueryKey) ([]*storage.ProcfsCellMetric, *pbc.Skew, *pbc.DataQuality, error) {
+func (bs *BackgroundStorage) GetQueryRunningMetrics(queryKey *pbc.QueryKey, since time.Time) ([]*storage.ProcfsCellMetric, *pbc.Skew, *pbc.DataQuality, error) {
 	if bs.procfsStorage == nil {
 		return nil, nil, nil, fmt.Errorf("procfs storage is nil")
 	}
-	return bs.procfsStorage.GetQueryRunningMetrics(queryKey)
+	return bs.procfsStorage.GetQueryRunningMetrics(queryKey, since)
 }
 
-func (bs *BackgroundStorage) GetQueryRuntimeReplay(queryKey *pbc.QueryKey) (*storage.QueryRuntimeReplay, error) {
+func (bs *BackgroundStorage) GetQueryRuntimeReplay(queryKey *pbc.QueryKey, since time.Time) (*storage.QueryRuntimeReplay, error) {
 	if bs.procfsStorage == nil {
 		return nil, fmt.Errorf("procfs storage is nil")
 	}
-	return bs.procfsStorage.GetQueryRuntimeReplay(queryKey)
+	return bs.procfsStorage.GetQueryRuntimeReplaySince(queryKey, since)
 }
 
 func (bs *BackgroundStorage) GetHostsRunningQueries() ([]*storage.HostRunningQueriesInfo, error) {
@@ -729,6 +729,25 @@ func (bs *BackgroundStorage) ListStatActivity(ctx context.Context) ([]*gp.GpStat
 		return nil, fmt.Errorf("session collection is not running")
 	}
 	return bs.statActivityLister.List(ctx)
+}
+
+// OwnSessions returns the IDs of the live sessions that Command Center opened
+// for itself: those with its application name and its database role. Anyone can
+// set the name, so sessions of other roles do not count. The collector reports
+// queries without an application name; pg_stat_activity, which the lister
+// caches for about two seconds, is the only source for it.
+func (bs *BackgroundStorage) OwnSessions(ctx context.Context, role string) (map[int64]bool, error) {
+	sessions, err := bs.statActivityLister.List(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("error getting sessions: %w", err)
+	}
+	own := make(map[int64]bool)
+	for _, session := range sessions {
+		if session.Usename == role && session.ApplicationName != nil && *session.ApplicationName == config.OwnApplicationName {
+			own[int64(session.SessID)] = true
+		}
+	}
+	return own, nil
 }
 
 func (bs *BackgroundStorage) TryRefreshSessionsFromGP(

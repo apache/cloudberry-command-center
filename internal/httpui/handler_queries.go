@@ -46,6 +46,8 @@ func parseQueriesRequest(r *http.Request) (*pbm.GetGPQueriesReq, error) {
 		Filter:      parseSessionFilters(r),
 		PageToken:   q.Get("page_token"),
 		RunningOnly: true,
+		Owner:       requestOwner(r),
+		HideOwn:     !parseShowOwn(r),
 	}
 	if v, err := strconv.ParseInt(q.Get("page_size"), 10, 64); err == nil && v > 0 {
 		req.PageSize = v
@@ -119,6 +121,7 @@ func queuedSeconds(state *pbc.SessionState) *float64 {
 //   - activity: running, queued or blocked
 //   - min_duration_sec: number
 //   - min_spill_bytes: int
+//   - show_own: bool (default false), include Command Center's own queries
 func (s *Server) handleGetQueries(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodGet {
 		writeJSONError(w, http.StatusMethodNotAllowed, "method not allowed")
@@ -137,7 +140,7 @@ func (s *Server) handleGetQueries(w http.ResponseWriter, r *http.Request) {
 	resp, err := s.grpcServer.GetGPQueries(r.Context(), req)
 	if err != nil {
 		s.logger.Errorf("UI GetGPQueries error: %v", err)
-		writeJSONError(w, http.StatusInternalServerError, fmt.Sprintf("error: %v", err))
+		writeJSONError(w, http.StatusInternalServerError, requestErrorText(r, err))
 		return
 	}
 
@@ -156,6 +159,7 @@ func (s *Server) handleGetQueries(w http.ResponseWriter, r *http.Request) {
 		"queries":       queries,
 		"nextPageToken": resp.GetNextPageToken(),
 		"totalCount":    fmt.Sprintf("%d", len(queries)),
+		"hiddenOwn":     resp.GetHiddenOwnCount(),
 	}
 
 	writeJSON(w, http.StatusOK, response)
@@ -457,13 +461,34 @@ func convertSkew(skew *pbc.Skew) map[string]interface{} {
 	}
 }
 
+const queryNotFoundMessage = "query not found"
+
+// queryVisible answers 404 and returns false when the request is limited to own
+// data and the query is not in one of the user's sessions. since is when that
+// session started, or zero without a limit.
+func (s *Server) queryVisible(w http.ResponseWriter, r *http.Request, ssid, ccnt int32) (since time.Time, ok bool) {
+	owner := requestOwner(r)
+	if owner == "" {
+		return time.Time{}, true
+	}
+	since, ok = s.grpcServer.OwnsQuery(owner, &pbc.QueryKey{Ssid: ssid, Ccnt: ccnt})
+	if !ok {
+		writeJSONError(w, http.StatusNotFound, queryNotFoundMessage)
+	}
+	return since, ok
+}
+
 func (s *Server) handleGetQueryRunningMetrics(w http.ResponseWriter, r *http.Request, ssid int32, ccnt int32) {
+	since, ok := s.queryVisible(w, r, ssid, ccnt)
+	if !ok {
+		return
+	}
 	req := &pbm.GetGPQueryRunningMatricsReq{
 		QueryKey: &pbc.QueryKey{Ssid: ssid, Ccnt: ccnt},
 	}
-	resp, err := s.grpcServer.GetGPQueryRunningMatrics(r.Context(), req)
+	resp, err := s.grpcServer.GetQueryRunningMetricsSince(req, since)
 	if err != nil {
-		s.logger.Errorf("UI GetGPQueryRunningMatrics error: %v", err)
+		s.logger.Errorf("UI GetQueryRunningMetricsSince error: %v", err)
 		writeJSON(w, http.StatusOK, map[string]interface{}{
 			"sliceId":        []int64{},
 			"segindex":       []int32{},
@@ -499,12 +524,16 @@ func (s *Server) handleGetQueryReplay(w http.ResponseWriter, r *http.Request, ss
 		writeJSONError(w, http.StatusBadRequest, err.Error())
 		return
 	}
+	since, ok := s.queryVisible(w, r, ssid, ccnt)
+	if !ok {
+		return
+	}
 	// The storage copies what it needs under its read lock and returns; the
 	// response is built and encoded without holding any storage lock.
-	replay, err := s.grpcServer.GetQueryRuntimeReplay(&pbc.QueryKey{Ssid: ssid, Ccnt: ccnt})
+	replay, err := s.grpcServer.GetQueryRuntimeReplay(&pbc.QueryKey{Ssid: ssid, Ccnt: ccnt}, since)
 	if err != nil {
 		s.logger.Errorf("UI GetQueryRuntimeReplay error: %v", err)
-		writeJSONError(w, http.StatusInternalServerError, err.Error())
+		writeJSONError(w, http.StatusInternalServerError, requestErrorText(r, err))
 		return
 	}
 	writeJSON(w, http.StatusOK, buildQueryReplayResponse(replay, ssid, ccnt, opts))
@@ -552,17 +581,23 @@ func (s *Server) handleGetQuery(w http.ResponseWriter, r *http.Request) {
 			Ssid: int32(ssid),
 			Ccnt: int32(ccnt),
 		},
+		Owner: requestOwner(r),
 	}
 
 	resp, err := s.grpcServer.GetGPQuery(r.Context(), req)
 	if err != nil {
 		s.logger.Errorf("UI GetGPQuery error: %v", err)
-		writeJSONError(w, http.StatusInternalServerError, fmt.Sprintf("error: %v", err))
+		writeJSONError(w, http.StatusInternalServerError, requestErrorText(r, err))
 		return
 	}
 
 	// Convert to the format expected by the frontend.
 	qData := resp.GetQueriesData()
+	if requestOwner(r) != "" && qData.GetQueryStat().GetQueryKey() == nil {
+		// Missing, or of another user.
+		writeJSONError(w, http.StatusNotFound, queryNotFoundMessage)
+		return
+	}
 	if qData == nil || qData.QueryStat == nil {
 		writeJSON(w, http.StatusOK, map[string]interface{}{
 			"query": nil,
