@@ -189,15 +189,51 @@ auth:
   session_ttl: 12h
   admin_roles: [gpadmin]
   operator_roles: [cc_operator]
+  default_role: basic   # basic | self
+  basic_roles: []       # only used with default_role: self
   audit_log_file: /opt/cc/audit.log
   audit_log_limit: 1000
 ```
 
 Role mapping:
 
-- **basic** — read-only monitoring APIs.
+- **self** — only the user's own queries, sessions and history, and cancelling the user's own queries.
+- **basic** — read-only monitoring of the whole cluster, with the SQL text of every user, and cancelling the user's own queries.
 - **operator** — basic plus management actions (terminate session/query, move query to resource group).
 - **admin** — operator plus the Audit Log view. Superusers and members of `admin_roles` are admins.
+
+#### Users who must not see each other's SQL
+
+By default every database role that can log in gets `basic`, and so sees the SQL
+text of all users, which can contain personal data or secrets. We recommend
+`default_role: self` where users should not see each other's SQL:
+
+```yaml
+auth:
+  default_role: self
+  basic_roles: [cc_viewers]   # members still get basic
+```
+
+- The server applies the limit; the UI only hides what would be denied. An object of
+  another user gives the same 404 as a missing one, and the user name has to match
+  exactly. A blocked query says only that another session blocks it.
+- `self` cannot use the cluster pages, alerts, settings, the SQL editor
+  (`sql_editor.allowed_roles` cannot change that), the CSV service or session
+  termination.
+- The owner of a live session is the user who logged in to it. The owner of an archived
+  query is the user recorded with it. When an administrator runs a query under
+  `SET SESSION AUTHORIZATION bob`, the archived query is one of bob's.
+  The archive knows only the name: a new role with the name of a dropped one sees its history.
+- `self` sees only archived queries with the configured `cluster_id`. Give each cluster that
+  writes to the same ClickHouse database its own `cluster_id`. After a change of
+  `cluster_id`, `self` no longer sees the older queries; the other roles still do.
+- A new session shows up for `self` after the next read of `pg_stat_activity`.
+- `default_role: self` needs `auth.enabled: true`; Command Center does not start
+  otherwise.
+- The limit is only for the Web UI, its JSON API and the CSV service. The gRPC API uses
+  mTLS between services and knows no end user, so anyone who can call it sees and
+  cancels everything. The metrics and pprof address
+  (`app.instrumentation.addr`) has no login either. Do not open these ports to users.
 
 Management actions and login/logout are written to the Audit Log page with user,
 role, target, outcome, HTTP status and client IP. When `session_secret` is empty,
@@ -243,7 +279,7 @@ with `~/.pgpass` and `coordinator_connection.password`.
 
 The **Admin → Users & Roles** page lists non-system database roles and the UI
 permission each role would receive: superuser and `admin_roles` members are Admin,
-`operator_roles` members are Operator, and all other login roles are Basic. It
+`operator_roles` members are Operator, and all other login roles get `default_role`. It
 uses PostgreSQL role membership (`pg_has_role`) and is read-only; manage role
 membership in the database or change the configured role lists and restart.
 
@@ -290,7 +326,8 @@ Certificates are loaded at startup; rotate them by replacing the files and
 restarting the processes. `grpc_listen_address` restricts the gRPC listener to
 a specific interface, for example `127.0.0.1` or `::1`.
 
-gRPC authentication is transport-level mTLS, not per-user RBAC.
+gRPC authentication is transport-level mTLS, not per-user RBAC: the UI roles, `self`
+included, do not limit a gRPC client.
 
 ### CSV API authentication and TLS
 
@@ -299,6 +336,7 @@ The CSV listener is loopback-only by default (`csv_listen_address: "::1"`). When
 UI. Log in through `POST /api/auth/login` with a database role and reuse the
 `cc_session` cookie, or send the token as `Authorization: Bearer <token>`. A
 `basic` (read-only) role is enough because every CSV endpoint is a read-only GET.
+The `self` role gets HTTP 403: CSV endpoints return data of all users.
 
 ```yaml
 csv_listen_address: 0.0.0.0   # default "::1"; expose only when needed
@@ -594,55 +632,111 @@ page shows a read-only **Resource Queues** view from `pg_resqueue`,
 `pg_roles.rolresqueue`: limits, live holders/waiters/cost/memory, assigned roles
 and per-queue attributes. Resource queue editing is not implemented in this
 slice. Clusters using resource groups currently get an informational message;
-the resource group view/editor and workload rules remain follow-up work.
+the resource group view/editor remains follow-up work.
 
 ### Workload rules
 
-The **Workload → Workload Rules** page shows configuration-driven rules and their
-action/dry-run history. Rules are defined under `workload_rules.rules`; changes
-require a restart. `enforce` defaults to false (dry-run): the decision is recorded
-without touching the query. With `enforce: true`, an action is sent through the
-same ActionsServer used by the UI action buttons.
+A workload rule watches sessions and queries, and cancels a query, ends a
+session, moves a query to another resource group, or only records what it saw.
+The **Workload → Workload Rules** page shows the rules and the history of what
+they did. Admins can create, edit, copy, enable, reorder, test, delete, import and
+export rules there; changes work from the next check on.
+
+Rules can also be set in the config file. The page shows those read-only, and
+changes to them need a restart:
 
 ```yaml
 workload_rules:
   enabled: true
   evaluation_interval: 15s
-  history_limit: 200
+  history_limit: 200          # entries for actions, and as many for dry runs
+  max_actions_per_cycle: 10   # the rest waits for the next check
   state_file: /var/lib/cloudberry-command-center/workload_rules_state.json
   rules:
-    - id: long-query-cancel
-      name: Cancel queries over 1h
+    - id: skewed-etl
+      name: Cancel skewed ETL queries
       enabled: true
-      condition: query_duration_seconds
-      threshold: 3600
-      for: 30s
+      conditions:             # all of them must hold
+        - {type: query_cpu_skew_percent, threshold: 60}
+        - {type: query_cpu_seconds, threshold: 1800}
+      for: 1m
+      role: etl
+      query_pattern: '^\s*insert\s+into\s+fact_'
       action: terminate_query
       enforce: false
     - id: viewer-idle
-      name: Terminate idle viewer sessions
+      name: End idle viewer sessions
       enabled: true
-      condition: idle_seconds
+      condition: idle_seconds # short form for a single condition
       threshold: 1800
       action: terminate_session
       role: cc_viewer
       enforce: false
 ```
 
-Supported conditions: `idle_seconds`, `query_duration_seconds` and
-`query_spill_bytes` (threshold in seconds or bytes). Optional scope fields are
-`role` (database role / session user), `database` and `resource_group`. Actions:
-`terminate_query`, `terminate_session`, `move_resource_group` (with
-`target_resource_group`). `for` requires the condition to hold continuously before
-one action is emitted per continuous match; history records dry-run, success and
-error results. State (pending/fired/history) is persisted when `state_file` is set.
-Safety limits: a rule with `enforce: true` must set at least one scope field;
-`idle_seconds` only supports `terminate_session`; rules never match sessions whose
-`application_name` starts with `cloudberry-command-center`, and skip superuser
-sessions unless the rule sets `include_superusers: true`. Every enforced action
-(success or failure) is written to the admin Audit Log as user
-`workload-rule:<id>`. The first slice does not include CPU/memory/planner-cost
-conditions, query-tag scope, or editing rules in the UI.
+Rules made on the page are stored next to `state_file`, in a file with the
+ending `.rules.json`. Without `state_file` rules cannot be edited on the page.
+
+**Conditions.** A condition holds when the value reaches the threshold. A value
+that is not known never matches. A query that was already running when Command Center
+started is not seen by the rules, and neither is a utility statement such as
+`VACUUM` while `gpsc.enable_utility` is off.
+
+| Condition | Value | Known when |
+|---|---|---|
+| `query_duration_seconds` | Time since the query was sent, waiting included | always |
+| `query_queued_seconds` | Time in a resource queue or resource group queue | the query waits |
+| `query_cpu_seconds` | CPU time of all processes on all hosts | see below |
+| `query_cpu_skew_percent` | 100 × (1 − average ÷ highest CPU time of the segments) | every host reported, and the busiest segment used 10 s |
+| `query_memory_bytes` | Private memory now, without shared buffers | see below; needs segment agents of this version |
+| `query_spill_bytes` | Size of the spill files now | see below |
+| `query_disk_io_bytes` | Bytes read from and written to disk | see below |
+| `query_slices` | Slices in the plan | the query runs |
+| `query_orca_cost`, `query_postgres_cost` | Cost estimate of ORCA or of the Postgres planner; the two have different scales | the query runs and that planner made the plan |
+| `idle_seconds` | Time since the last statement of the session ended | the session is idle |
+
+CPU time, skew, memory, spill and disk I/O come from the process samples that the
+agents take every `procfs_refresh_interval`. They are unknown when the query is not
+in a sample yet or the last sample is older than three intervals (at least one
+minute). CPU time and disk I/O are counted from the first to the last sample of the
+query, so what the query used in up to two intervals is missing. There is no
+condition for the number of rows, because the database reports it only when the
+query has ended.
+
+`idle_seconds` cannot be combined with other conditions and allows only
+`terminate_session` and `log`; add `exclude_idle_in_transaction: true` to leave
+out open transactions. A waiting query cannot be moved.
+
+**Filters.** `role` (the user who logged in), `database`, `resource_group` and
+`application_name` must be equal. `query_pattern` is an
+[RE2](https://github.com/google/re2/wiki/Syntax) expression of at most 500
+characters. It ignores case and searches the first 8 kB of the SQL text.
+
+**Actions.** `terminate_query`, `terminate_session`, `move_resource_group` (with
+`target_resource_group`) and `log`. With `enforce: false`, the default, a rule is
+a dry run and only records. Rules made on the page always start this way.
+
+**Order.** Rules of the config file come first, then those of the page in the
+order shown there. The first enforcing rule whose conditions held for the time in
+`for` acts, and a query gets at most one action. Dry runs and `log` rules record
+once per query and do not stop later rules. A failed action is tried three times,
+at least 15 seconds apart; after that, or when it was skipped, the next rules get
+their turn.
+
+**Safety limits.**
+
+- A rule with `enforce: true` needs a role, database, resource group or application name.
+- Superusers are left alone unless the rule sets `include_superusers: true`.
+  Sessions of Command Center itself are never touched, and sessions of `gpadmin`
+  are never ended.
+- Right before an action the session is read again. When it is not the same query
+  any more, nothing is done and the history says "skipped". This is also the result
+  for a result set that the client fetches in parts: each part counts as a new
+  statement.
+- When the superusers or the sessions cannot be read, no rule is checked.
+
+Every action is written to the Audit Log as user `workload-rule:<id>`, and every
+change of a rule with its old and new value.
 
 ### ClickHouse archiving
 

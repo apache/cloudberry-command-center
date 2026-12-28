@@ -52,6 +52,8 @@ type settingsSecurityResponse struct {
 	SessionTTLSeconds      float64  `json:"sessionTtlSeconds"`
 	AdminRoles             []string `json:"adminRoles"`
 	OperatorRoles          []string `json:"operatorRoles"`
+	DefaultRole            string   `json:"defaultRole"`
+	BasicRoles             []string `json:"basicRoles"`
 	AuditLogLimit          int      `json:"auditLogLimit"`
 	UITLSEnabled           bool     `json:"uiTlsEnabled"`
 	GRPCTLSEnabled         bool     `json:"grpcTlsEnabled"`
@@ -158,6 +160,8 @@ func buildSettingsSnapshot(cfg *config.Config) *settingsSnapshot {
 			SessionTTLSeconds:      cfg.Auth.SessionTTL.Seconds(),
 			AdminRoles:             copyStrings(cfg.Auth.AdminRoles),
 			OperatorRoles:          copyStrings(cfg.Auth.OperatorRoles),
+			DefaultRole:            cfg.Auth.DefaultRole,
+			BasicRoles:             copyStrings(cfg.Auth.BasicRoles),
 			AuditLogLimit:          cfg.Auth.AuditLogLimit,
 			UITLSEnabled:           cfg.UITLS.Enabled,
 			GRPCTLSEnabled:         cfg.GRPCTLS.Enabled,
@@ -235,9 +239,6 @@ func (s *Server) handleGetSettings(w http.ResponseWriter, r *http.Request) {
 		writeJSONError(w, http.StatusMethodNotAllowed, "method not allowed")
 		return
 	}
-	if !s.requireAdmin(w, r) {
-		return
-	}
 	if s.settings == nil {
 		writeJSONError(w, http.StatusServiceUnavailable, "settings snapshot is not available")
 		return
@@ -245,6 +246,13 @@ func (s *Server) handleGetSettings(w http.ResponseWriter, r *http.Request) {
 	uptime := int64(0)
 	if !s.startedAt.IsZero() {
 		uptime = int64(time.Since(s.startedAt).Seconds())
+	}
+	monitoring := s.settings.monitoring
+	if s.workloadRules != nil {
+		// The snapshot has only the rules of the config file.
+		rules := s.workloadRules.StateView().Summary
+		monitoring.WorkloadRuleCount, monitoring.WorkloadRuleEnabledCount = rules.Total, rules.Enabled
+		monitoring.WorkloadRuleDryRunCount, monitoring.WorkloadRuleEnforceCount = rules.DryRun, rules.Enforce
 	}
 	writeJSON(w, http.StatusOK, settingsResponse{
 		GeneratedAt: time.Now().UTC(),
@@ -261,7 +269,7 @@ func (s *Server) handleGetSettings(w http.ResponseWriter, r *http.Request) {
 			Build:             settingsBuildInfo(),
 		},
 		Security:   s.settings.security,
-		Monitoring: s.settings.monitoring,
+		Monitoring: monitoring,
 		SQLEditor:  s.settings.sqlEditor,
 	})
 }
