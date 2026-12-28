@@ -17,16 +17,40 @@
  */
 
 import { useState, useMemo } from "react";
-import { Table, Card, Typography, Button, Space, Input, Select, message } from "antd";
+import { useSearchParams } from "react-router-dom";
+import { Table, Card, Typography, Button, Space, Input, Select, Tabs, Tooltip, message } from "antd";
 import { ReloadOutlined, CopyOutlined } from "@ant-design/icons";
 import { useApi } from "../hooks/useApi";
-import { getConfiguration } from "../api/client";
+import { getConfiguration, getParameterChanges, type GpSetting } from "../api/client";
 import ErrorAlert from "../components/ErrorAlert";
+import OperationPanel from "../components/OperationPanel";
+import { useCanEditParameters } from "../hooks/useCan";
+import { useOperations } from "../hooks/useOperations";
+import { editFromLink, type ParameterEdit } from "../parameters";
+import ParameterChangesTab, { WaitingForRestart } from "./ParameterChangesTab";
+import ParameterModal from "./ParameterModal";
 
 const { Title } = Typography;
 
 export default function ConfigurationPage() {
   const config = useApi((signal) => getConfiguration({ signal }), []);
+  const changes = useApi((signal) => getParameterChanges({ signal }), []);
+  const { status, active, refresh: refreshOperations } = useOperations(["parameter-change"]);
+  const canEdit = useCanEditParameters();
+  // The Config Advisor links here with a change to preview.
+  const [query, setQuery] = useSearchParams();
+  const [edit, setEdit] = useState<ParameterEdit | null>(() => editFromLink(query));
+  const [started, setStarted] = useState("");
+  const shown = active?.id ?? started;
+  const editable = useMemo(() => new Set(changes.data?.editable), [changes.data?.editable]);
+  const closeEdit = () => {
+    setEdit(null);
+    if (query.has("change")) setQuery({}, { replace: true });
+  };
+  const refresh = () => {
+    config.refresh();
+    changes.refresh();
+  };
   const [searchText, setSearchText] = useState("");
   const [categoryFilter, setCategoryFilter] = useState<string | undefined>(
     undefined
@@ -72,6 +96,18 @@ export default function ConfigurationPage() {
       }) || []
     );
   }, [config.data?.settings, searchText, categoryFilter, sourceFilter]);
+
+  const editColumn = {
+    title: "",
+    key: "edit",
+    width: 100,
+    fixed: "right" as const,
+    render: (_: unknown, { name }: GpSetting) => (
+      <Tooltip title={editable.has(name) ? "" : "This parameter cannot be changed here. Use gpconfig on the coordinator host."}>
+        <Button size="small" disabled={!editable.has(name)} aria-label={`Change ${name}`} onClick={() => setEdit({ name })}>Change</Button>
+      </Tooltip>
+    ),
+  };
 
   const columns = [
     {
@@ -137,13 +173,11 @@ export default function ConfigurationPage() {
       key: "source",
       width: 150,
     },
+    ...(canEdit ? [editColumn] : []),
   ];
 
-  return (
-    <div>
-      <Title level={3}>Database Configuration</Title>
-      <ErrorAlert error={config.error} />
-
+  const parameters = (
+    <>
       <Card style={{ marginBottom: 16 }}>
         <Space direction="vertical" style={{ width: "100%" }}>
           <Space wrap>
@@ -177,8 +211,8 @@ export default function ConfigurationPage() {
             />
             <Button
               icon={<ReloadOutlined />}
-              onClick={config.refresh}
-              loading={config.loading}
+              onClick={refresh}
+              loading={config.loading || config.refreshing}
             >
               Refresh
             </Button>
@@ -196,10 +230,59 @@ export default function ConfigurationPage() {
           loading={config.loading}
           pagination={{ pageSize: 50, showSizeChanger: true }}
           rowKey={(record) => record.name}
-          scroll={{ x: 1200 }}
+          scroll={{ x: canEdit ? 1300 : 1200 }}
           size="small"
         />
       </Card>
+    </>
+  );
+
+  return (
+    <div>
+      <Title level={3}>Database Configuration</Title>
+      <ErrorAlert error={config.error ?? changes.error} />
+      <WaitingForRestart changes={changes.data} />
+      {shown && (
+        <Card
+          size="small"
+          title="Current change"
+          style={{ marginBottom: 16 }}
+          extra={!active && <Button size="small" onClick={() => setStarted("")}>Close</Button>}
+        >
+          <OperationPanel id={shown} onFinished={() => {
+            setStarted(shown);
+            refreshOperations();
+            refresh();
+          }} />
+        </Card>
+      )}
+      <Tabs
+        items={[
+          { key: "parameters", label: "Parameters", children: parameters },
+          {
+            key: "changes",
+            label: `Changes (${changes.data?.changes.length ?? 0})`,
+            children: (
+              <Card>
+                <ParameterChangesTab changes={changes.data?.changes ?? []} loading={changes.loading} onEdit={canEdit ? setEdit : undefined} />
+              </Card>
+            ),
+          },
+        ]}
+      />
+      {edit && canEdit && (
+        <ParameterModal
+          edit={edit}
+          status={status}
+          onClose={closeEdit}
+          onStarted={(operation) => {
+            closeEdit();
+            setStarted(operation.id);
+            refreshOperations();
+            changes.refresh();
+          }}
+        />
+      )}
     </div>
   );
 }

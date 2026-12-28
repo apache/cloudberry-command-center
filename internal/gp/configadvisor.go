@@ -37,6 +37,26 @@ type ConfigAdvisorDetail struct {
 	Value string `json:"value"`
 }
 
+// ConfigAdvisorChange is a recommendation as values for gpconfig. A check has
+// none when there is nothing to change.
+type ConfigAdvisorChange struct {
+	Name        string `json:"name"`
+	Coordinator string `json:"coordinator"`
+	Segments    string `json:"segments"`
+}
+
+// fix is the command for it, or "".
+func (c *ConfigAdvisorChange) fix() string {
+	if c == nil {
+		return ""
+	}
+	command := fmt.Sprintf("gpconfig -c %s -v %s", c.Name, c.Segments)
+	if c.Coordinator != c.Segments {
+		command += " -m " + c.Coordinator
+	}
+	return command
+}
+
 type ConfigAdvisorCheck struct {
 	ID          string                `json:"id"`
 	Setting     string                `json:"setting"`
@@ -46,6 +66,7 @@ type ConfigAdvisorCheck struct {
 	Recommended string                `json:"recommended"`
 	Reason      string                `json:"reason"`
 	Fix         string                `json:"fix"`
+	Change      *ConfigAdvisorChange  `json:"change"`
 	DocURL      string                `json:"docUrl"`
 	Details     []ConfigAdvisorDetail `json:"details"`
 }
@@ -292,7 +313,7 @@ func GetConfigAdvisorReport(ctx context.Context, hostMemory []*storage.HostMemor
 	report.Checks = append(report.Checks, buildVmemCheck(coordinatorSettings, report.MemoryBasis, report.MissingMemoryHosts)...)
 	report.Checks = append(report.Checks, buildStatementMemoryChecks(coordinatorSettings)...)
 	report.Checks = append(report.Checks, buildMaxConnectionsCheck(coordinatorSettings, primaryByHost, paramsBySegment)...)
-	report.Checks = append(report.Checks, buildSegmentConsistencyChecks(primaryByHost, paramsBySegment)...)
+	report.Checks = append(report.Checks, buildSegmentConsistencyChecks(coordinatorSettings, primaryByHost, paramsBySegment)...)
 	report.Checks = append(report.Checks, buildSharedBuffersCheck(coordinatorSettings, report.MemoryBasis)...)
 	sort.SliceStable(report.Checks, func(i, j int) bool {
 		left, right := report.Checks[i], report.Checks[j]
@@ -393,12 +414,14 @@ func buildVmemCheck(settings map[string]GpSetting, basis []ConfigAdvisorMemoryBa
 		severity = "critical"
 		reason = fmt.Sprintf("Current value is %.2fx the formula estimate %d MB. An oversized VMEM protection limit can let workloads over-allocate memory and fail under memory pressure.", ratio, recommended)
 	}
+	change := sameValue("gp_vmem_protect_limit", strconv.FormatInt(recommended, 10))
 	return []ConfigAdvisorCheck{{
 		ID: "gp_vmem_protect_limit", Setting: "gp_vmem_protect_limit",
 		Title: "VMEM protection limit", Severity: severity,
 		Current: fmt.Sprintf("%.0f MB", current), Recommended: fmt.Sprintf("%d MB", recommended),
 		Reason: reason,
-		Fix:    fmt.Sprintf("gpconfig -c gp_vmem_protect_limit -v %d\ngpstop -ra", recommended),
+		Fix:    change.fix() + "\ngpstop -ra",
+		Change: change,
 		DocURL: configAdvisorMemoryDocURL, Details: details,
 	}}
 }
@@ -426,19 +449,19 @@ func buildStatementMemoryChecks(settings map[string]GpSetting) []ConfigAdvisorCh
 		statementSeverity = "warning"
 		statementReason = "statement_mem is above 90% of gp_vmem_protect_limit, leaving little room for concurrent work."
 	}
+	var statementChange *ConfigAdvisorChange
+	if statementSeverity != "ok" {
+		statementChange = sameValue("statement_mem", megabytes(math.Min(maxStatement, vmem*0.9)))
+	}
 	checks = append(checks, ConfigAdvisorCheck{
 		ID: "statement_mem", Setting: "statement_mem",
 		Title: "Statement memory bounds", Severity: statementSeverity,
 		Current:     fmt.Sprintf("%.1f MB", statement),
 		Recommended: fmt.Sprintf("≤ max_statement_mem (%0.1f MB) and ≤ 90%% of vmem (%0.1f MB)", maxStatement, vmem*0.9),
 		Reason:      statementReason,
-		Fix: func() string {
-			if statementSeverity == "ok" {
-				return ""
-			}
-			return fmt.Sprintf("gpconfig -c statement_mem -v %dMB", int64(math.Floor(math.Min(maxStatement, vmem*0.9))))
-		}(),
-		DocURL: configAdvisorMemoryDocURL,
+		Fix:         statementChange.fix(),
+		Change:      statementChange,
+		DocURL:      configAdvisorMemoryDocURL,
 	})
 	maxSeverity := "ok"
 	maxReason := "max_statement_mem does not exceed gp_vmem_protect_limit."
@@ -446,19 +469,19 @@ func buildStatementMemoryChecks(settings map[string]GpSetting) []ConfigAdvisorCh
 		maxSeverity = "warning"
 		maxReason = "max_statement_mem is greater than gp_vmem_protect_limit; the per-statement ceiling cannot fit inside a segment's protection limit."
 	}
+	var maxChange *ConfigAdvisorChange
+	if maxSeverity != "ok" {
+		maxChange = sameValue("max_statement_mem", megabytes(vmem))
+	}
 	checks = append(checks, ConfigAdvisorCheck{
 		ID: "max_statement_mem", Setting: "max_statement_mem",
 		Title: "Maximum statement memory", Severity: maxSeverity,
 		Current:     fmt.Sprintf("%.1f MB", maxStatement),
 		Recommended: fmt.Sprintf("≤ gp_vmem_protect_limit (%0.1f MB)", vmem),
 		Reason:      maxReason,
-		Fix: func() string {
-			if maxSeverity == "ok" {
-				return ""
-			}
-			return fmt.Sprintf("gpconfig -c max_statement_mem -v %dMB", int64(math.Floor(vmem)))
-		}(),
-		DocURL: configAdvisorMemoryDocURL,
+		Fix:         maxChange.fix(),
+		Change:      maxChange,
+		DocURL:      configAdvisorMemoryDocURL,
 	})
 	return checks
 }
@@ -506,12 +529,17 @@ func buildMaxConnectionsCheck(coordinatorSettings map[string]GpSetting, primaryB
 		DocURL:      "https://cloudberry.apache.org/docs/performance/manage-resources/",
 	}
 	if severity != "ok" && severity != "unknown" {
-		check.Fix = fmt.Sprintf("gpconfig -c max_connections -v %d -m %d", coordinatorValue, coordinatorValue)
+		// gpconfig refuses the same value for both. Three times as many on the
+		// segments is what gpinitsystem uses.
+		check.Change = &ConfigAdvisorChange{
+			Name: "max_connections", Coordinator: strconv.Itoa(coordinatorValue), Segments: strconv.Itoa(3 * coordinatorValue),
+		}
+		check.Fix = check.Change.fix()
 	}
 	return []ConfigAdvisorCheck{check}
 }
 
-func buildSegmentConsistencyChecks(primaryByHost map[string][]int, params map[string]map[int]string) []ConfigAdvisorCheck {
+func buildSegmentConsistencyChecks(coordinatorSettings map[string]GpSetting, primaryByHost map[string][]int, params map[string]map[int]string) []ConfigAdvisorCheck {
 	inconsistent := make([]string, 0)
 	checks := make([]ConfigAdvisorCheck, 0)
 	segmentCount := 0
@@ -536,13 +564,17 @@ func buildSegmentConsistencyChecks(primaryByHost map[string][]int, params map[st
 		}
 		inconsistent = append(inconsistent, definition.Name)
 		sort.Strings(values)
-		mostCommon := mostCommonValue(uniqueBySegment)
+		change := sameValue(definition.Name, mostCommonValue(uniqueBySegment))
+		if setting, ok := coordinatorSettings[definition.Name]; ok {
+			change.Coordinator = setting.Setting
+		}
 		checks = append(checks, ConfigAdvisorCheck{
 			ID: "consistency:" + definition.Name, Setting: definition.Name,
 			Title: "Segment consistency: " + definition.Name, Severity: "warning",
 			Current: strings.Join(values, " / "), Recommended: "same value on all primary segments",
 			Reason: fmt.Sprintf("Primary segments report %d different values for %s.", len(values), definition.Name),
-			Fix:    fmt.Sprintf("gpconfig -c %s -v %s", definition.Name, mostCommon),
+			Fix:    change.fix(),
+			Change: change,
 			DocURL: configAdvisorMemoryDocURL,
 		})
 	}
@@ -604,10 +636,17 @@ func buildSharedBuffersCheck(settings map[string]GpSetting, basis []ConfigAdviso
 	}
 	if severity != "ok" {
 		target := (lowMB + highMB) / 2
-		check.Fix = fmt.Sprintf("gpconfig -c shared_buffers -v %dMB", int64(math.Round(target)))
+		check.Change = sameValue("shared_buffers", megabytes(math.Round(target)))
+		check.Fix = check.Change.fix()
 	}
 	return []ConfigAdvisorCheck{check}
 }
+
+func sameValue(name, value string) *ConfigAdvisorChange {
+	return &ConfigAdvisorChange{Name: name, Coordinator: value, Segments: value}
+}
+
+func megabytes(value float64) string { return fmt.Sprintf("%dMB", int64(math.Floor(value))) }
 
 func settingToMB(setting GpSetting, name string) (float64, bool) {
 	value, err := strconv.ParseFloat(strings.TrimSpace(setting.Setting), 64)
