@@ -210,6 +210,7 @@ type Config struct {
 	Alerts                          AlertsConfig          `config:"alerts" yaml:"alerts"`
 	SQLEditor                       SQLEditorConfig       `config:"sql_editor" yaml:"sql_editor"`
 	WorkloadRules                   WorkloadRulesConfig   `config:"workload_rules" yaml:"workload_rules"`
+	HBAEditor                       HBAEditorConfig       `config:"hba_editor" yaml:"hba_editor"`
 }
 
 var _ AppConfig = &Config{}
@@ -410,6 +411,9 @@ func (cfg *Config) Validate() error {
 	if err := cfg.Alerts.Notifications.NormalizeAndValidate(cfg.Alerts.RulesByID()); err != nil {
 		return err
 	}
+	if err := cfg.HBAEditor.validate(cfg.Auth.Enabled); err != nil {
+		return err
+	}
 	if err := cfg.SQLEditor.NormalizeAndValidate(); err != nil {
 		return err
 	}
@@ -426,6 +430,9 @@ func (cfg *Config) Validate() error {
 		if cfg.GRPCTLS.CertFile == "" || cfg.GRPCTLS.KeyFile == "" || cfg.GRPCTLS.CAFile == "" {
 			return fmt.Errorf("grpc_tls.cert_file, grpc_tls.key_file and grpc_tls.ca_file are required when grpc_tls.enabled")
 		}
+	}
+	if err := cfg.Auth.normalizeDefaultRole(); err != nil {
+		return err
 	}
 	if cfg.Auth.Enabled {
 		if cfg.Auth.SessionTTL <= 0 {
