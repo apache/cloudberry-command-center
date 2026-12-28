@@ -181,3 +181,17 @@ func TestTerminateSessionHasNoQueryGuard(t *testing.T) {
 	_, err := GetSessionBackend(context.Background(), 7)
 	require.ErrorIs(t, err, ErrSessionNotFound)
 }
+
+func TestMoveQueryToResourceGroup(t *testing.T) {
+	fake := &fakeCoordinator{columns: []string{"result", "pid"}, rows: [][]driver.Value{{true, int64(42)}}}
+	useFakeCoordinator(t, fake)
+	require.NoError(t, MoveQueryToResourceGroup(context.Background(), 7, "batch"))
+	// The function is built in. gp_toolkit has none.
+	require.Contains(t, fake.query, "pg_catalog.pg_resgroup_move_query(")
+
+	fake.rows = [][]driver.Value{{false, int64(42)}}
+	require.ErrorContains(t, MoveQueryToResourceGroup(context.Background(), 7, "batch"), "failed on pids: [42]")
+
+	fake.rows = nil
+	require.ErrorIs(t, MoveQueryToResourceGroup(context.Background(), 7, "batch"), ErrSessionNotFound)
+}

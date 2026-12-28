@@ -64,7 +64,7 @@ const (
 
 	moveToResourceGroupQuery = `
 	SELECT
-    	gp_toolkit.pg_resgroup_move_query(pid, :resgroup) as Result, pid as Pid
+    	pg_catalog.pg_resgroup_move_query(pid, :resgroup) as Result, pid as Pid
 	FROM
     	pg_stat_activity
 	WHERE
@@ -197,8 +197,10 @@ func MoveQueryToResourceGroup(ctx context.Context, ssid int, resgroup string) er
 	if err != nil {
 		return err
 	}
+	found := false
 	failedPids := make([]int, 0)
 	for rows.Next() {
+		found = true
 		p2 := &pid{}
 		err = rows.StructScan(p2)
 		if err != nil {
@@ -214,6 +216,9 @@ func MoveQueryToResourceGroup(ctx context.Context, ssid int, resgroup string) er
 	}
 	if rows.Err() != nil {
 		return rows.Err()
+	}
+	if !found {
+		return fmt.Errorf("%w: %d", ErrSessionNotFound, ssid)
 	}
 	if len(failedPids) > 0 {
 		return fmt.Errorf("try to move queries for session %d to resource group %q but failed on pids: %d", ssid, resgroup, failedPids)
