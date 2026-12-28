@@ -39,6 +39,8 @@ type SegmentInfoResponse struct {
 	Hostname      string `json:"hostname"`
 	Address       string `json:"address"`
 	DataDir       string `json:"datadir"`
+	// Mirrored is false for a content without a mirror. Its mode says nothing.
+	Mirrored bool `json:"mirrored"`
 }
 
 type ClusterHealthResponse struct {
@@ -81,7 +83,14 @@ func (s *Server) handleGetClusterHealth(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 
-	// Convert to response format
+	writeJSON(w, http.StatusOK, ClusterHealthResponse{Segments: segmentInfos(segmentConfig)})
+}
+
+func segmentInfos(segmentConfig gp.GpSegmentsConfiguration) []SegmentInfoResponse {
+	members := make(map[int]int)
+	for _, seg := range segmentConfig {
+		members[seg.Content]++
+	}
 	segments := make([]SegmentInfoResponse, len(segmentConfig))
 	for i, seg := range segmentConfig {
 		segments[i] = SegmentInfoResponse{
@@ -95,10 +104,10 @@ func (s *Server) handleGetClusterHealth(w http.ResponseWriter, r *http.Request) 
 			Hostname:      seg.Hostname,
 			Address:       seg.Address,
 			DataDir:       seg.Datadir,
+			Mirrored:      members[seg.Content] > 1,
 		}
 	}
-
-	writeJSON(w, http.StatusOK, ClusterHealthResponse{Segments: segments})
+	return segments
 }
 
 const maxFailoverPageSize = 200

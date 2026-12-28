@@ -28,12 +28,18 @@ export interface SegmentInfo {
   content: number;
   role: string; // 'p' for primary, 'm' for mirror
   preferredRole: string;
-  mode: string; // 'c' for synchronized, 'r' for not in sync
+  mode: string; // 's' for synchronized, 'n' for not in sync
   status: string; // 'u' for up, 'd' for down
   port: number;
   hostname: string;
   address: string;
   datadir: string;
+  mirrored: boolean; // false for a content without a mirror
+}
+
+/** Segments without a mirror have nothing to be in sync with. */
+export function isNotInSync(segment: SegmentInfo) {
+  return segment.content >= 0 && segment.mirrored && segment.mode !== "s";
 }
 
 export interface ClusterHealthResponse {
