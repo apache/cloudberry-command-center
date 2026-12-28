@@ -97,19 +97,19 @@ function minimumParams(values: Partial<Record<MinimumKey, number | null>>): Quer
   };
 }
 
-function formatTime(value?: string): string {
+export function formatTime(value?: string): string {
   if (!value) return "—";
   const parsed = dayjs(value);
   return parsed.isValid() ? parsed.format("YYYY-MM-DD HH:mm:ss") : value;
 }
 
-function statKindLabel(kind: string): string {
+export function statKindLabel(kind: string): string {
   if (kind === "SK_AGGREGATED") return "Aggregated";
   if (kind === "SK_PRECISE") return "Precise";
   return kind || "Unknown";
 }
 
-function QueryHistoryDetailDrawer({
+export function QueryHistoryDetailDrawer({
   query,
   onClose,
 }: {

@@ -550,6 +550,69 @@ export interface QueryHistoryDetailResponse {
   query: QueryHistoryDetail;
 }
 
+export interface RegressionWindow {
+  runs: number;
+  medianSeconds: number;
+  p95Seconds: number;
+  /** Averages per run. */
+  cpuSeconds: number;
+  spillBytes: number;
+  diskReadBytes: number;
+  rows: number;
+}
+
+export interface RegressionPlan {
+  planId: string;
+  baseline: RegressionWindow;
+  recent: RegressionWindow;
+}
+
+export interface QueryRegression {
+  queryId: string;
+  user: string;
+  database: string;
+  queryText: string;
+  baseline: RegressionWindow;
+  recent: RegressionWindow;
+  factor: number;
+  /** `recent` covers only the runs with a plan that is new. */
+  newPlanOnly: boolean;
+  baselinePlanId: string;
+  recentPlanId: string;
+  planChanged: boolean;
+  plans: RegressionPlan[];
+}
+
+export interface QueryRegressionsResponse {
+  available: boolean;
+  message?: string;
+  error?: string;
+  settings?: {
+    checkIntervalSeconds: number;
+    minRuns: number;
+    minSlowdownSeconds: number;
+    minFactor: number;
+  };
+  /** Null until the first check has finished. */
+  report: {
+    baselineFrom: string;
+    recentFrom: string;
+    to: string;
+    truncated: boolean;
+    queries: QueryRegression[];
+  } | null;
+}
+
+export interface RegressionRuns {
+  planText: string;
+  runs: HistoryQuery[];
+}
+
+export interface QueryRegressionDetail extends QueryRegression {
+  baselineRuns: RegressionRuns;
+  recentRuns: RegressionRuns;
+}
+
 export interface StorageDatabase {
   name: string;
   sizeBytes: number;
