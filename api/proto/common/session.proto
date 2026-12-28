@@ -117,7 +117,8 @@ message SessionInfo {
     string rsgname                          = 18;
 
     // rsgqueueduration: for a queued query, the total time the query has been queued.
-    // Same as pg_stat_activity.rsgqueueduration.
+    // Same as pg_stat_activity.rsgqueueduration on GP6. On Cloudberry it is the text form of queued_seconds,
+    // and empty when the query is not queued.
     string rsgqueueduration                 = 19;
 
     // blocked_by_sess_id: identifier of a session that blocks the current session.
@@ -142,6 +143,10 @@ message SessionInfo {
 
     // wait_event_type: wait event class (e.g. pg_stat_activity.wait_event_type).
     string wait_event_type                  = 25;
+
+    // queued_seconds: how long the query has been waiting for a resource group or a resource queue.
+    // Not set when the query is not queued. On Cloudberry it is an estimate, counted from query_start.
+    optional double queued_seconds          = 26;
 }
 
 // QueryDesc: contains detailed information about a query,

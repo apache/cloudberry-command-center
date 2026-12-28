@@ -47,13 +47,15 @@ import (
 
 // Server serves the web UI and its JSON API.
 type Server struct {
-	logger                *zap.SugaredLogger
-	grpcServer            *ygrpc.GetCoordinatorInfoServer
-	actionServer          *ygrpc.ActionsServer
-	clusterID             string
-	resourceManager       func(context.Context) (string, error)
-	history               *queryhistory.Service
-	metricsHistory        metricsHistory
+	logger          *zap.SugaredLogger
+	grpcServer      *ygrpc.GetCoordinatorInfoServer
+	actionServer    *ygrpc.ActionsServer
+	clusterID       string
+	resourceManager func(context.Context) (string, error)
+	history         *queryhistory.Service
+	metricsHistory  metricsHistory
+	// exportHistory opens a history export; nil without an archive. Tests replace it.
+	exportHistory         func(ctx context.Context, p queryhistory.SearchParams, limit int) (*queryhistory.Export, error)
 	recommendationService *recommendations.Service
 	authConfig            config.AuthConfig
 	authManager           *authn.Manager
@@ -103,6 +105,9 @@ func NewServer(
 // nil service means query history is not available.
 func (s *Server) SetHistoryService(history *queryhistory.Service) {
 	s.history = history
+	if history != nil {
+		s.exportHistory = history.Export
+	}
 }
 
 // SetMetricsHistory attaches the optional ClickHouse metric-history reader.
@@ -126,6 +131,9 @@ func (s *Server) RegisterRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("/api/session/", s.handleGetSession)
 	mux.HandleFunc("/api/locks", s.handleGetLocks)
 	mux.HandleFunc("/api/queries", s.handleGetQueries)
+	mux.HandleFunc("/api/sessions/export", s.handleExportSessions)
+	mux.HandleFunc("/api/queries/export", s.handleExportQueries)
+	mux.HandleFunc("/api/history/export", s.handleExportHistory)
 	mux.HandleFunc("/api/history/queries", s.handleGetHistoryQueries)
 	mux.HandleFunc("/api/history/query", s.handleGetHistoryQuery)
 	mux.HandleFunc("/api/query/", s.handleGetQuery)
@@ -145,6 +153,7 @@ func (s *Server) RegisterRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("/api/cluster/xid-age", s.handleGetClusterXIDAge)
 	mux.HandleFunc("/api/cluster/replication", s.handleGetClusterReplication)
 	mux.HandleFunc("/api/cluster/vacuum", s.handleGetClusterVacuum)
+	mux.HandleFunc("/api/cluster/failover-history", s.handleGetFailoverHistory)
 	mux.HandleFunc("/api/configuration", s.handleGetConfiguration)
 	mux.HandleFunc("/api/storage", s.handleGetStorage)
 	mux.HandleFunc("/api/recommendations", s.handleGetRecommendations)
@@ -165,9 +174,11 @@ func (s *Server) RegisterRoutes(mux *http.ServeMux) {
 	// JSON API — action endpoints, role-gated and audit logged.
 	mux.HandleFunc("/api/action/terminate-session", s.withActionAudit("terminate-session", s.handleTerminateSession))
 	mux.HandleFunc("/api/action/terminate-query", s.withActionAudit("terminate-query", s.handleTerminateQuery))
+	mux.HandleFunc("/api/action/terminate-queries", s.withActionAudit("terminate-queries", s.handleTerminateQueries))
 	mux.HandleFunc("/api/action/terminate-sessions", s.withActionAudit("terminate-sessions", s.handleTerminateSessions))
 	mux.HandleFunc("/api/action/move-query-rsg", s.withActionAudit("move-query-rsg", s.handleMoveQueryToResourceGroup))
 	mux.HandleFunc("/api/alerts/ack", s.withActionAudit("ack-alert", s.handleAckAlert))
+	mux.HandleFunc("/api/alerts/test-notification", s.withActionAudit("test-notification", s.handleTestNotification))
 	mux.HandleFunc("/api/sql/meta", s.handleGetSQLMeta)
 	mux.HandleFunc("/api/sql/history", s.handleGetSQLHistory)
 	mux.HandleFunc("/api/sql/execute", s.handleSQLExecute)

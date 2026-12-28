@@ -208,6 +208,25 @@ func TestBackground_ReadStale_StaleAfterTTL(t *testing.T) {
 	assert.EqualError(t, err, "cached value is stale")
 }
 
+func TestBackground_ReadStaleWithTime_ReturnsQueryStart(t *testing.T) {
+	ctrl := gomock.NewController(t)
+	dbMock := NewMockDB(ctrl)
+	bg := makeBackground(NewMockLog(ctrl), dbMock, time.Second, time.Minute, time.Hour)
+
+	var sentAt time.Time
+	dbMock.EXPECT().ExecQuery(gomock.Any(), gomock.Any(), gomock.Any()).
+		DoAndReturn(func(context.Context, string, any) error {
+			sentAt = time.Now()
+			time.Sleep(5 * time.Millisecond)
+			return nil
+		})
+	assert.NoError(t, bg.CollectOnce(context.Background()))
+
+	_, at, err := bg.ReadStaleWithTime()
+	assert.NoError(t, err)
+	assert.False(t, at.After(sentAt), "a row can be missing from the moment the query is sent")
+}
+
 func TestBackground_ReadStale_ReturnsCopy(t *testing.T) {
 	ctrl := gomock.NewController(t)
 

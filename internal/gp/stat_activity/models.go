@@ -44,6 +44,7 @@ type Session struct {
 	Rsgid            *int
 	Rsgname          *string
 	Rsgqueueduration *string
+	QueuedSeconds    *float64
 	WaitEvent        *string
 	WaitEventType    *string
 }

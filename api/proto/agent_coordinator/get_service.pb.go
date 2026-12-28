@@ -109,6 +109,61 @@ func (ProcInfoFieldEnum) EnumDescriptor() ([]byte, []int) {
 	return file_api_proto_agent_coordinator_get_service_proto_rawDescGZIP(), []int{0}
 }
 
+type QueryActivity int32
+
+const (
+	QueryActivity_QUERY_ACTIVITY_UNSPECIFIED QueryActivity = 0
+	// Neither queued nor blocked.
+	QueryActivity_QUERY_ACTIVITY_RUNNING QueryActivity = 1
+	// Waits for a resource group or resource queue.
+	QueryActivity_QUERY_ACTIVITY_QUEUED QueryActivity = 2
+	// Waits for a lock held by another session.
+	QueryActivity_QUERY_ACTIVITY_BLOCKED QueryActivity = 3
+)
+
+// Enum value maps for QueryActivity.
+var (
+	QueryActivity_name = map[int32]string{
+		0: "QUERY_ACTIVITY_UNSPECIFIED",
+		1: "QUERY_ACTIVITY_RUNNING",
+		2: "QUERY_ACTIVITY_QUEUED",
+		3: "QUERY_ACTIVITY_BLOCKED",
+	}
+	QueryActivity_value = map[string]int32{
+		"QUERY_ACTIVITY_UNSPECIFIED": 0,
+		"QUERY_ACTIVITY_RUNNING":     1,
+		"QUERY_ACTIVITY_QUEUED":      2,
+		"QUERY_ACTIVITY_BLOCKED":     3,
+	}
+)
+
+func (x QueryActivity) Enum() *QueryActivity {
+	p := new(QueryActivity)
+	*p = x
+	return p
+}
+
+func (x QueryActivity) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (QueryActivity) Descriptor() protoreflect.EnumDescriptor {
+	return file_api_proto_agent_coordinator_get_service_proto_enumTypes[1].Descriptor()
+}
+
+func (QueryActivity) Type() protoreflect.EnumType {
+	return &file_api_proto_agent_coordinator_get_service_proto_enumTypes[1]
+}
+
+func (x QueryActivity) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use QueryActivity.Descriptor instead.
+func (QueryActivity) EnumDescriptor() ([]byte, []int) {
+	return file_api_proto_agent_coordinator_get_service_proto_rawDescGZIP(), []int{1}
+}
+
 type RunningQueryType int32
 
 const (
@@ -144,11 +199,11 @@ func (x RunningQueryType) String() string {
 }
 
 func (RunningQueryType) Descriptor() protoreflect.EnumDescriptor {
-	return file_api_proto_agent_coordinator_get_service_proto_enumTypes[1].Descriptor()
+	return file_api_proto_agent_coordinator_get_service_proto_enumTypes[2].Descriptor()
 }
 
 func (RunningQueryType) Type() protoreflect.EnumType {
-	return &file_api_proto_agent_coordinator_get_service_proto_enumTypes[1]
+	return &file_api_proto_agent_coordinator_get_service_proto_enumTypes[2]
 }
 
 func (x RunningQueryType) Number() protoreflect.EnumNumber {
@@ -157,7 +212,7 @@ func (x RunningQueryType) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use RunningQueryType.Descriptor instead.
 func (RunningQueryType) EnumDescriptor() ([]byte, []int) {
-	return file_api_proto_agent_coordinator_get_service_proto_rawDescGZIP(), []int{1}
+	return file_api_proto_agent_coordinator_get_service_proto_rawDescGZIP(), []int{2}
 }
 
 type StatKind int32
@@ -195,11 +250,11 @@ func (x StatKind) String() string {
 }
 
 func (StatKind) Descriptor() protoreflect.EnumDescriptor {
-	return file_api_proto_agent_coordinator_get_service_proto_enumTypes[2].Descriptor()
+	return file_api_proto_agent_coordinator_get_service_proto_enumTypes[3].Descriptor()
 }
 
 func (StatKind) Type() protoreflect.EnumType {
-	return &file_api_proto_agent_coordinator_get_service_proto_enumTypes[2]
+	return &file_api_proto_agent_coordinator_get_service_proto_enumTypes[3]
 }
 
 func (x StatKind) Number() protoreflect.EnumNumber {
@@ -208,7 +263,7 @@ func (x StatKind) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use StatKind.Descriptor instead.
 func (StatKind) EnumDescriptor() ([]byte, []int) {
-	return file_api_proto_agent_coordinator_get_service_proto_rawDescGZIP(), []int{2}
+	return file_api_proto_agent_coordinator_get_service_proto_rawDescGZIP(), []int{3}
 }
 
 type SortOrder int32
@@ -244,11 +299,11 @@ func (x SortOrder) String() string {
 }
 
 func (SortOrder) Descriptor() protoreflect.EnumDescriptor {
-	return file_api_proto_agent_coordinator_get_service_proto_enumTypes[3].Descriptor()
+	return file_api_proto_agent_coordinator_get_service_proto_enumTypes[4].Descriptor()
 }
 
 func (SortOrder) Type() protoreflect.EnumType {
-	return &file_api_proto_agent_coordinator_get_service_proto_enumTypes[3]
+	return &file_api_proto_agent_coordinator_get_service_proto_enumTypes[4]
 }
 
 func (x SortOrder) Number() protoreflect.EnumNumber {
@@ -257,7 +312,7 @@ func (x SortOrder) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use SortOrder.Descriptor instead.
 func (SortOrder) EnumDescriptor() ([]byte, []int) {
-	return file_api_proto_agent_coordinator_get_service_proto_rawDescGZIP(), []int{3}
+	return file_api_proto_agent_coordinator_get_service_proto_rawDescGZIP(), []int{4}
 }
 
 type SessionField int32
@@ -953,11 +1008,11 @@ func (x SessionField) String() string {
 }
 
 func (SessionField) Descriptor() protoreflect.EnumDescriptor {
-	return file_api_proto_agent_coordinator_get_service_proto_enumTypes[4].Descriptor()
+	return file_api_proto_agent_coordinator_get_service_proto_enumTypes[5].Descriptor()
 }
 
 func (SessionField) Type() protoreflect.EnumType {
-	return &file_api_proto_agent_coordinator_get_service_proto_enumTypes[4]
+	return &file_api_proto_agent_coordinator_get_service_proto_enumTypes[5]
 }
 
 func (x SessionField) Number() protoreflect.EnumNumber {
@@ -966,7 +1021,7 @@ func (x SessionField) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use SessionField.Descriptor instead.
 func (SessionField) EnumDescriptor() ([]byte, []int) {
-	return file_api_proto_agent_coordinator_get_service_proto_rawDescGZIP(), []int{4}
+	return file_api_proto_agent_coordinator_get_service_proto_rawDescGZIP(), []int{5}
 }
 
 type SessionFilterEnum int32
@@ -1023,11 +1078,11 @@ func (x SessionFilterEnum) String() string {
 }
 
 func (SessionFilterEnum) Descriptor() protoreflect.EnumDescriptor {
-	return file_api_proto_agent_coordinator_get_service_proto_enumTypes[5].Descriptor()
+	return file_api_proto_agent_coordinator_get_service_proto_enumTypes[6].Descriptor()
 }
 
 func (SessionFilterEnum) Type() protoreflect.EnumType {
-	return &file_api_proto_agent_coordinator_get_service_proto_enumTypes[5]
+	return &file_api_proto_agent_coordinator_get_service_proto_enumTypes[6]
 }
 
 func (x SessionFilterEnum) Number() protoreflect.EnumNumber {
@@ -1036,7 +1091,7 @@ func (x SessionFilterEnum) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use SessionFilterEnum.Descriptor instead.
 func (SessionFilterEnum) EnumDescriptor() ([]byte, []int) {
-	return file_api_proto_agent_coordinator_get_service_proto_rawDescGZIP(), []int{5}
+	return file_api_proto_agent_coordinator_get_service_proto_rawDescGZIP(), []int{6}
 }
 
 type ProcInfoFieldWrapper struct {
@@ -1931,7 +1986,9 @@ type GetGPQueriesReq struct {
 	PageToken string                 `protobuf:"bytes,4,opt,name=page_token,json=pageToken,proto3" json:"page_token,omitempty"`
 	// Keep only queries that are submitted, started or cancelling and have
 	// query info. Applied before pagination, so pages stay full.
-	RunningOnly   bool `protobuf:"varint,5,opt,name=running_only,json=runningOnly,proto3" json:"running_only,omitempty"`
+	RunningOnly bool `protobuf:"varint,5,opt,name=running_only,json=runningOnly,proto3" json:"running_only,omitempty"`
+	// Extra conditions, all of which must hold. Applied before pagination.
+	RunningFilter *RunningQueryFilter `protobuf:"bytes,6,opt,name=running_filter,json=runningFilter,proto3" json:"running_filter,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -2001,6 +2058,76 @@ func (x *GetGPQueriesReq) GetRunningOnly() bool {
 	return false
 }
 
+func (x *GetGPQueriesReq) GetRunningFilter() *RunningQueryFilter {
+	if x != nil {
+		return x.RunningFilter
+	}
+	return nil
+}
+
+// RunningQueryFilter has the conditions that SessionFilter, which only tests
+// for equality, cannot express. Unset fields match everything. To filter by
+// resource group, use SESSION_FILTER_RSGNAME.
+type RunningQueryFilter struct {
+	state              protoimpl.MessageState `protogen:"open.v1"`
+	Activity           QueryActivity          `protobuf:"varint,1,opt,name=activity,proto3,enum=apache.cloudberry.commandcenter.v1.QueryActivity" json:"activity,omitempty"`
+	MinDurationSeconds float64                `protobuf:"fixed64,2,opt,name=min_duration_seconds,json=minDurationSeconds,proto3" json:"min_duration_seconds,omitempty"`
+	MinSpillBytes      uint64                 `protobuf:"varint,3,opt,name=min_spill_bytes,json=minSpillBytes,proto3" json:"min_spill_bytes,omitempty"`
+	unknownFields      protoimpl.UnknownFields
+	sizeCache          protoimpl.SizeCache
+}
+
+func (x *RunningQueryFilter) Reset() {
+	*x = RunningQueryFilter{}
+	mi := &file_api_proto_agent_coordinator_get_service_proto_msgTypes[14]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RunningQueryFilter) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RunningQueryFilter) ProtoMessage() {}
+
+func (x *RunningQueryFilter) ProtoReflect() protoreflect.Message {
+	mi := &file_api_proto_agent_coordinator_get_service_proto_msgTypes[14]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RunningQueryFilter.ProtoReflect.Descriptor instead.
+func (*RunningQueryFilter) Descriptor() ([]byte, []int) {
+	return file_api_proto_agent_coordinator_get_service_proto_rawDescGZIP(), []int{14}
+}
+
+func (x *RunningQueryFilter) GetActivity() QueryActivity {
+	if x != nil {
+		return x.Activity
+	}
+	return QueryActivity_QUERY_ACTIVITY_UNSPECIFIED
+}
+
+func (x *RunningQueryFilter) GetMinDurationSeconds() float64 {
+	if x != nil {
+		return x.MinDurationSeconds
+	}
+	return 0
+}
+
+func (x *RunningQueryFilter) GetMinSpillBytes() uint64 {
+	if x != nil {
+		return x.MinSpillBytes
+	}
+	return 0
+}
+
 type SessionStat struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	State         string                 `protobuf:"bytes,1,opt,name=state,proto3" json:"state,omitempty"`
@@ -2011,7 +2138,7 @@ type SessionStat struct {
 
 func (x *SessionStat) Reset() {
 	*x = SessionStat{}
-	mi := &file_api_proto_agent_coordinator_get_service_proto_msgTypes[14]
+	mi := &file_api_proto_agent_coordinator_get_service_proto_msgTypes[15]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2023,7 +2150,7 @@ func (x *SessionStat) String() string {
 func (*SessionStat) ProtoMessage() {}
 
 func (x *SessionStat) ProtoReflect() protoreflect.Message {
-	mi := &file_api_proto_agent_coordinator_get_service_proto_msgTypes[14]
+	mi := &file_api_proto_agent_coordinator_get_service_proto_msgTypes[15]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2036,7 +2163,7 @@ func (x *SessionStat) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SessionStat.ProtoReflect.Descriptor instead.
 func (*SessionStat) Descriptor() ([]byte, []int) {
-	return file_api_proto_agent_coordinator_get_service_proto_rawDescGZIP(), []int{14}
+	return file_api_proto_agent_coordinator_get_service_proto_rawDescGZIP(), []int{15}
 }
 
 func (x *SessionStat) GetState() string {
@@ -2062,7 +2189,7 @@ type GetTotalSessionsResponse struct {
 
 func (x *GetTotalSessionsResponse) Reset() {
 	*x = GetTotalSessionsResponse{}
-	mi := &file_api_proto_agent_coordinator_get_service_proto_msgTypes[15]
+	mi := &file_api_proto_agent_coordinator_get_service_proto_msgTypes[16]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2074,7 +2201,7 @@ func (x *GetTotalSessionsResponse) String() string {
 func (*GetTotalSessionsResponse) ProtoMessage() {}
 
 func (x *GetTotalSessionsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_api_proto_agent_coordinator_get_service_proto_msgTypes[15]
+	mi := &file_api_proto_agent_coordinator_get_service_proto_msgTypes[16]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2087,7 +2214,7 @@ func (x *GetTotalSessionsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetTotalSessionsResponse.ProtoReflect.Descriptor instead.
 func (*GetTotalSessionsResponse) Descriptor() ([]byte, []int) {
-	return file_api_proto_agent_coordinator_get_service_proto_rawDescGZIP(), []int{15}
+	return file_api_proto_agent_coordinator_get_service_proto_rawDescGZIP(), []int{16}
 }
 
 func (x *GetTotalSessionsResponse) GetSessionsStat() []*SessionStat {
@@ -2112,7 +2239,7 @@ type GetGPSessionsReq struct {
 
 func (x *GetGPSessionsReq) Reset() {
 	*x = GetGPSessionsReq{}
-	mi := &file_api_proto_agent_coordinator_get_service_proto_msgTypes[16]
+	mi := &file_api_proto_agent_coordinator_get_service_proto_msgTypes[17]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2124,7 +2251,7 @@ func (x *GetGPSessionsReq) String() string {
 func (*GetGPSessionsReq) ProtoMessage() {}
 
 func (x *GetGPSessionsReq) ProtoReflect() protoreflect.Message {
-	mi := &file_api_proto_agent_coordinator_get_service_proto_msgTypes[16]
+	mi := &file_api_proto_agent_coordinator_get_service_proto_msgTypes[17]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2137,7 +2264,7 @@ func (x *GetGPSessionsReq) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetGPSessionsReq.ProtoReflect.Descriptor instead.
 func (*GetGPSessionsReq) Descriptor() ([]byte, []int) {
-	return file_api_proto_agent_coordinator_get_service_proto_rawDescGZIP(), []int{16}
+	return file_api_proto_agent_coordinator_get_service_proto_rawDescGZIP(), []int{17}
 }
 
 func (x *GetGPSessionsReq) GetShowSystem() bool {
@@ -2199,7 +2326,7 @@ type GetGPSessionsResponse struct {
 
 func (x *GetGPSessionsResponse) Reset() {
 	*x = GetGPSessionsResponse{}
-	mi := &file_api_proto_agent_coordinator_get_service_proto_msgTypes[17]
+	mi := &file_api_proto_agent_coordinator_get_service_proto_msgTypes[18]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2211,7 +2338,7 @@ func (x *GetGPSessionsResponse) String() string {
 func (*GetGPSessionsResponse) ProtoMessage() {}
 
 func (x *GetGPSessionsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_api_proto_agent_coordinator_get_service_proto_msgTypes[17]
+	mi := &file_api_proto_agent_coordinator_get_service_proto_msgTypes[18]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2224,7 +2351,7 @@ func (x *GetGPSessionsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetGPSessionsResponse.ProtoReflect.Descriptor instead.
 func (*GetGPSessionsResponse) Descriptor() ([]byte, []int) {
-	return file_api_proto_agent_coordinator_get_service_proto_rawDescGZIP(), []int{17}
+	return file_api_proto_agent_coordinator_get_service_proto_rawDescGZIP(), []int{18}
 }
 
 func (x *GetGPSessionsResponse) GetSessionsState() []*common.SessionState {
@@ -2250,7 +2377,7 @@ type GetGPQueryReq struct {
 
 func (x *GetGPQueryReq) Reset() {
 	*x = GetGPQueryReq{}
-	mi := &file_api_proto_agent_coordinator_get_service_proto_msgTypes[18]
+	mi := &file_api_proto_agent_coordinator_get_service_proto_msgTypes[19]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2262,7 +2389,7 @@ func (x *GetGPQueryReq) String() string {
 func (*GetGPQueryReq) ProtoMessage() {}
 
 func (x *GetGPQueryReq) ProtoReflect() protoreflect.Message {
-	mi := &file_api_proto_agent_coordinator_get_service_proto_msgTypes[18]
+	mi := &file_api_proto_agent_coordinator_get_service_proto_msgTypes[19]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2275,7 +2402,7 @@ func (x *GetGPQueryReq) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetGPQueryReq.ProtoReflect.Descriptor instead.
 func (*GetGPQueryReq) Descriptor() ([]byte, []int) {
-	return file_api_proto_agent_coordinator_get_service_proto_rawDescGZIP(), []int{18}
+	return file_api_proto_agent_coordinator_get_service_proto_rawDescGZIP(), []int{19}
 }
 
 func (x *GetGPQueryReq) GetQueryKey() *common.QueryKey {
@@ -2294,7 +2421,7 @@ type GetGPQueryResponse struct {
 
 func (x *GetGPQueryResponse) Reset() {
 	*x = GetGPQueryResponse{}
-	mi := &file_api_proto_agent_coordinator_get_service_proto_msgTypes[19]
+	mi := &file_api_proto_agent_coordinator_get_service_proto_msgTypes[20]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2306,7 +2433,7 @@ func (x *GetGPQueryResponse) String() string {
 func (*GetGPQueryResponse) ProtoMessage() {}
 
 func (x *GetGPQueryResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_api_proto_agent_coordinator_get_service_proto_msgTypes[19]
+	mi := &file_api_proto_agent_coordinator_get_service_proto_msgTypes[20]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2319,7 +2446,7 @@ func (x *GetGPQueryResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetGPQueryResponse.ProtoReflect.Descriptor instead.
 func (*GetGPQueryResponse) Descriptor() ([]byte, []int) {
-	return file_api_proto_agent_coordinator_get_service_proto_rawDescGZIP(), []int{19}
+	return file_api_proto_agent_coordinator_get_service_proto_rawDescGZIP(), []int{20}
 }
 
 func (x *GetGPQueryResponse) GetQueriesData() *TotalQueryData {
@@ -2338,7 +2465,7 @@ type GetGPSessionReq struct {
 
 func (x *GetGPSessionReq) Reset() {
 	*x = GetGPSessionReq{}
-	mi := &file_api_proto_agent_coordinator_get_service_proto_msgTypes[20]
+	mi := &file_api_proto_agent_coordinator_get_service_proto_msgTypes[21]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2350,7 +2477,7 @@ func (x *GetGPSessionReq) String() string {
 func (*GetGPSessionReq) ProtoMessage() {}
 
 func (x *GetGPSessionReq) ProtoReflect() protoreflect.Message {
-	mi := &file_api_proto_agent_coordinator_get_service_proto_msgTypes[20]
+	mi := &file_api_proto_agent_coordinator_get_service_proto_msgTypes[21]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2363,7 +2490,7 @@ func (x *GetGPSessionReq) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetGPSessionReq.ProtoReflect.Descriptor instead.
 func (*GetGPSessionReq) Descriptor() ([]byte, []int) {
-	return file_api_proto_agent_coordinator_get_service_proto_rawDescGZIP(), []int{20}
+	return file_api_proto_agent_coordinator_get_service_proto_rawDescGZIP(), []int{21}
 }
 
 func (x *GetGPSessionReq) GetSessionKey() *common.SessionKey {
@@ -2382,7 +2509,7 @@ type GetGPSessionResponse struct {
 
 func (x *GetGPSessionResponse) Reset() {
 	*x = GetGPSessionResponse{}
-	mi := &file_api_proto_agent_coordinator_get_service_proto_msgTypes[21]
+	mi := &file_api_proto_agent_coordinator_get_service_proto_msgTypes[22]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2394,7 +2521,7 @@ func (x *GetGPSessionResponse) String() string {
 func (*GetGPSessionResponse) ProtoMessage() {}
 
 func (x *GetGPSessionResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_api_proto_agent_coordinator_get_service_proto_msgTypes[21]
+	mi := &file_api_proto_agent_coordinator_get_service_proto_msgTypes[22]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2407,7 +2534,7 @@ func (x *GetGPSessionResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetGPSessionResponse.ProtoReflect.Descriptor instead.
 func (*GetGPSessionResponse) Descriptor() ([]byte, []int) {
-	return file_api_proto_agent_coordinator_get_service_proto_rawDescGZIP(), []int{21}
+	return file_api_proto_agent_coordinator_get_service_proto_rawDescGZIP(), []int{22}
 }
 
 func (x *GetGPSessionResponse) GetSessionsState() *common.SessionState {
@@ -2427,7 +2554,7 @@ type TotalQueryData struct {
 
 func (x *TotalQueryData) Reset() {
 	*x = TotalQueryData{}
-	mi := &file_api_proto_agent_coordinator_get_service_proto_msgTypes[22]
+	mi := &file_api_proto_agent_coordinator_get_service_proto_msgTypes[23]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2439,7 +2566,7 @@ func (x *TotalQueryData) String() string {
 func (*TotalQueryData) ProtoMessage() {}
 
 func (x *TotalQueryData) ProtoReflect() protoreflect.Message {
-	mi := &file_api_proto_agent_coordinator_get_service_proto_msgTypes[22]
+	mi := &file_api_proto_agent_coordinator_get_service_proto_msgTypes[23]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2452,7 +2579,7 @@ func (x *TotalQueryData) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TotalQueryData.ProtoReflect.Descriptor instead.
 func (*TotalQueryData) Descriptor() ([]byte, []int) {
-	return file_api_proto_agent_coordinator_get_service_proto_rawDescGZIP(), []int{22}
+	return file_api_proto_agent_coordinator_get_service_proto_rawDescGZIP(), []int{23}
 }
 
 func (x *TotalQueryData) GetQueryStat() *QueryStat {
@@ -2498,7 +2625,7 @@ type QueryStat struct {
 
 func (x *QueryStat) Reset() {
 	*x = QueryStat{}
-	mi := &file_api_proto_agent_coordinator_get_service_proto_msgTypes[23]
+	mi := &file_api_proto_agent_coordinator_get_service_proto_msgTypes[24]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2510,7 +2637,7 @@ func (x *QueryStat) String() string {
 func (*QueryStat) ProtoMessage() {}
 
 func (x *QueryStat) ProtoReflect() protoreflect.Message {
-	mi := &file_api_proto_agent_coordinator_get_service_proto_msgTypes[23]
+	mi := &file_api_proto_agent_coordinator_get_service_proto_msgTypes[24]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2523,7 +2650,7 @@ func (x *QueryStat) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use QueryStat.ProtoReflect.Descriptor instead.
 func (*QueryStat) Descriptor() ([]byte, []int) {
-	return file_api_proto_agent_coordinator_get_service_proto_rawDescGZIP(), []int{23}
+	return file_api_proto_agent_coordinator_get_service_proto_rawDescGZIP(), []int{24}
 }
 
 func (x *QueryStat) GetClusterId() string {
@@ -2700,7 +2827,7 @@ type QueryStatWrite struct {
 
 func (x *QueryStatWrite) Reset() {
 	*x = QueryStatWrite{}
-	mi := &file_api_proto_agent_coordinator_get_service_proto_msgTypes[24]
+	mi := &file_api_proto_agent_coordinator_get_service_proto_msgTypes[25]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2712,7 +2839,7 @@ func (x *QueryStatWrite) String() string {
 func (*QueryStatWrite) ProtoMessage() {}
 
 func (x *QueryStatWrite) ProtoReflect() protoreflect.Message {
-	mi := &file_api_proto_agent_coordinator_get_service_proto_msgTypes[24]
+	mi := &file_api_proto_agent_coordinator_get_service_proto_msgTypes[25]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2725,7 +2852,7 @@ func (x *QueryStatWrite) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use QueryStatWrite.ProtoReflect.Descriptor instead.
 func (*QueryStatWrite) Descriptor() ([]byte, []int) {
-	return file_api_proto_agent_coordinator_get_service_proto_rawDescGZIP(), []int{24}
+	return file_api_proto_agent_coordinator_get_service_proto_rawDescGZIP(), []int{25}
 }
 
 func (x *QueryStatWrite) GetClusterId() string {
@@ -2880,7 +3007,7 @@ type SegmentMetrics struct {
 
 func (x *SegmentMetrics) Reset() {
 	*x = SegmentMetrics{}
-	mi := &file_api_proto_agent_coordinator_get_service_proto_msgTypes[25]
+	mi := &file_api_proto_agent_coordinator_get_service_proto_msgTypes[26]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2892,7 +3019,7 @@ func (x *SegmentMetrics) String() string {
 func (*SegmentMetrics) ProtoMessage() {}
 
 func (x *SegmentMetrics) ProtoReflect() protoreflect.Message {
-	mi := &file_api_proto_agent_coordinator_get_service_proto_msgTypes[25]
+	mi := &file_api_proto_agent_coordinator_get_service_proto_msgTypes[26]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2905,7 +3032,7 @@ func (x *SegmentMetrics) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SegmentMetrics.ProtoReflect.Descriptor instead.
 func (*SegmentMetrics) Descriptor() ([]byte, []int) {
-	return file_api_proto_agent_coordinator_get_service_proto_rawDescGZIP(), []int{25}
+	return file_api_proto_agent_coordinator_get_service_proto_rawDescGZIP(), []int{26}
 }
 
 func (x *SegmentMetrics) GetClusterId() string {
@@ -3003,7 +3130,7 @@ type SegmentMetricsWrite struct {
 
 func (x *SegmentMetricsWrite) Reset() {
 	*x = SegmentMetricsWrite{}
-	mi := &file_api_proto_agent_coordinator_get_service_proto_msgTypes[26]
+	mi := &file_api_proto_agent_coordinator_get_service_proto_msgTypes[27]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3015,7 +3142,7 @@ func (x *SegmentMetricsWrite) String() string {
 func (*SegmentMetricsWrite) ProtoMessage() {}
 
 func (x *SegmentMetricsWrite) ProtoReflect() protoreflect.Message {
-	mi := &file_api_proto_agent_coordinator_get_service_proto_msgTypes[26]
+	mi := &file_api_proto_agent_coordinator_get_service_proto_msgTypes[27]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3028,7 +3155,7 @@ func (x *SegmentMetricsWrite) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SegmentMetricsWrite.ProtoReflect.Descriptor instead.
 func (*SegmentMetricsWrite) Descriptor() ([]byte, []int) {
-	return file_api_proto_agent_coordinator_get_service_proto_rawDescGZIP(), []int{26}
+	return file_api_proto_agent_coordinator_get_service_proto_rawDescGZIP(), []int{27}
 }
 
 func (x *SegmentMetricsWrite) GetClusterId() string {
@@ -3111,7 +3238,7 @@ type SessionFieldWrapper struct {
 
 func (x *SessionFieldWrapper) Reset() {
 	*x = SessionFieldWrapper{}
-	mi := &file_api_proto_agent_coordinator_get_service_proto_msgTypes[27]
+	mi := &file_api_proto_agent_coordinator_get_service_proto_msgTypes[28]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3123,7 +3250,7 @@ func (x *SessionFieldWrapper) String() string {
 func (*SessionFieldWrapper) ProtoMessage() {}
 
 func (x *SessionFieldWrapper) ProtoReflect() protoreflect.Message {
-	mi := &file_api_proto_agent_coordinator_get_service_proto_msgTypes[27]
+	mi := &file_api_proto_agent_coordinator_get_service_proto_msgTypes[28]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3136,7 +3263,7 @@ func (x *SessionFieldWrapper) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SessionFieldWrapper.ProtoReflect.Descriptor instead.
 func (*SessionFieldWrapper) Descriptor() ([]byte, []int) {
-	return file_api_proto_agent_coordinator_get_service_proto_rawDescGZIP(), []int{27}
+	return file_api_proto_agent_coordinator_get_service_proto_rawDescGZIP(), []int{28}
 }
 
 func (x *SessionFieldWrapper) GetFieldName() SessionField {
@@ -3163,7 +3290,7 @@ type SessionFilter struct {
 
 func (x *SessionFilter) Reset() {
 	*x = SessionFilter{}
-	mi := &file_api_proto_agent_coordinator_get_service_proto_msgTypes[28]
+	mi := &file_api_proto_agent_coordinator_get_service_proto_msgTypes[29]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3175,7 +3302,7 @@ func (x *SessionFilter) String() string {
 func (*SessionFilter) ProtoMessage() {}
 
 func (x *SessionFilter) ProtoReflect() protoreflect.Message {
-	mi := &file_api_proto_agent_coordinator_get_service_proto_msgTypes[28]
+	mi := &file_api_proto_agent_coordinator_get_service_proto_msgTypes[29]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3188,7 +3315,7 @@ func (x *SessionFilter) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SessionFilter.ProtoReflect.Descriptor instead.
 func (*SessionFilter) Descriptor() ([]byte, []int) {
-	return file_api_proto_agent_coordinator_get_service_proto_rawDescGZIP(), []int{28}
+	return file_api_proto_agent_coordinator_get_service_proto_rawDescGZIP(), []int{29}
 }
 
 func (x *SessionFilter) GetFieldName() SessionFilterEnum {
@@ -3214,7 +3341,7 @@ type GetGPExtensionsReq struct {
 
 func (x *GetGPExtensionsReq) Reset() {
 	*x = GetGPExtensionsReq{}
-	mi := &file_api_proto_agent_coordinator_get_service_proto_msgTypes[29]
+	mi := &file_api_proto_agent_coordinator_get_service_proto_msgTypes[30]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3226,7 +3353,7 @@ func (x *GetGPExtensionsReq) String() string {
 func (*GetGPExtensionsReq) ProtoMessage() {}
 
 func (x *GetGPExtensionsReq) ProtoReflect() protoreflect.Message {
-	mi := &file_api_proto_agent_coordinator_get_service_proto_msgTypes[29]
+	mi := &file_api_proto_agent_coordinator_get_service_proto_msgTypes[30]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3239,7 +3366,7 @@ func (x *GetGPExtensionsReq) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetGPExtensionsReq.ProtoReflect.Descriptor instead.
 func (*GetGPExtensionsReq) Descriptor() ([]byte, []int) {
-	return file_api_proto_agent_coordinator_get_service_proto_rawDescGZIP(), []int{29}
+	return file_api_proto_agent_coordinator_get_service_proto_rawDescGZIP(), []int{30}
 }
 
 func (x *GetGPExtensionsReq) GetDatabaseName() string {
@@ -3257,7 +3384,7 @@ type ListDatabasesReq struct {
 
 func (x *ListDatabasesReq) Reset() {
 	*x = ListDatabasesReq{}
-	mi := &file_api_proto_agent_coordinator_get_service_proto_msgTypes[30]
+	mi := &file_api_proto_agent_coordinator_get_service_proto_msgTypes[31]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3269,7 +3396,7 @@ func (x *ListDatabasesReq) String() string {
 func (*ListDatabasesReq) ProtoMessage() {}
 
 func (x *ListDatabasesReq) ProtoReflect() protoreflect.Message {
-	mi := &file_api_proto_agent_coordinator_get_service_proto_msgTypes[30]
+	mi := &file_api_proto_agent_coordinator_get_service_proto_msgTypes[31]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3282,7 +3409,7 @@ func (x *ListDatabasesReq) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListDatabasesReq.ProtoReflect.Descriptor instead.
 func (*ListDatabasesReq) Descriptor() ([]byte, []int) {
-	return file_api_proto_agent_coordinator_get_service_proto_rawDescGZIP(), []int{30}
+	return file_api_proto_agent_coordinator_get_service_proto_rawDescGZIP(), []int{31}
 }
 
 type DatabaseInfo struct {
@@ -3294,7 +3421,7 @@ type DatabaseInfo struct {
 
 func (x *DatabaseInfo) Reset() {
 	*x = DatabaseInfo{}
-	mi := &file_api_proto_agent_coordinator_get_service_proto_msgTypes[31]
+	mi := &file_api_proto_agent_coordinator_get_service_proto_msgTypes[32]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3306,7 +3433,7 @@ func (x *DatabaseInfo) String() string {
 func (*DatabaseInfo) ProtoMessage() {}
 
 func (x *DatabaseInfo) ProtoReflect() protoreflect.Message {
-	mi := &file_api_proto_agent_coordinator_get_service_proto_msgTypes[31]
+	mi := &file_api_proto_agent_coordinator_get_service_proto_msgTypes[32]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3319,7 +3446,7 @@ func (x *DatabaseInfo) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DatabaseInfo.ProtoReflect.Descriptor instead.
 func (*DatabaseInfo) Descriptor() ([]byte, []int) {
-	return file_api_proto_agent_coordinator_get_service_proto_rawDescGZIP(), []int{31}
+	return file_api_proto_agent_coordinator_get_service_proto_rawDescGZIP(), []int{32}
 }
 
 func (x *DatabaseInfo) GetName() string {
@@ -3338,7 +3465,7 @@ type ListDatabasesResponse struct {
 
 func (x *ListDatabasesResponse) Reset() {
 	*x = ListDatabasesResponse{}
-	mi := &file_api_proto_agent_coordinator_get_service_proto_msgTypes[32]
+	mi := &file_api_proto_agent_coordinator_get_service_proto_msgTypes[33]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3350,7 +3477,7 @@ func (x *ListDatabasesResponse) String() string {
 func (*ListDatabasesResponse) ProtoMessage() {}
 
 func (x *ListDatabasesResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_api_proto_agent_coordinator_get_service_proto_msgTypes[32]
+	mi := &file_api_proto_agent_coordinator_get_service_proto_msgTypes[33]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3363,7 +3490,7 @@ func (x *ListDatabasesResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListDatabasesResponse.ProtoReflect.Descriptor instead.
 func (*ListDatabasesResponse) Descriptor() ([]byte, []int) {
-	return file_api_proto_agent_coordinator_get_service_proto_rawDescGZIP(), []int{32}
+	return file_api_proto_agent_coordinator_get_service_proto_rawDescGZIP(), []int{33}
 }
 
 func (x *ListDatabasesResponse) GetDatabases() []*DatabaseInfo {
@@ -3388,7 +3515,7 @@ type Extension struct {
 
 func (x *Extension) Reset() {
 	*x = Extension{}
-	mi := &file_api_proto_agent_coordinator_get_service_proto_msgTypes[33]
+	mi := &file_api_proto_agent_coordinator_get_service_proto_msgTypes[34]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3400,7 +3527,7 @@ func (x *Extension) String() string {
 func (*Extension) ProtoMessage() {}
 
 func (x *Extension) ProtoReflect() protoreflect.Message {
-	mi := &file_api_proto_agent_coordinator_get_service_proto_msgTypes[33]
+	mi := &file_api_proto_agent_coordinator_get_service_proto_msgTypes[34]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3413,7 +3540,7 @@ func (x *Extension) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Extension.ProtoReflect.Descriptor instead.
 func (*Extension) Descriptor() ([]byte, []int) {
-	return file_api_proto_agent_coordinator_get_service_proto_rawDescGZIP(), []int{33}
+	return file_api_proto_agent_coordinator_get_service_proto_rawDescGZIP(), []int{34}
 }
 
 func (x *Extension) GetName() string {
@@ -3476,7 +3603,7 @@ type DatabaseExtensionsInfo struct {
 
 func (x *DatabaseExtensionsInfo) Reset() {
 	*x = DatabaseExtensionsInfo{}
-	mi := &file_api_proto_agent_coordinator_get_service_proto_msgTypes[34]
+	mi := &file_api_proto_agent_coordinator_get_service_proto_msgTypes[35]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3488,7 +3615,7 @@ func (x *DatabaseExtensionsInfo) String() string {
 func (*DatabaseExtensionsInfo) ProtoMessage() {}
 
 func (x *DatabaseExtensionsInfo) ProtoReflect() protoreflect.Message {
-	mi := &file_api_proto_agent_coordinator_get_service_proto_msgTypes[34]
+	mi := &file_api_proto_agent_coordinator_get_service_proto_msgTypes[35]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3501,7 +3628,7 @@ func (x *DatabaseExtensionsInfo) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DatabaseExtensionsInfo.ProtoReflect.Descriptor instead.
 func (*DatabaseExtensionsInfo) Descriptor() ([]byte, []int) {
-	return file_api_proto_agent_coordinator_get_service_proto_rawDescGZIP(), []int{34}
+	return file_api_proto_agent_coordinator_get_service_proto_rawDescGZIP(), []int{35}
 }
 
 func (x *DatabaseExtensionsInfo) GetDatabaseName() string {
@@ -3534,7 +3661,7 @@ type GetGPExtensionsResponse struct {
 
 func (x *GetGPExtensionsResponse) Reset() {
 	*x = GetGPExtensionsResponse{}
-	mi := &file_api_proto_agent_coordinator_get_service_proto_msgTypes[35]
+	mi := &file_api_proto_agent_coordinator_get_service_proto_msgTypes[36]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3546,7 +3673,7 @@ func (x *GetGPExtensionsResponse) String() string {
 func (*GetGPExtensionsResponse) ProtoMessage() {}
 
 func (x *GetGPExtensionsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_api_proto_agent_coordinator_get_service_proto_msgTypes[35]
+	mi := &file_api_proto_agent_coordinator_get_service_proto_msgTypes[36]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3559,7 +3686,7 @@ func (x *GetGPExtensionsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetGPExtensionsResponse.ProtoReflect.Descriptor instead.
 func (*GetGPExtensionsResponse) Descriptor() ([]byte, []int) {
-	return file_api_proto_agent_coordinator_get_service_proto_rawDescGZIP(), []int{35}
+	return file_api_proto_agent_coordinator_get_service_proto_rawDescGZIP(), []int{36}
 }
 
 func (x *GetGPExtensionsResponse) GetDatabases() []*DatabaseExtensionsInfo {
@@ -3577,7 +3704,7 @@ type GetResourceManagerReq struct {
 
 func (x *GetResourceManagerReq) Reset() {
 	*x = GetResourceManagerReq{}
-	mi := &file_api_proto_agent_coordinator_get_service_proto_msgTypes[36]
+	mi := &file_api_proto_agent_coordinator_get_service_proto_msgTypes[37]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3589,7 +3716,7 @@ func (x *GetResourceManagerReq) String() string {
 func (*GetResourceManagerReq) ProtoMessage() {}
 
 func (x *GetResourceManagerReq) ProtoReflect() protoreflect.Message {
-	mi := &file_api_proto_agent_coordinator_get_service_proto_msgTypes[36]
+	mi := &file_api_proto_agent_coordinator_get_service_proto_msgTypes[37]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3602,7 +3729,7 @@ func (x *GetResourceManagerReq) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetResourceManagerReq.ProtoReflect.Descriptor instead.
 func (*GetResourceManagerReq) Descriptor() ([]byte, []int) {
-	return file_api_proto_agent_coordinator_get_service_proto_rawDescGZIP(), []int{36}
+	return file_api_proto_agent_coordinator_get_service_proto_rawDescGZIP(), []int{37}
 }
 
 type GetResourceManagerResponse struct {
@@ -3615,7 +3742,7 @@ type GetResourceManagerResponse struct {
 
 func (x *GetResourceManagerResponse) Reset() {
 	*x = GetResourceManagerResponse{}
-	mi := &file_api_proto_agent_coordinator_get_service_proto_msgTypes[37]
+	mi := &file_api_proto_agent_coordinator_get_service_proto_msgTypes[38]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3627,7 +3754,7 @@ func (x *GetResourceManagerResponse) String() string {
 func (*GetResourceManagerResponse) ProtoMessage() {}
 
 func (x *GetResourceManagerResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_api_proto_agent_coordinator_get_service_proto_msgTypes[37]
+	mi := &file_api_proto_agent_coordinator_get_service_proto_msgTypes[38]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3640,7 +3767,7 @@ func (x *GetResourceManagerResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetResourceManagerResponse.ProtoReflect.Descriptor instead.
 func (*GetResourceManagerResponse) Descriptor() ([]byte, []int) {
-	return file_api_proto_agent_coordinator_get_service_proto_rawDescGZIP(), []int{37}
+	return file_api_proto_agent_coordinator_get_service_proto_rawDescGZIP(), []int{38}
 }
 
 func (x *GetResourceManagerResponse) GetResourceManager() string {
@@ -3729,14 +3856,19 @@ const file_api_proto_agent_coordinator_get_service_proto_rawDesc = "" +
 	"\aqueries\x18\x03 \x03(\v24.apache.cloudberry.commandcenter.v1.RunningQueryInfoR\aqueries\x12R\n" +
 	"\fdata_quality\x18\x04 \x01(\v2/.apache.cloudberry.commandcenter.v1.DataQualityR\vdataQuality\x12&\n" +
 	"\x0fnext_page_token\x18\x05 \x01(\tR\rnextPageToken\"\x15\n" +
-	"\x13GetTotalSessionsReq\"\x8a\x02\n" +
+	"\x13GetTotalSessionsReq\"\xe9\x02\n" +
 	"\x0fGetGPQueriesReq\x12M\n" +
 	"\x05field\x18\x01 \x03(\v27.apache.cloudberry.commandcenter.v1.SessionFieldWrapperR\x05field\x12I\n" +
 	"\x06filter\x18\x02 \x03(\v21.apache.cloudberry.commandcenter.v1.SessionFilterR\x06filter\x12\x1b\n" +
 	"\tpage_size\x18\x03 \x01(\x03R\bpageSize\x12\x1d\n" +
 	"\n" +
 	"page_token\x18\x04 \x01(\tR\tpageToken\x12!\n" +
-	"\frunning_only\x18\x05 \x01(\bR\vrunningOnly\"9\n" +
+	"\frunning_only\x18\x05 \x01(\bR\vrunningOnly\x12]\n" +
+	"\x0erunning_filter\x18\x06 \x01(\v26.apache.cloudberry.commandcenter.v1.RunningQueryFilterR\rrunningFilter\"\xbd\x01\n" +
+	"\x12RunningQueryFilter\x12M\n" +
+	"\bactivity\x18\x01 \x01(\x0e21.apache.cloudberry.commandcenter.v1.QueryActivityR\bactivity\x120\n" +
+	"\x14min_duration_seconds\x18\x02 \x01(\x01R\x12minDurationSeconds\x12&\n" +
+	"\x0fmin_spill_bytes\x18\x03 \x01(\x04R\rminSpillBytes\"9\n" +
 	"\vSessionStat\x12\x14\n" +
 	"\x05state\x18\x01 \x01(\tR\x05state\x12\x14\n" +
 	"\x05count\x18\x02 \x01(\x01R\x05count\"p\n" +
@@ -3899,7 +4031,12 @@ const file_api_proto_agent_coordinator_get_service_proto_rawDesc = "" +
 	"\x18PROC_INFO_FIELD_SEGINDEX\x10\x06\x12\x1c\n" +
 	"\x18PROC_INFO_FIELD_SLICE_ID\x10\a\x12\x17\n" +
 	"\x13PROC_INFO_FIELD_PID\x10\b\x12\x19\n" +
-	"\x15PROC_INFO_FIELD_STATE\x10\t*B\n" +
+	"\x15PROC_INFO_FIELD_STATE\x10\t*\x82\x01\n" +
+	"\rQueryActivity\x12\x1e\n" +
+	"\x1aQUERY_ACTIVITY_UNSPECIFIED\x10\x00\x12\x1a\n" +
+	"\x16QUERY_ACTIVITY_RUNNING\x10\x01\x12\x19\n" +
+	"\x15QUERY_ACTIVITY_QUEUED\x10\x02\x12\x1a\n" +
+	"\x16QUERY_ACTIVITY_BLOCKED\x10\x03*B\n" +
 	"\x10RunningQueryType\x12\x13\n" +
 	"\x0fRQT_UNSPECIFIED\x10\x00\x12\v\n" +
 	"\aRQT_TOP\x10\x01\x12\f\n" +
@@ -4182,166 +4319,170 @@ func file_api_proto_agent_coordinator_get_service_proto_rawDescGZIP() []byte {
 	return file_api_proto_agent_coordinator_get_service_proto_rawDescData
 }
 
-var file_api_proto_agent_coordinator_get_service_proto_enumTypes = make([]protoimpl.EnumInfo, 6)
-var file_api_proto_agent_coordinator_get_service_proto_msgTypes = make([]protoimpl.MessageInfo, 38)
+var file_api_proto_agent_coordinator_get_service_proto_enumTypes = make([]protoimpl.EnumInfo, 7)
+var file_api_proto_agent_coordinator_get_service_proto_msgTypes = make([]protoimpl.MessageInfo, 39)
 var file_api_proto_agent_coordinator_get_service_proto_goTypes = []any{
 	(ProcInfoFieldEnum)(0),                   // 0: apache.cloudberry.commandcenter.v1.ProcInfoFieldEnum
-	(RunningQueryType)(0),                    // 1: apache.cloudberry.commandcenter.v1.RunningQueryType
-	(StatKind)(0),                            // 2: apache.cloudberry.commandcenter.v1.StatKind
-	(SortOrder)(0),                           // 3: apache.cloudberry.commandcenter.v1.SortOrder
-	(SessionField)(0),                        // 4: apache.cloudberry.commandcenter.v1.SessionField
-	(SessionFilterEnum)(0),                   // 5: apache.cloudberry.commandcenter.v1.SessionFilterEnum
-	(*ProcInfoFieldWrapper)(nil),             // 6: apache.cloudberry.commandcenter.v1.ProcInfoFieldWrapper
-	(*GetGpPidProcInfoReq)(nil),              // 7: apache.cloudberry.commandcenter.v1.GetGpPidProcInfoReq
-	(*GpPidProcInfoResponse)(nil),            // 8: apache.cloudberry.commandcenter.v1.GpPidProcInfoResponse
-	(*GetGPQueryRunningMatricsReq)(nil),      // 9: apache.cloudberry.commandcenter.v1.GetGPQueryRunningMatricsReq
-	(*CellMetrics)(nil),                      // 10: apache.cloudberry.commandcenter.v1.CellMetrics
-	(*GetGPQueryRunningMatricsResponse)(nil), // 11: apache.cloudberry.commandcenter.v1.GetGPQueryRunningMatricsResponse
-	(*GetGPHostsRunningQueriesReq)(nil),      // 12: apache.cloudberry.commandcenter.v1.GetGPHostsRunningQueriesReq
-	(*RunningHostInfo)(nil),                  // 13: apache.cloudberry.commandcenter.v1.RunningHostInfo
-	(*GetGPHostsRunningQueriesResponse)(nil), // 14: apache.cloudberry.commandcenter.v1.GetGPHostsRunningQueriesResponse
-	(*GetGPHostRunningQueriesReq)(nil),       // 15: apache.cloudberry.commandcenter.v1.GetGPHostRunningQueriesReq
-	(*RunningQueryInfo)(nil),                 // 16: apache.cloudberry.commandcenter.v1.RunningQueryInfo
-	(*GetGPHostRunningQueriesResponse)(nil),  // 17: apache.cloudberry.commandcenter.v1.GetGPHostRunningQueriesResponse
-	(*GetTotalSessionsReq)(nil),              // 18: apache.cloudberry.commandcenter.v1.GetTotalSessionsReq
-	(*GetGPQueriesReq)(nil),                  // 19: apache.cloudberry.commandcenter.v1.GetGPQueriesReq
-	(*SessionStat)(nil),                      // 20: apache.cloudberry.commandcenter.v1.SessionStat
-	(*GetTotalSessionsResponse)(nil),         // 21: apache.cloudberry.commandcenter.v1.GetTotalSessionsResponse
-	(*GetGPSessionsReq)(nil),                 // 22: apache.cloudberry.commandcenter.v1.GetGPSessionsReq
-	(*GetGPSessionsResponse)(nil),            // 23: apache.cloudberry.commandcenter.v1.GetGPSessionsResponse
-	(*GetGPQueryReq)(nil),                    // 24: apache.cloudberry.commandcenter.v1.GetGPQueryReq
-	(*GetGPQueryResponse)(nil),               // 25: apache.cloudberry.commandcenter.v1.GetGPQueryResponse
-	(*GetGPSessionReq)(nil),                  // 26: apache.cloudberry.commandcenter.v1.GetGPSessionReq
-	(*GetGPSessionResponse)(nil),             // 27: apache.cloudberry.commandcenter.v1.GetGPSessionResponse
-	(*TotalQueryData)(nil),                   // 28: apache.cloudberry.commandcenter.v1.TotalQueryData
-	(*QueryStat)(nil),                        // 29: apache.cloudberry.commandcenter.v1.QueryStat
-	(*QueryStatWrite)(nil),                   // 30: apache.cloudberry.commandcenter.v1.QueryStatWrite
-	(*SegmentMetrics)(nil),                   // 31: apache.cloudberry.commandcenter.v1.SegmentMetrics
-	(*SegmentMetricsWrite)(nil),              // 32: apache.cloudberry.commandcenter.v1.SegmentMetricsWrite
-	(*SessionFieldWrapper)(nil),              // 33: apache.cloudberry.commandcenter.v1.SessionFieldWrapper
-	(*SessionFilter)(nil),                    // 34: apache.cloudberry.commandcenter.v1.SessionFilter
-	(*GetGPExtensionsReq)(nil),               // 35: apache.cloudberry.commandcenter.v1.GetGPExtensionsReq
-	(*ListDatabasesReq)(nil),                 // 36: apache.cloudberry.commandcenter.v1.ListDatabasesReq
-	(*DatabaseInfo)(nil),                     // 37: apache.cloudberry.commandcenter.v1.DatabaseInfo
-	(*ListDatabasesResponse)(nil),            // 38: apache.cloudberry.commandcenter.v1.ListDatabasesResponse
-	(*Extension)(nil),                        // 39: apache.cloudberry.commandcenter.v1.Extension
-	(*DatabaseExtensionsInfo)(nil),           // 40: apache.cloudberry.commandcenter.v1.DatabaseExtensionsInfo
-	(*GetGPExtensionsResponse)(nil),          // 41: apache.cloudberry.commandcenter.v1.GetGPExtensionsResponse
-	(*GetResourceManagerReq)(nil),            // 42: apache.cloudberry.commandcenter.v1.GetResourceManagerReq
-	(*GetResourceManagerResponse)(nil),       // 43: apache.cloudberry.commandcenter.v1.GetResourceManagerResponse
-	(*common.QueryKey)(nil),                  // 44: apache.cloudberry.commandcenter.v1.QueryKey
-	(*common.GpPidProcInfo)(nil),             // 45: apache.cloudberry.commandcenter.v1.GpPidProcInfo
-	(*common.RuntimeMetrics)(nil),            // 46: apache.cloudberry.commandcenter.v1.RuntimeMetrics
-	(*common.Skew)(nil),                      // 47: apache.cloudberry.commandcenter.v1.Skew
-	(*common.DataQuality)(nil),               // 48: apache.cloudberry.commandcenter.v1.DataQuality
-	(*common.SessionState)(nil),              // 49: apache.cloudberry.commandcenter.v1.SessionState
-	(*common.SessionKey)(nil),                // 50: apache.cloudberry.commandcenter.v1.SessionKey
-	(*timestamppb.Timestamp)(nil),            // 51: google.protobuf.Timestamp
-	(*common.QueryInfo)(nil),                 // 52: apache.cloudberry.commandcenter.v1.QueryInfo
-	(common.QueryStatus)(0),                  // 53: apache.cloudberry.commandcenter.v1.QueryStatus
-	(*common.GPMetrics)(nil),                 // 54: apache.cloudberry.commandcenter.v1.GPMetrics
-	(*common.AggregatedMetrics)(nil),         // 55: apache.cloudberry.commandcenter.v1.AggregatedMetrics
-	(*common.SegmentKey)(nil),                // 56: apache.cloudberry.commandcenter.v1.SegmentKey
+	(QueryActivity)(0),                       // 1: apache.cloudberry.commandcenter.v1.QueryActivity
+	(RunningQueryType)(0),                    // 2: apache.cloudberry.commandcenter.v1.RunningQueryType
+	(StatKind)(0),                            // 3: apache.cloudberry.commandcenter.v1.StatKind
+	(SortOrder)(0),                           // 4: apache.cloudberry.commandcenter.v1.SortOrder
+	(SessionField)(0),                        // 5: apache.cloudberry.commandcenter.v1.SessionField
+	(SessionFilterEnum)(0),                   // 6: apache.cloudberry.commandcenter.v1.SessionFilterEnum
+	(*ProcInfoFieldWrapper)(nil),             // 7: apache.cloudberry.commandcenter.v1.ProcInfoFieldWrapper
+	(*GetGpPidProcInfoReq)(nil),              // 8: apache.cloudberry.commandcenter.v1.GetGpPidProcInfoReq
+	(*GpPidProcInfoResponse)(nil),            // 9: apache.cloudberry.commandcenter.v1.GpPidProcInfoResponse
+	(*GetGPQueryRunningMatricsReq)(nil),      // 10: apache.cloudberry.commandcenter.v1.GetGPQueryRunningMatricsReq
+	(*CellMetrics)(nil),                      // 11: apache.cloudberry.commandcenter.v1.CellMetrics
+	(*GetGPQueryRunningMatricsResponse)(nil), // 12: apache.cloudberry.commandcenter.v1.GetGPQueryRunningMatricsResponse
+	(*GetGPHostsRunningQueriesReq)(nil),      // 13: apache.cloudberry.commandcenter.v1.GetGPHostsRunningQueriesReq
+	(*RunningHostInfo)(nil),                  // 14: apache.cloudberry.commandcenter.v1.RunningHostInfo
+	(*GetGPHostsRunningQueriesResponse)(nil), // 15: apache.cloudberry.commandcenter.v1.GetGPHostsRunningQueriesResponse
+	(*GetGPHostRunningQueriesReq)(nil),       // 16: apache.cloudberry.commandcenter.v1.GetGPHostRunningQueriesReq
+	(*RunningQueryInfo)(nil),                 // 17: apache.cloudberry.commandcenter.v1.RunningQueryInfo
+	(*GetGPHostRunningQueriesResponse)(nil),  // 18: apache.cloudberry.commandcenter.v1.GetGPHostRunningQueriesResponse
+	(*GetTotalSessionsReq)(nil),              // 19: apache.cloudberry.commandcenter.v1.GetTotalSessionsReq
+	(*GetGPQueriesReq)(nil),                  // 20: apache.cloudberry.commandcenter.v1.GetGPQueriesReq
+	(*RunningQueryFilter)(nil),               // 21: apache.cloudberry.commandcenter.v1.RunningQueryFilter
+	(*SessionStat)(nil),                      // 22: apache.cloudberry.commandcenter.v1.SessionStat
+	(*GetTotalSessionsResponse)(nil),         // 23: apache.cloudberry.commandcenter.v1.GetTotalSessionsResponse
+	(*GetGPSessionsReq)(nil),                 // 24: apache.cloudberry.commandcenter.v1.GetGPSessionsReq
+	(*GetGPSessionsResponse)(nil),            // 25: apache.cloudberry.commandcenter.v1.GetGPSessionsResponse
+	(*GetGPQueryReq)(nil),                    // 26: apache.cloudberry.commandcenter.v1.GetGPQueryReq
+	(*GetGPQueryResponse)(nil),               // 27: apache.cloudberry.commandcenter.v1.GetGPQueryResponse
+	(*GetGPSessionReq)(nil),                  // 28: apache.cloudberry.commandcenter.v1.GetGPSessionReq
+	(*GetGPSessionResponse)(nil),             // 29: apache.cloudberry.commandcenter.v1.GetGPSessionResponse
+	(*TotalQueryData)(nil),                   // 30: apache.cloudberry.commandcenter.v1.TotalQueryData
+	(*QueryStat)(nil),                        // 31: apache.cloudberry.commandcenter.v1.QueryStat
+	(*QueryStatWrite)(nil),                   // 32: apache.cloudberry.commandcenter.v1.QueryStatWrite
+	(*SegmentMetrics)(nil),                   // 33: apache.cloudberry.commandcenter.v1.SegmentMetrics
+	(*SegmentMetricsWrite)(nil),              // 34: apache.cloudberry.commandcenter.v1.SegmentMetricsWrite
+	(*SessionFieldWrapper)(nil),              // 35: apache.cloudberry.commandcenter.v1.SessionFieldWrapper
+	(*SessionFilter)(nil),                    // 36: apache.cloudberry.commandcenter.v1.SessionFilter
+	(*GetGPExtensionsReq)(nil),               // 37: apache.cloudberry.commandcenter.v1.GetGPExtensionsReq
+	(*ListDatabasesReq)(nil),                 // 38: apache.cloudberry.commandcenter.v1.ListDatabasesReq
+	(*DatabaseInfo)(nil),                     // 39: apache.cloudberry.commandcenter.v1.DatabaseInfo
+	(*ListDatabasesResponse)(nil),            // 40: apache.cloudberry.commandcenter.v1.ListDatabasesResponse
+	(*Extension)(nil),                        // 41: apache.cloudberry.commandcenter.v1.Extension
+	(*DatabaseExtensionsInfo)(nil),           // 42: apache.cloudberry.commandcenter.v1.DatabaseExtensionsInfo
+	(*GetGPExtensionsResponse)(nil),          // 43: apache.cloudberry.commandcenter.v1.GetGPExtensionsResponse
+	(*GetResourceManagerReq)(nil),            // 44: apache.cloudberry.commandcenter.v1.GetResourceManagerReq
+	(*GetResourceManagerResponse)(nil),       // 45: apache.cloudberry.commandcenter.v1.GetResourceManagerResponse
+	(*common.QueryKey)(nil),                  // 46: apache.cloudberry.commandcenter.v1.QueryKey
+	(*common.GpPidProcInfo)(nil),             // 47: apache.cloudberry.commandcenter.v1.GpPidProcInfo
+	(*common.RuntimeMetrics)(nil),            // 48: apache.cloudberry.commandcenter.v1.RuntimeMetrics
+	(*common.Skew)(nil),                      // 49: apache.cloudberry.commandcenter.v1.Skew
+	(*common.DataQuality)(nil),               // 50: apache.cloudberry.commandcenter.v1.DataQuality
+	(*common.SessionState)(nil),              // 51: apache.cloudberry.commandcenter.v1.SessionState
+	(*common.SessionKey)(nil),                // 52: apache.cloudberry.commandcenter.v1.SessionKey
+	(*timestamppb.Timestamp)(nil),            // 53: google.protobuf.Timestamp
+	(*common.QueryInfo)(nil),                 // 54: apache.cloudberry.commandcenter.v1.QueryInfo
+	(common.QueryStatus)(0),                  // 55: apache.cloudberry.commandcenter.v1.QueryStatus
+	(*common.GPMetrics)(nil),                 // 56: apache.cloudberry.commandcenter.v1.GPMetrics
+	(*common.AggregatedMetrics)(nil),         // 57: apache.cloudberry.commandcenter.v1.AggregatedMetrics
+	(*common.SegmentKey)(nil),                // 58: apache.cloudberry.commandcenter.v1.SegmentKey
 }
 var file_api_proto_agent_coordinator_get_service_proto_depIdxs = []int32{
 	0,  // 0: apache.cloudberry.commandcenter.v1.ProcInfoFieldWrapper.field:type_name -> apache.cloudberry.commandcenter.v1.ProcInfoFieldEnum
-	3,  // 1: apache.cloudberry.commandcenter.v1.ProcInfoFieldWrapper.order:type_name -> apache.cloudberry.commandcenter.v1.SortOrder
-	44, // 2: apache.cloudberry.commandcenter.v1.GetGpPidProcInfoReq.query_key:type_name -> apache.cloudberry.commandcenter.v1.QueryKey
-	6,  // 3: apache.cloudberry.commandcenter.v1.GetGpPidProcInfoReq.field:type_name -> apache.cloudberry.commandcenter.v1.ProcInfoFieldWrapper
-	45, // 4: apache.cloudberry.commandcenter.v1.GpPidProcInfoResponse.pid_proc_data:type_name -> apache.cloudberry.commandcenter.v1.GpPidProcInfo
-	44, // 5: apache.cloudberry.commandcenter.v1.GetGPQueryRunningMatricsReq.query_key:type_name -> apache.cloudberry.commandcenter.v1.QueryKey
-	46, // 6: apache.cloudberry.commandcenter.v1.CellMetrics.runtime_metrics:type_name -> apache.cloudberry.commandcenter.v1.RuntimeMetrics
-	10, // 7: apache.cloudberry.commandcenter.v1.GetGPQueryRunningMatricsResponse.cell_metrics:type_name -> apache.cloudberry.commandcenter.v1.CellMetrics
-	47, // 8: apache.cloudberry.commandcenter.v1.GetGPQueryRunningMatricsResponse.skew:type_name -> apache.cloudberry.commandcenter.v1.Skew
-	48, // 9: apache.cloudberry.commandcenter.v1.GetGPQueryRunningMatricsResponse.data_quality:type_name -> apache.cloudberry.commandcenter.v1.DataQuality
-	47, // 10: apache.cloudberry.commandcenter.v1.RunningHostInfo.skew:type_name -> apache.cloudberry.commandcenter.v1.Skew
-	48, // 11: apache.cloudberry.commandcenter.v1.RunningHostInfo.data_quality:type_name -> apache.cloudberry.commandcenter.v1.DataQuality
-	13, // 12: apache.cloudberry.commandcenter.v1.GetGPHostsRunningQueriesResponse.hosts:type_name -> apache.cloudberry.commandcenter.v1.RunningHostInfo
-	44, // 13: apache.cloudberry.commandcenter.v1.RunningQueryInfo.query_key:type_name -> apache.cloudberry.commandcenter.v1.QueryKey
-	46, // 14: apache.cloudberry.commandcenter.v1.RunningQueryInfo.runtime_metrics:type_name -> apache.cloudberry.commandcenter.v1.RuntimeMetrics
-	47, // 15: apache.cloudberry.commandcenter.v1.RunningQueryInfo.skew:type_name -> apache.cloudberry.commandcenter.v1.Skew
-	48, // 16: apache.cloudberry.commandcenter.v1.RunningQueryInfo.data_quality:type_name -> apache.cloudberry.commandcenter.v1.DataQuality
-	16, // 17: apache.cloudberry.commandcenter.v1.GetGPHostRunningQueriesResponse.queries:type_name -> apache.cloudberry.commandcenter.v1.RunningQueryInfo
-	48, // 18: apache.cloudberry.commandcenter.v1.GetGPHostRunningQueriesResponse.data_quality:type_name -> apache.cloudberry.commandcenter.v1.DataQuality
-	33, // 19: apache.cloudberry.commandcenter.v1.GetGPQueriesReq.field:type_name -> apache.cloudberry.commandcenter.v1.SessionFieldWrapper
-	34, // 20: apache.cloudberry.commandcenter.v1.GetGPQueriesReq.filter:type_name -> apache.cloudberry.commandcenter.v1.SessionFilter
-	20, // 21: apache.cloudberry.commandcenter.v1.GetTotalSessionsResponse.sessions_stat:type_name -> apache.cloudberry.commandcenter.v1.SessionStat
-	33, // 22: apache.cloudberry.commandcenter.v1.GetGPSessionsReq.field:type_name -> apache.cloudberry.commandcenter.v1.SessionFieldWrapper
-	34, // 23: apache.cloudberry.commandcenter.v1.GetGPSessionsReq.filter:type_name -> apache.cloudberry.commandcenter.v1.SessionFilter
-	1,  // 24: apache.cloudberry.commandcenter.v1.GetGPSessionsReq.show_query_type:type_name -> apache.cloudberry.commandcenter.v1.RunningQueryType
-	49, // 25: apache.cloudberry.commandcenter.v1.GetGPSessionsResponse.sessions_state:type_name -> apache.cloudberry.commandcenter.v1.SessionState
-	44, // 26: apache.cloudberry.commandcenter.v1.GetGPQueryReq.query_key:type_name -> apache.cloudberry.commandcenter.v1.QueryKey
-	28, // 27: apache.cloudberry.commandcenter.v1.GetGPQueryResponse.queries_data:type_name -> apache.cloudberry.commandcenter.v1.TotalQueryData
-	50, // 28: apache.cloudberry.commandcenter.v1.GetGPSessionReq.session_key:type_name -> apache.cloudberry.commandcenter.v1.SessionKey
-	49, // 29: apache.cloudberry.commandcenter.v1.GetGPSessionResponse.sessions_state:type_name -> apache.cloudberry.commandcenter.v1.SessionState
-	29, // 30: apache.cloudberry.commandcenter.v1.TotalQueryData.query_stat:type_name -> apache.cloudberry.commandcenter.v1.QueryStat
-	31, // 31: apache.cloudberry.commandcenter.v1.TotalQueryData.segment_query_metrics:type_name -> apache.cloudberry.commandcenter.v1.SegmentMetrics
-	51, // 32: apache.cloudberry.commandcenter.v1.QueryStat.collect_time:type_name -> google.protobuf.Timestamp
-	44, // 33: apache.cloudberry.commandcenter.v1.QueryStat.query_key:type_name -> apache.cloudberry.commandcenter.v1.QueryKey
-	52, // 34: apache.cloudberry.commandcenter.v1.QueryStat.query_info:type_name -> apache.cloudberry.commandcenter.v1.QueryInfo
-	2,  // 35: apache.cloudberry.commandcenter.v1.QueryStat.stat_kind:type_name -> apache.cloudberry.commandcenter.v1.StatKind
-	53, // 36: apache.cloudberry.commandcenter.v1.QueryStat.query_status:type_name -> apache.cloudberry.commandcenter.v1.QueryStatus
-	51, // 37: apache.cloudberry.commandcenter.v1.QueryStat.start_time:type_name -> google.protobuf.Timestamp
-	51, // 38: apache.cloudberry.commandcenter.v1.QueryStat.end_time:type_name -> google.protobuf.Timestamp
-	54, // 39: apache.cloudberry.commandcenter.v1.QueryStat.total_query_metrics:type_name -> apache.cloudberry.commandcenter.v1.GPMetrics
-	55, // 40: apache.cloudberry.commandcenter.v1.QueryStat.aggregated_metrics:type_name -> apache.cloudberry.commandcenter.v1.AggregatedMetrics
-	47, // 41: apache.cloudberry.commandcenter.v1.QueryStat.skew:type_name -> apache.cloudberry.commandcenter.v1.Skew
-	48, // 42: apache.cloudberry.commandcenter.v1.QueryStat.data_quality:type_name -> apache.cloudberry.commandcenter.v1.DataQuality
-	44, // 43: apache.cloudberry.commandcenter.v1.QueryStatWrite.query_key:type_name -> apache.cloudberry.commandcenter.v1.QueryKey
-	52, // 44: apache.cloudberry.commandcenter.v1.QueryStatWrite.query_info:type_name -> apache.cloudberry.commandcenter.v1.QueryInfo
-	2,  // 45: apache.cloudberry.commandcenter.v1.QueryStatWrite.stat_kind:type_name -> apache.cloudberry.commandcenter.v1.StatKind
-	53, // 46: apache.cloudberry.commandcenter.v1.QueryStatWrite.query_status:type_name -> apache.cloudberry.commandcenter.v1.QueryStatus
-	54, // 47: apache.cloudberry.commandcenter.v1.QueryStatWrite.total_query_metrics:type_name -> apache.cloudberry.commandcenter.v1.GPMetrics
-	55, // 48: apache.cloudberry.commandcenter.v1.QueryStatWrite.aggregated_metrics:type_name -> apache.cloudberry.commandcenter.v1.AggregatedMetrics
-	51, // 49: apache.cloudberry.commandcenter.v1.SegmentMetrics.collect_time:type_name -> google.protobuf.Timestamp
-	56, // 50: apache.cloudberry.commandcenter.v1.SegmentMetrics.segment_key:type_name -> apache.cloudberry.commandcenter.v1.SegmentKey
-	53, // 51: apache.cloudberry.commandcenter.v1.SegmentMetrics.query_status:type_name -> apache.cloudberry.commandcenter.v1.QueryStatus
-	51, // 52: apache.cloudberry.commandcenter.v1.SegmentMetrics.start_time:type_name -> google.protobuf.Timestamp
-	51, // 53: apache.cloudberry.commandcenter.v1.SegmentMetrics.end_time:type_name -> google.protobuf.Timestamp
-	54, // 54: apache.cloudberry.commandcenter.v1.SegmentMetrics.segment_metrics:type_name -> apache.cloudberry.commandcenter.v1.GPMetrics
-	44, // 55: apache.cloudberry.commandcenter.v1.SegmentMetrics.query_key:type_name -> apache.cloudberry.commandcenter.v1.QueryKey
-	52, // 56: apache.cloudberry.commandcenter.v1.SegmentMetrics.query_info:type_name -> apache.cloudberry.commandcenter.v1.QueryInfo
-	47, // 57: apache.cloudberry.commandcenter.v1.SegmentMetrics.skew:type_name -> apache.cloudberry.commandcenter.v1.Skew
-	56, // 58: apache.cloudberry.commandcenter.v1.SegmentMetricsWrite.segment_key:type_name -> apache.cloudberry.commandcenter.v1.SegmentKey
-	53, // 59: apache.cloudberry.commandcenter.v1.SegmentMetricsWrite.query_status:type_name -> apache.cloudberry.commandcenter.v1.QueryStatus
-	54, // 60: apache.cloudberry.commandcenter.v1.SegmentMetricsWrite.segment_metrics:type_name -> apache.cloudberry.commandcenter.v1.GPMetrics
-	44, // 61: apache.cloudberry.commandcenter.v1.SegmentMetricsWrite.query_key:type_name -> apache.cloudberry.commandcenter.v1.QueryKey
-	52, // 62: apache.cloudberry.commandcenter.v1.SegmentMetricsWrite.query_info:type_name -> apache.cloudberry.commandcenter.v1.QueryInfo
-	4,  // 63: apache.cloudberry.commandcenter.v1.SessionFieldWrapper.field_name:type_name -> apache.cloudberry.commandcenter.v1.SessionField
-	3,  // 64: apache.cloudberry.commandcenter.v1.SessionFieldWrapper.order:type_name -> apache.cloudberry.commandcenter.v1.SortOrder
-	5,  // 65: apache.cloudberry.commandcenter.v1.SessionFilter.field_name:type_name -> apache.cloudberry.commandcenter.v1.SessionFilterEnum
-	37, // 66: apache.cloudberry.commandcenter.v1.ListDatabasesResponse.databases:type_name -> apache.cloudberry.commandcenter.v1.DatabaseInfo
-	39, // 67: apache.cloudberry.commandcenter.v1.DatabaseExtensionsInfo.extensions:type_name -> apache.cloudberry.commandcenter.v1.Extension
-	40, // 68: apache.cloudberry.commandcenter.v1.GetGPExtensionsResponse.databases:type_name -> apache.cloudberry.commandcenter.v1.DatabaseExtensionsInfo
-	22, // 69: apache.cloudberry.commandcenter.v1.GetGPInfo.GetGPSessions:input_type -> apache.cloudberry.commandcenter.v1.GetGPSessionsReq
-	26, // 70: apache.cloudberry.commandcenter.v1.GetGPInfo.GetGPSession:input_type -> apache.cloudberry.commandcenter.v1.GetGPSessionReq
-	24, // 71: apache.cloudberry.commandcenter.v1.GetGPInfo.GetGPQuery:input_type -> apache.cloudberry.commandcenter.v1.GetGPQueryReq
-	19, // 72: apache.cloudberry.commandcenter.v1.GetGPInfo.GetGPQueries:input_type -> apache.cloudberry.commandcenter.v1.GetGPQueriesReq
-	18, // 73: apache.cloudberry.commandcenter.v1.GetGPInfo.GetTotalSessionsStat:input_type -> apache.cloudberry.commandcenter.v1.GetTotalSessionsReq
-	35, // 74: apache.cloudberry.commandcenter.v1.GetGPInfo.GetGPExtensions:input_type -> apache.cloudberry.commandcenter.v1.GetGPExtensionsReq
-	36, // 75: apache.cloudberry.commandcenter.v1.GetGPInfo.ListDatabases:input_type -> apache.cloudberry.commandcenter.v1.ListDatabasesReq
-	9,  // 76: apache.cloudberry.commandcenter.v1.GetGPInfo.GetGPQueryRunningMatrics:input_type -> apache.cloudberry.commandcenter.v1.GetGPQueryRunningMatricsReq
-	12, // 77: apache.cloudberry.commandcenter.v1.GetGPInfo.GetGPHostsRunningQueries:input_type -> apache.cloudberry.commandcenter.v1.GetGPHostsRunningQueriesReq
-	15, // 78: apache.cloudberry.commandcenter.v1.GetGPInfo.GetGPHostRunningQueries:input_type -> apache.cloudberry.commandcenter.v1.GetGPHostRunningQueriesReq
-	7,  // 79: apache.cloudberry.commandcenter.v1.GetGPInfo.GetGpPidProcInfo:input_type -> apache.cloudberry.commandcenter.v1.GetGpPidProcInfoReq
-	42, // 80: apache.cloudberry.commandcenter.v1.GetGPInfo.GetResourceManager:input_type -> apache.cloudberry.commandcenter.v1.GetResourceManagerReq
-	23, // 81: apache.cloudberry.commandcenter.v1.GetGPInfo.GetGPSessions:output_type -> apache.cloudberry.commandcenter.v1.GetGPSessionsResponse
-	27, // 82: apache.cloudberry.commandcenter.v1.GetGPInfo.GetGPSession:output_type -> apache.cloudberry.commandcenter.v1.GetGPSessionResponse
-	25, // 83: apache.cloudberry.commandcenter.v1.GetGPInfo.GetGPQuery:output_type -> apache.cloudberry.commandcenter.v1.GetGPQueryResponse
-	23, // 84: apache.cloudberry.commandcenter.v1.GetGPInfo.GetGPQueries:output_type -> apache.cloudberry.commandcenter.v1.GetGPSessionsResponse
-	21, // 85: apache.cloudberry.commandcenter.v1.GetGPInfo.GetTotalSessionsStat:output_type -> apache.cloudberry.commandcenter.v1.GetTotalSessionsResponse
-	41, // 86: apache.cloudberry.commandcenter.v1.GetGPInfo.GetGPExtensions:output_type -> apache.cloudberry.commandcenter.v1.GetGPExtensionsResponse
-	38, // 87: apache.cloudberry.commandcenter.v1.GetGPInfo.ListDatabases:output_type -> apache.cloudberry.commandcenter.v1.ListDatabasesResponse
-	11, // 88: apache.cloudberry.commandcenter.v1.GetGPInfo.GetGPQueryRunningMatrics:output_type -> apache.cloudberry.commandcenter.v1.GetGPQueryRunningMatricsResponse
-	14, // 89: apache.cloudberry.commandcenter.v1.GetGPInfo.GetGPHostsRunningQueries:output_type -> apache.cloudberry.commandcenter.v1.GetGPHostsRunningQueriesResponse
-	17, // 90: apache.cloudberry.commandcenter.v1.GetGPInfo.GetGPHostRunningQueries:output_type -> apache.cloudberry.commandcenter.v1.GetGPHostRunningQueriesResponse
-	8,  // 91: apache.cloudberry.commandcenter.v1.GetGPInfo.GetGpPidProcInfo:output_type -> apache.cloudberry.commandcenter.v1.GpPidProcInfoResponse
-	43, // 92: apache.cloudberry.commandcenter.v1.GetGPInfo.GetResourceManager:output_type -> apache.cloudberry.commandcenter.v1.GetResourceManagerResponse
-	81, // [81:93] is the sub-list for method output_type
-	69, // [69:81] is the sub-list for method input_type
-	69, // [69:69] is the sub-list for extension type_name
-	69, // [69:69] is the sub-list for extension extendee
-	0,  // [0:69] is the sub-list for field type_name
+	4,  // 1: apache.cloudberry.commandcenter.v1.ProcInfoFieldWrapper.order:type_name -> apache.cloudberry.commandcenter.v1.SortOrder
+	46, // 2: apache.cloudberry.commandcenter.v1.GetGpPidProcInfoReq.query_key:type_name -> apache.cloudberry.commandcenter.v1.QueryKey
+	7,  // 3: apache.cloudberry.commandcenter.v1.GetGpPidProcInfoReq.field:type_name -> apache.cloudberry.commandcenter.v1.ProcInfoFieldWrapper
+	47, // 4: apache.cloudberry.commandcenter.v1.GpPidProcInfoResponse.pid_proc_data:type_name -> apache.cloudberry.commandcenter.v1.GpPidProcInfo
+	46, // 5: apache.cloudberry.commandcenter.v1.GetGPQueryRunningMatricsReq.query_key:type_name -> apache.cloudberry.commandcenter.v1.QueryKey
+	48, // 6: apache.cloudberry.commandcenter.v1.CellMetrics.runtime_metrics:type_name -> apache.cloudberry.commandcenter.v1.RuntimeMetrics
+	11, // 7: apache.cloudberry.commandcenter.v1.GetGPQueryRunningMatricsResponse.cell_metrics:type_name -> apache.cloudberry.commandcenter.v1.CellMetrics
+	49, // 8: apache.cloudberry.commandcenter.v1.GetGPQueryRunningMatricsResponse.skew:type_name -> apache.cloudberry.commandcenter.v1.Skew
+	50, // 9: apache.cloudberry.commandcenter.v1.GetGPQueryRunningMatricsResponse.data_quality:type_name -> apache.cloudberry.commandcenter.v1.DataQuality
+	49, // 10: apache.cloudberry.commandcenter.v1.RunningHostInfo.skew:type_name -> apache.cloudberry.commandcenter.v1.Skew
+	50, // 11: apache.cloudberry.commandcenter.v1.RunningHostInfo.data_quality:type_name -> apache.cloudberry.commandcenter.v1.DataQuality
+	14, // 12: apache.cloudberry.commandcenter.v1.GetGPHostsRunningQueriesResponse.hosts:type_name -> apache.cloudberry.commandcenter.v1.RunningHostInfo
+	46, // 13: apache.cloudberry.commandcenter.v1.RunningQueryInfo.query_key:type_name -> apache.cloudberry.commandcenter.v1.QueryKey
+	48, // 14: apache.cloudberry.commandcenter.v1.RunningQueryInfo.runtime_metrics:type_name -> apache.cloudberry.commandcenter.v1.RuntimeMetrics
+	49, // 15: apache.cloudberry.commandcenter.v1.RunningQueryInfo.skew:type_name -> apache.cloudberry.commandcenter.v1.Skew
+	50, // 16: apache.cloudberry.commandcenter.v1.RunningQueryInfo.data_quality:type_name -> apache.cloudberry.commandcenter.v1.DataQuality
+	17, // 17: apache.cloudberry.commandcenter.v1.GetGPHostRunningQueriesResponse.queries:type_name -> apache.cloudberry.commandcenter.v1.RunningQueryInfo
+	50, // 18: apache.cloudberry.commandcenter.v1.GetGPHostRunningQueriesResponse.data_quality:type_name -> apache.cloudberry.commandcenter.v1.DataQuality
+	35, // 19: apache.cloudberry.commandcenter.v1.GetGPQueriesReq.field:type_name -> apache.cloudberry.commandcenter.v1.SessionFieldWrapper
+	36, // 20: apache.cloudberry.commandcenter.v1.GetGPQueriesReq.filter:type_name -> apache.cloudberry.commandcenter.v1.SessionFilter
+	21, // 21: apache.cloudberry.commandcenter.v1.GetGPQueriesReq.running_filter:type_name -> apache.cloudberry.commandcenter.v1.RunningQueryFilter
+	1,  // 22: apache.cloudberry.commandcenter.v1.RunningQueryFilter.activity:type_name -> apache.cloudberry.commandcenter.v1.QueryActivity
+	22, // 23: apache.cloudberry.commandcenter.v1.GetTotalSessionsResponse.sessions_stat:type_name -> apache.cloudberry.commandcenter.v1.SessionStat
+	35, // 24: apache.cloudberry.commandcenter.v1.GetGPSessionsReq.field:type_name -> apache.cloudberry.commandcenter.v1.SessionFieldWrapper
+	36, // 25: apache.cloudberry.commandcenter.v1.GetGPSessionsReq.filter:type_name -> apache.cloudberry.commandcenter.v1.SessionFilter
+	2,  // 26: apache.cloudberry.commandcenter.v1.GetGPSessionsReq.show_query_type:type_name -> apache.cloudberry.commandcenter.v1.RunningQueryType
+	51, // 27: apache.cloudberry.commandcenter.v1.GetGPSessionsResponse.sessions_state:type_name -> apache.cloudberry.commandcenter.v1.SessionState
+	46, // 28: apache.cloudberry.commandcenter.v1.GetGPQueryReq.query_key:type_name -> apache.cloudberry.commandcenter.v1.QueryKey
+	30, // 29: apache.cloudberry.commandcenter.v1.GetGPQueryResponse.queries_data:type_name -> apache.cloudberry.commandcenter.v1.TotalQueryData
+	52, // 30: apache.cloudberry.commandcenter.v1.GetGPSessionReq.session_key:type_name -> apache.cloudberry.commandcenter.v1.SessionKey
+	51, // 31: apache.cloudberry.commandcenter.v1.GetGPSessionResponse.sessions_state:type_name -> apache.cloudberry.commandcenter.v1.SessionState
+	31, // 32: apache.cloudberry.commandcenter.v1.TotalQueryData.query_stat:type_name -> apache.cloudberry.commandcenter.v1.QueryStat
+	33, // 33: apache.cloudberry.commandcenter.v1.TotalQueryData.segment_query_metrics:type_name -> apache.cloudberry.commandcenter.v1.SegmentMetrics
+	53, // 34: apache.cloudberry.commandcenter.v1.QueryStat.collect_time:type_name -> google.protobuf.Timestamp
+	46, // 35: apache.cloudberry.commandcenter.v1.QueryStat.query_key:type_name -> apache.cloudberry.commandcenter.v1.QueryKey
+	54, // 36: apache.cloudberry.commandcenter.v1.QueryStat.query_info:type_name -> apache.cloudberry.commandcenter.v1.QueryInfo
+	3,  // 37: apache.cloudberry.commandcenter.v1.QueryStat.stat_kind:type_name -> apache.cloudberry.commandcenter.v1.StatKind
+	55, // 38: apache.cloudberry.commandcenter.v1.QueryStat.query_status:type_name -> apache.cloudberry.commandcenter.v1.QueryStatus
+	53, // 39: apache.cloudberry.commandcenter.v1.QueryStat.start_time:type_name -> google.protobuf.Timestamp
+	53, // 40: apache.cloudberry.commandcenter.v1.QueryStat.end_time:type_name -> google.protobuf.Timestamp
+	56, // 41: apache.cloudberry.commandcenter.v1.QueryStat.total_query_metrics:type_name -> apache.cloudberry.commandcenter.v1.GPMetrics
+	57, // 42: apache.cloudberry.commandcenter.v1.QueryStat.aggregated_metrics:type_name -> apache.cloudberry.commandcenter.v1.AggregatedMetrics
+	49, // 43: apache.cloudberry.commandcenter.v1.QueryStat.skew:type_name -> apache.cloudberry.commandcenter.v1.Skew
+	50, // 44: apache.cloudberry.commandcenter.v1.QueryStat.data_quality:type_name -> apache.cloudberry.commandcenter.v1.DataQuality
+	46, // 45: apache.cloudberry.commandcenter.v1.QueryStatWrite.query_key:type_name -> apache.cloudberry.commandcenter.v1.QueryKey
+	54, // 46: apache.cloudberry.commandcenter.v1.QueryStatWrite.query_info:type_name -> apache.cloudberry.commandcenter.v1.QueryInfo
+	3,  // 47: apache.cloudberry.commandcenter.v1.QueryStatWrite.stat_kind:type_name -> apache.cloudberry.commandcenter.v1.StatKind
+	55, // 48: apache.cloudberry.commandcenter.v1.QueryStatWrite.query_status:type_name -> apache.cloudberry.commandcenter.v1.QueryStatus
+	56, // 49: apache.cloudberry.commandcenter.v1.QueryStatWrite.total_query_metrics:type_name -> apache.cloudberry.commandcenter.v1.GPMetrics
+	57, // 50: apache.cloudberry.commandcenter.v1.QueryStatWrite.aggregated_metrics:type_name -> apache.cloudberry.commandcenter.v1.AggregatedMetrics
+	53, // 51: apache.cloudberry.commandcenter.v1.SegmentMetrics.collect_time:type_name -> google.protobuf.Timestamp
+	58, // 52: apache.cloudberry.commandcenter.v1.SegmentMetrics.segment_key:type_name -> apache.cloudberry.commandcenter.v1.SegmentKey
+	55, // 53: apache.cloudberry.commandcenter.v1.SegmentMetrics.query_status:type_name -> apache.cloudberry.commandcenter.v1.QueryStatus
+	53, // 54: apache.cloudberry.commandcenter.v1.SegmentMetrics.start_time:type_name -> google.protobuf.Timestamp
+	53, // 55: apache.cloudberry.commandcenter.v1.SegmentMetrics.end_time:type_name -> google.protobuf.Timestamp
+	56, // 56: apache.cloudberry.commandcenter.v1.SegmentMetrics.segment_metrics:type_name -> apache.cloudberry.commandcenter.v1.GPMetrics
+	46, // 57: apache.cloudberry.commandcenter.v1.SegmentMetrics.query_key:type_name -> apache.cloudberry.commandcenter.v1.QueryKey
+	54, // 58: apache.cloudberry.commandcenter.v1.SegmentMetrics.query_info:type_name -> apache.cloudberry.commandcenter.v1.QueryInfo
+	49, // 59: apache.cloudberry.commandcenter.v1.SegmentMetrics.skew:type_name -> apache.cloudberry.commandcenter.v1.Skew
+	58, // 60: apache.cloudberry.commandcenter.v1.SegmentMetricsWrite.segment_key:type_name -> apache.cloudberry.commandcenter.v1.SegmentKey
+	55, // 61: apache.cloudberry.commandcenter.v1.SegmentMetricsWrite.query_status:type_name -> apache.cloudberry.commandcenter.v1.QueryStatus
+	56, // 62: apache.cloudberry.commandcenter.v1.SegmentMetricsWrite.segment_metrics:type_name -> apache.cloudberry.commandcenter.v1.GPMetrics
+	46, // 63: apache.cloudberry.commandcenter.v1.SegmentMetricsWrite.query_key:type_name -> apache.cloudberry.commandcenter.v1.QueryKey
+	54, // 64: apache.cloudberry.commandcenter.v1.SegmentMetricsWrite.query_info:type_name -> apache.cloudberry.commandcenter.v1.QueryInfo
+	5,  // 65: apache.cloudberry.commandcenter.v1.SessionFieldWrapper.field_name:type_name -> apache.cloudberry.commandcenter.v1.SessionField
+	4,  // 66: apache.cloudberry.commandcenter.v1.SessionFieldWrapper.order:type_name -> apache.cloudberry.commandcenter.v1.SortOrder
+	6,  // 67: apache.cloudberry.commandcenter.v1.SessionFilter.field_name:type_name -> apache.cloudberry.commandcenter.v1.SessionFilterEnum
+	39, // 68: apache.cloudberry.commandcenter.v1.ListDatabasesResponse.databases:type_name -> apache.cloudberry.commandcenter.v1.DatabaseInfo
+	41, // 69: apache.cloudberry.commandcenter.v1.DatabaseExtensionsInfo.extensions:type_name -> apache.cloudberry.commandcenter.v1.Extension
+	42, // 70: apache.cloudberry.commandcenter.v1.GetGPExtensionsResponse.databases:type_name -> apache.cloudberry.commandcenter.v1.DatabaseExtensionsInfo
+	24, // 71: apache.cloudberry.commandcenter.v1.GetGPInfo.GetGPSessions:input_type -> apache.cloudberry.commandcenter.v1.GetGPSessionsReq
+	28, // 72: apache.cloudberry.commandcenter.v1.GetGPInfo.GetGPSession:input_type -> apache.cloudberry.commandcenter.v1.GetGPSessionReq
+	26, // 73: apache.cloudberry.commandcenter.v1.GetGPInfo.GetGPQuery:input_type -> apache.cloudberry.commandcenter.v1.GetGPQueryReq
+	20, // 74: apache.cloudberry.commandcenter.v1.GetGPInfo.GetGPQueries:input_type -> apache.cloudberry.commandcenter.v1.GetGPQueriesReq
+	19, // 75: apache.cloudberry.commandcenter.v1.GetGPInfo.GetTotalSessionsStat:input_type -> apache.cloudberry.commandcenter.v1.GetTotalSessionsReq
+	37, // 76: apache.cloudberry.commandcenter.v1.GetGPInfo.GetGPExtensions:input_type -> apache.cloudberry.commandcenter.v1.GetGPExtensionsReq
+	38, // 77: apache.cloudberry.commandcenter.v1.GetGPInfo.ListDatabases:input_type -> apache.cloudberry.commandcenter.v1.ListDatabasesReq
+	10, // 78: apache.cloudberry.commandcenter.v1.GetGPInfo.GetGPQueryRunningMatrics:input_type -> apache.cloudberry.commandcenter.v1.GetGPQueryRunningMatricsReq
+	13, // 79: apache.cloudberry.commandcenter.v1.GetGPInfo.GetGPHostsRunningQueries:input_type -> apache.cloudberry.commandcenter.v1.GetGPHostsRunningQueriesReq
+	16, // 80: apache.cloudberry.commandcenter.v1.GetGPInfo.GetGPHostRunningQueries:input_type -> apache.cloudberry.commandcenter.v1.GetGPHostRunningQueriesReq
+	8,  // 81: apache.cloudberry.commandcenter.v1.GetGPInfo.GetGpPidProcInfo:input_type -> apache.cloudberry.commandcenter.v1.GetGpPidProcInfoReq
+	44, // 82: apache.cloudberry.commandcenter.v1.GetGPInfo.GetResourceManager:input_type -> apache.cloudberry.commandcenter.v1.GetResourceManagerReq
+	25, // 83: apache.cloudberry.commandcenter.v1.GetGPInfo.GetGPSessions:output_type -> apache.cloudberry.commandcenter.v1.GetGPSessionsResponse
+	29, // 84: apache.cloudberry.commandcenter.v1.GetGPInfo.GetGPSession:output_type -> apache.cloudberry.commandcenter.v1.GetGPSessionResponse
+	27, // 85: apache.cloudberry.commandcenter.v1.GetGPInfo.GetGPQuery:output_type -> apache.cloudberry.commandcenter.v1.GetGPQueryResponse
+	25, // 86: apache.cloudberry.commandcenter.v1.GetGPInfo.GetGPQueries:output_type -> apache.cloudberry.commandcenter.v1.GetGPSessionsResponse
+	23, // 87: apache.cloudberry.commandcenter.v1.GetGPInfo.GetTotalSessionsStat:output_type -> apache.cloudberry.commandcenter.v1.GetTotalSessionsResponse
+	43, // 88: apache.cloudberry.commandcenter.v1.GetGPInfo.GetGPExtensions:output_type -> apache.cloudberry.commandcenter.v1.GetGPExtensionsResponse
+	40, // 89: apache.cloudberry.commandcenter.v1.GetGPInfo.ListDatabases:output_type -> apache.cloudberry.commandcenter.v1.ListDatabasesResponse
+	12, // 90: apache.cloudberry.commandcenter.v1.GetGPInfo.GetGPQueryRunningMatrics:output_type -> apache.cloudberry.commandcenter.v1.GetGPQueryRunningMatricsResponse
+	15, // 91: apache.cloudberry.commandcenter.v1.GetGPInfo.GetGPHostsRunningQueries:output_type -> apache.cloudberry.commandcenter.v1.GetGPHostsRunningQueriesResponse
+	18, // 92: apache.cloudberry.commandcenter.v1.GetGPInfo.GetGPHostRunningQueries:output_type -> apache.cloudberry.commandcenter.v1.GetGPHostRunningQueriesResponse
+	9,  // 93: apache.cloudberry.commandcenter.v1.GetGPInfo.GetGpPidProcInfo:output_type -> apache.cloudberry.commandcenter.v1.GpPidProcInfoResponse
+	45, // 94: apache.cloudberry.commandcenter.v1.GetGPInfo.GetResourceManager:output_type -> apache.cloudberry.commandcenter.v1.GetResourceManagerResponse
+	83, // [83:95] is the sub-list for method output_type
+	71, // [71:83] is the sub-list for method input_type
+	71, // [71:71] is the sub-list for extension type_name
+	71, // [71:71] is the sub-list for extension extendee
+	0,  // [0:71] is the sub-list for field type_name
 }
 
 func init() { file_api_proto_agent_coordinator_get_service_proto_init() }
@@ -4355,8 +4496,8 @@ func file_api_proto_agent_coordinator_get_service_proto_init() {
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_api_proto_agent_coordinator_get_service_proto_rawDesc), len(file_api_proto_agent_coordinator_get_service_proto_rawDesc)),
-			NumEnums:      6,
-			NumMessages:   38,
+			NumEnums:      7,
+			NumMessages:   39,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

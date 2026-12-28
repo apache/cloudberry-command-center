@@ -39,12 +39,16 @@ import { ReloadOutlined, StopOutlined, DeleteOutlined } from "@ant-design/icons"
 import { useApi } from "../hooks/useApi";
 import {
   getSessions,
+  sessionsExportUrl,
   terminateSession,
   terminateSessions,
   type SessionInfo,
   type GetSessionsParams,
 } from "../api/client";
+import { compareNullsFirst, formatDuration } from "../format";
+import { confirmWithReason } from "../components/confirmWithReason";
 import ErrorAlert from "../components/ErrorAlert";
+import ExportButton from "../components/ExportButton";
 import SessionStateBadge from "../components/SessionStateBadge";
 import { useTheme } from "../contexts/ThemeContext";
 import { getColors } from "../theme";
@@ -104,14 +108,13 @@ export default function SessionsPage() {
   }, [data?.nextPageToken, page]);
 
   const handleTerminate = (sessId: string) => {
-    Modal.confirm({
+    confirmWithReason({
       title: "Terminate Session",
       content: `Are you sure you want to terminate session ${sessId}?`,
       okText: "Terminate",
-      okType: "danger",
-      onOk: async () => {
+      onOk: async (reason) => {
         try {
-          await terminateSession(Number(sessId));
+          await terminateSession(Number(sessId), undefined, reason);
           message.success(`Session ${sessId} terminated`);
           refresh();
         } catch (err) {
@@ -127,6 +130,7 @@ export default function SessionsPage() {
       const database = (values.database ?? "").trim();
       const username = (values.username ?? "").trim();
       const queryId = values.queryId ?? 0;
+      const reason = (values.reason ?? "").trim() || undefined;
 
       if (!database && !username && !queryId) {
         message.warning("Please specify at least one filter (database, username, or query ID)");
@@ -152,7 +156,7 @@ export default function SessionsPage() {
         onOk: async () => {
           setTerminateLoading(true);
           try {
-            const resp = await terminateSessions({ database, username, queryId });
+            const resp = await terminateSessions({ database, username, queryId, reason });
             const results = resp.terminateResponse ?? [];
             const successCount = results.filter(
               (r) => r.statusCode === "TERMINATE_RESPONSE_STATUS_CODE_SUCCESS",
@@ -232,8 +236,14 @@ export default function SessionsPage() {
     { title: "Waiting Reason", dataIndex: "waitingReason", width: 140, ellipsis: true },
     ...(usesResourceGroups ? [
       { title: "RSG Name", dataIndex: "rsgName", width: 130, ellipsis: true },
-      { title: "RSG Queue Duration", dataIndex: "rsgQueueDuration", width: 150, ellipsis: true },
     ] : []),
+    {
+      title: "Queued",
+      dataIndex: "queuedSeconds",
+      width: 110,
+      render: (v: number | null) => formatDuration(v),
+      sorter: (a: SessionInfo, b: SessionInfo) => compareNullsFirst(a.queuedSeconds, b.queuedSeconds),
+    },
     { title: "Backend Start", dataIndex: "backendStart", width: 180, ellipsis: true },
     { title: "Xact Start", dataIndex: "xactStart", width: 180, ellipsis: true },
     { title: "Query Start", dataIndex: "queryStart", width: 180, ellipsis: true },
@@ -351,6 +361,7 @@ export default function SessionsPage() {
           <Button icon={<ReloadOutlined />} onClick={refresh}>
             Refresh
           </Button>
+          <ExportButton urlFor={(format) => sessionsExportUrl(buildParams(), format)} />
           {canOperate && (
             <Button
               danger
@@ -438,6 +449,9 @@ export default function SessionsPage() {
               style={{ width: "100%" }}
               min={0}
             />
+          </Form.Item>
+          <Form.Item name="reason" label="Reason" tooltip="Shown to the clients of the terminated sessions">
+            <Input placeholder="Optional" maxLength={120} allowClear />
           </Form.Item>
         </Form>
       </Modal>

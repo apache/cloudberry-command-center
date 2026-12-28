@@ -67,6 +67,10 @@ const (
 				rsgid,
 				rsgname,
 				rsgqueueduration,
+				-- NULL unless the session waits for a resource group now.
+				CASE WHEN waiting_reason = 'resgroup'
+					THEN CAST(extract(epoch from rsgqueueduration) AS double precision)
+				END AS QueuedSeconds,
 				'' as WaitEvent,
                 '' AS WaitEventType 
 			FROM pg_stat_activity
@@ -130,7 +134,20 @@ from
                                 END AS WaitingReason,
                                 rsgid,
                                 rsgname,
-                                0 as rsgqueueduration,
+                                -- NULL unless the session waits in a queue now. The kernel
+                                -- does not expose when the wait began. A query is queued
+                                -- before it runs, so query_start is close. The conditions
+                                -- match 'resqueue' and 'resgroup' in WaitingReason above.
+                                CASE
+                                    WHEN wait_event_type IN ('ResourceGroup', 'ResourceQueue')
+                                        OR (wait_event_type = 'Lock' AND wait_event = 'resource queue')
+                                    THEN CAST(clock_timestamp() - query_start AS text)
+                                END AS rsgqueueduration,
+                                CASE
+                                    WHEN wait_event_type IN ('ResourceGroup', 'ResourceQueue')
+                                        OR (wait_event_type = 'Lock' AND wait_event = 'resource queue')
+                                    THEN CAST(extract(epoch from clock_timestamp() - query_start) AS double precision)
+                                END AS QueuedSeconds,
                                 wait_event as WaitEvent,
                                 wait_event_type AS WaitEventType
                         FROM pg_stat_activity
@@ -197,7 +214,7 @@ func (l *Lister) List(context.Context) ([]*gp.GpStatActivity, error) {
 		return nil, fmt.Errorf("background collection was not started")
 	}
 
-	sessions, err := l.backgroundSessions.ReadStale()
+	sessions, listedAt, err := l.backgroundSessions.ReadStaleWithTime()
 	if err != nil {
 		return nil, fmt.Errorf("error reading sessions: %w", err)
 	}
@@ -205,10 +222,14 @@ func (l *Lister) List(context.Context) ([]*gp.GpStatActivity, error) {
 	locks, err := l.backgroundLocks.ReadStale()
 	if err != nil {
 		l.log.Warnf("returning stat activity data without locks info due to error: %s", err.Error())
-		return l.leftJoin(sessions, nil), nil
+		locks = nil
 	}
 
-	return l.leftJoin(sessions, locks), nil
+	activities := l.leftJoin(sessions, locks)
+	for _, activity := range activities {
+		activity.ListedAt = listedAt
+	}
+	return activities, nil
 }
 
 func (l *Lister) ListAllSessions(context.Context) ([]SessionPid, error) {
@@ -530,6 +551,7 @@ func (l *Lister) leftJoin(sessions []Session, locks []SessionLock) []*gp.GpStatA
 			Rsgid:            s.Rsgid,
 			Rsgname:          s.Rsgname,
 			Rsgqueueduration: s.Rsgqueueduration,
+			QueuedSeconds:    s.QueuedSeconds,
 			WaitEvent:        s.WaitEvent,
 			WaitEventType:    s.WaitEventType,
 		}

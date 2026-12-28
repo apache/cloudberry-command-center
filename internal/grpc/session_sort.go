@@ -70,6 +70,15 @@ func lesstimestamp(order pbm.SortOrder, a *timestamppb.Timestamp, b *timestamppb
 	return false
 }
 
+// queuedSecondsForSort places sessions that are not queued below those that
+// have just been queued.
+func queuedSecondsForSort(state *pbc.SessionState) float64 {
+	if state.GetSessionInfo() == nil || state.SessionInfo.QueuedSeconds == nil {
+		return -1
+	}
+	return state.SessionInfo.GetQueuedSeconds()
+}
+
 func (ms *MultipleSorter) Less(i, j int) bool {
 	p, q := (*ms.SessionState)[i], (*ms.SessionState)[j]
 	if p == nil {
@@ -369,13 +378,7 @@ func (ms *MultipleSorter) Less(i, j int) bool {
 			}
 		case pbm.SessionField_SESSION_FIELD_RSGQUEUEDURATION:
 
-			left, right := "", ""
-			if p.SessionInfo != nil {
-				left = p.SessionInfo.Rsgqueueduration
-			}
-			if q.SessionInfo != nil {
-				right = q.SessionInfo.Rsgqueueduration
-			}
+			left, right := queuedSecondsForSort(p), queuedSecondsForSort(q)
 			if less(ms.Fields[k].Order, left, right) {
 				return true
 			}

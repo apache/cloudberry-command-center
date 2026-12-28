@@ -153,6 +153,28 @@ message GetGPQueriesReq {
     // Keep only queries that are submitted, started or cancelling and have
     // query info. Applied before pagination, so pages stay full.
     bool running_only                               =  5;
+    // Extra conditions, all of which must hold. Applied before pagination.
+    RunningQueryFilter running_filter               =  6;
+}
+
+enum QueryActivity
+{
+    QUERY_ACTIVITY_UNSPECIFIED = 0;
+    // Neither queued nor blocked.
+    QUERY_ACTIVITY_RUNNING = 1;
+    // Waits for a resource group or resource queue.
+    QUERY_ACTIVITY_QUEUED = 2;
+    // Waits for a lock held by another session.
+    QUERY_ACTIVITY_BLOCKED = 3;
+}
+
+// RunningQueryFilter has the conditions that SessionFilter, which only tests
+// for equality, cannot express. Unset fields match everything. To filter by
+// resource group, use SESSION_FILTER_RSGNAME.
+message RunningQueryFilter {
+    QueryActivity activity       = 1;
+    double min_duration_seconds  = 2;
+    uint64 min_spill_bytes       = 3;
 }
 
 message SessionStat {

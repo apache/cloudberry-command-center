@@ -131,6 +131,41 @@ uds_file: /path/to/collector.sock
 When upgrading an existing deployment, check for an explicit `uds_file` setting:
 it overrides the default and must still match `gpsc.uds_path`.
 
+### Collector overhead
+
+By default, the `gp_stats_collector` extension of Cloudberry 2.2 measures time and
+buffer use in every plan node of every query. We compared the CPU time of queries on
+Cloudberry 2.2.0 with these measurements on and off:
+
+| Query | Extra CPU time |
+|-------|----------------|
+| Sequential scan with `count` | about 16% to 21% |
+| Hash join | about 17% to 18% |
+| Grouped aggregate | about 14% to 20% |
+| Nested loop, 9 million inner rows | about 31% to 32% |
+| Short query (17 ms) | no measurable change |
+
+These queries do very little work per row, so they are close to the worst case. The
+numbers come from one test machine with other work on it. Measure your own workload
+before you decide.
+
+Two settings ask for the measurements, and both are on by default. Turning off only
+one of them changes nothing:
+
+| Setting | What you lose when it is off |
+|---------|------------------------------|
+| `gpsc.enable_analyze` | The `EXPLAIN ANALYZE` text in the query history |
+| `pg_query_state.enable` | `gpsc.pg_query_state`, which reports the progress of running queries. To keep it, turn off only `pg_query_state.enable_timing` and `pg_query_state.enable_buffers`: counting rows costs little |
+
+To turn off the measurements but keep the progress reports, run this on the coordinator:
+
+```bash
+gpconfig -c gpsc.enable_analyze -v off
+gpconfig -c pg_query_state.enable_timing -v off
+gpconfig -c pg_query_state.enable_buffers -v off
+gpstop -u
+```
+
 ### Web UI
 
 To enable the web UI, add `ui_port` to the **coordinator** config:
@@ -173,14 +208,38 @@ Login hardening:
 - With database login enabled, user passwords travel from Command Center to the
   coordinator. Set `coordinator_connection.sslmode` to `require` or `verify-full`
   (the example config uses `allow`, which does not force TLS).
-- Empty passwords are rejected before any database connection is opened. Make
-  sure Command Center reaches the coordinator through an `md5`/`scram-sha-256`
-  pg_hba rule, not `trust`: with `trust`, any non-empty password is accepted for
-  the matching roles (gpinitsystem trusts `gpadmin` from the local host by default).
+- A login succeeds only when the coordinator asked for the password and verified
+  it. If the matching `pg_hba.conf` rule is `trust`, `peer`, `ident` or `cert`, the
+  login is rejected, because any password would be accepted. The user sees the usual
+  "invalid username or password"; the Command Center log names the `pg_hba.conf`
+  cause. There is no setting to turn this check off. Empty passwords are rejected
+  before any database connection is opened.
 - After 5 failed logins for one username, or 20 from one client IP, within
   5 minutes, `POST /api/auth/login` returns `429 Too Many Requests` with a
   `Retry-After` header. At most 8 login attempts run concurrently.
 - JSON request bodies are limited to 1 MiB (`413` above that).
+
+`gpinitsystem` trusts `gpadmin` from the local host by default, so on a typical
+install `gpadmin` cannot sign in to the Web UI until a password rule applies. Add a
+rule for the people who use the Web UI, above any broader `trust` rule (the first
+match wins), then run `gpstop -u` to reload:
+
+```
+# TYPE  DATABASE  USER       ADDRESS                     METHOD
+host    all       +cc_users  <command-center-host>/32    scram-sha-256
+```
+
+Here `cc_users` is an example group role whose members may sign in, and the address
+is the one from which Command Center connects to the coordinator (`127.0.0.1/32` when
+it connects over loopback). Each member needs a password, stored in a form that the
+method supports: `md5` rules accept both MD5 and SCRAM passwords, `scram-sha-256`
+only SCRAM. `password`, `ldap`, `pam` and `radius` rules work too. Add the rule on the
+standby coordinator as well, so that logins keep working after a failover.
+
+A rule that covers `gpadmin` itself also applies to every other tool that connects
+as `gpadmin` the same way, and to Command Center when
+`coordinator_connection.user` is `gpadmin`. Give those the password too, for example
+with `~/.pgpass` and `coordinator_connection.password`.
 
 The **Admin → Users & Roles** page lists non-system database roles and the UI
 permission each role would receive: superuser and `admin_roles` members are Admin,
@@ -268,10 +327,11 @@ authentication is enabled for the CSV listener.
 
 The coordinator evaluates built-in alert rules in the background and keeps
 active alerts plus resolved history in `alerts.state_file` (in-memory history is
-kept when the path is empty). The **Alerts** page shows Active, History and Rules
-tabs; operators and admins can acknowledge an active alert. Every evaluation
-cycle reads segment health, active queries (duration and spill) and the latest
-host CPU/memory frame.
+kept when the path is empty). The **Alerts** page shows Active, History, Rules and
+Notification channels tabs; operators and admins can acknowledge an active alert. Every evaluation
+cycle checks the coordinator connection and reads segment health, sessions, active
+queries (duration and spill), connection use and the latest
+host CPU, memory and disk data.
 
 ```yaml
 alerts:
@@ -283,12 +343,25 @@ alerts:
   host_cpu_high:
     threshold: 90       # percent, 0-100
     for: 60s
+  host_disk_high:
+    threshold: 85       # percent used, as shown by df
+    for: 5m
+  host_disk_critical:
+    threshold: 95
+    for: 1m
+  connections_high:
+    threshold: 80       # percent of max_connections - superuser_reserved_connections
+    for: 1m
   query_long_running:
     threshold: 3600     # seconds
+  query_queued_long:
+    threshold: 600      # seconds waiting for a resource group or resource queue
   query_spill_large:
     threshold: 10737418240  # bytes (10 GiB)
   blocked_session:
     threshold: 300      # seconds
+  coordinator_unreachable:
+    for: 30s
   xid_age_high:
     threshold: 50       # percent of transaction ID (XID or MXID) wraparound limit
   replication_lag:
@@ -297,14 +370,47 @@ alerts:
 
 Every built-in rule accepts `enabled`, `severity` (`warning` or `critical`),
 `threshold`, and `for` (how long the condition must persist before firing).
-Rule IDs are `segment_down`, `mirror_not_in_sync`, `xid_age_high`,
+Rule IDs are `coordinator_unreachable`, `segment_down`, `mirror_not_in_sync`, `xid_age_high`,
 `replication_lag`, `cluster_unbalanced`, `query_long_running`, `query_spill_large`,
-`blocked_session`, `host_cpu_high`, `host_memory_high`, and `data_collection_error`. Defaults:
+`blocked_session`, `host_cpu_high`, `host_memory_high`,
+`host_disk_high`, `host_disk_critical`, `connections_high`,
+`query_queued_long`, and `data_collection_error`. Defaults:
 segment/mirror/unbalance rules are critical or warning without a numeric
 threshold; query long-running 3600s, spill 10 GiB, blocked 300s, transaction ID
 (XID or MXID) age 50% of the wraparound limit, replication lag 60s, host CPU/memory
 90% for 60s. Numeric thresholds `<= 0` skip that rule. XID/MXID ages are computed
 locally on the coordinator and every segment before taking the worst value.
+
+`coordinator_unreachable` (critical) opens its own connection in every evaluation
+cycle and runs `SELECT 1` with a 3 second limit. While it fails, the rules that need
+the database are paused: their active alerts neither resolve nor fire again.
+
+Command Center exits about 30 seconds after it loses the database. If a notification
+channel is configured, it first waits up to 2 minutes for the
+`coordinator_unreachable` alert to be sent; with the default settings this takes about
+one minute after the outage starts. No alert is sent when the database is already
+down at startup, so also monitor the Command Center process and its `/ping` endpoint
+from outside.
+
+`host_disk_high` (warning) and `host_disk_critical` (critical) raise one alert per
+host and mount point. A disk has at most one of the two: the alert moves to
+`host_disk_critical` when the disk fills up further and back when space is freed, and
+a resolved notification is sent only when the disk is below both thresholds. Percent
+used is used / (used + available), as in `df`. An alert stays active while its host
+sends no data. Only hosts with a primary segment or the coordinator are checked.
+
+`connections_high` (warning) counts client sessions on the coordinator, without
+background processes and WAL senders.
+
+`query_long_running` and `blocked_session` read what the sessions of the database run
+now. They therefore include maintenance statements such as `VACUUM` and statements
+that wait for a lock before they start, and their alerts stay active when Command
+Center restarts. `query_spill_large` uses data that Command Center keeps in memory, so
+a restart resolves its alerts.
+
+`query_queued_long` (warning) covers queries that wait for a resource group or a
+resource queue. The wait is counted from the start of the query, and queries of
+superusers are included.
 
 If one alert data source fails (for example the XID or replication query), the
 remaining sources are still evaluated, the existing alerts for the unavailable
@@ -313,8 +419,140 @@ source are preserved, and a `data_collection_error` warning is raised (default
 `mirror_not_in_sync` and `cluster_unbalanced` raise one alert per content id, skip
 contents without a mirror, and `mirror_not_in_sync` is skipped for a content that
 already has a `segment_down` alert. Pending `for` timers are not kept across
-restarts. Notifications
-(webhook/email) are not implemented yet.
+restarts.
+
+#### Alert notifications
+
+Command Center can send alert events to webhooks and by email. An event is sent when
+an alert fires, when it rises from warning to critical, and when it resolves.
+
+```yaml
+alerts:
+  state_file: /var/lib/cloudberry-command-center/alerts_state.json
+  notifications:
+    ui_base_url: "https://cc.example.com"  # optional; used for links to the Alerts page
+    group_wait: 30s                        # events of one channel are collected this long
+    repeat_interval: 4h                    # reminder for unacknowledged critical alerts; 0 = off
+    include_query_text: false              # true adds the SQL text, which may hold business data
+    channels:
+      - name: oncall
+        type: webhook
+        min_severity: warning              # warning (default) or critical
+        rules: []                          # rule IDs; empty means all rules
+        send_resolved: true                # default true
+        url_env: CC_ALERT_WEBHOOK_URL
+        token_env: CC_ALERT_WEBHOOK_TOKEN  # optional; sent as "Authorization: Bearer <token>"
+        timeout: 10s                       # default 10s for webhook, 30s for email
+      - name: dba-mail
+        type: email
+        min_severity: critical
+        smtp_addr: "smtp.example.com:587"
+        tls: starttls                      # starttls (default), tls, or none
+        username_env: CC_SMTP_USER         # optional; set both or neither
+        password_env: CC_SMTP_PASSWORD
+        from: "cc@example.com"
+        to: ["dba@example.com"]
+```
+
+**Secrets.** The webhook URL, the token and the SMTP credentials are read only from
+the environment variables named by the `*_env` settings. The coordinator does not
+start when a named variable is missing. With `tls: none` credentials are not allowed,
+and with `tls: starttls` delivery fails when the server does not offer STARTTLS.
+
+**Email server.** Command Center is only an SMTP client. You do not need to set up a
+mail server for it: use your company's mail server or relay, or the SMTP service of
+your mail provider. It does not deliver directly to the recipients' mail servers. If
+no SMTP service is available, use a webhook channel.
+
+The port usually decides the `tls` setting:
+
+| Server | `smtp_addr` | `tls` | Credentials |
+|---|---|---|---|
+| Mail provider or relay with STARTTLS | `smtp.example.com:587` | `starttls` | usually required |
+| Mail provider or relay with implicit TLS | `smtp.example.com:465` | `tls` | usually required |
+| Internal relay that accepts the coordinator host | `relay.example.com:25` | `none` | not allowed |
+
+For example, for a server with implicit TLS:
+
+```yaml
+      - name: dba-mail
+        type: email
+        smtp_addr: "smtp.example.com:465"
+        tls: tls
+        username_env: CC_SMTP_USER
+        password_env: CC_SMTP_PASSWORD
+        from: "cc@example.com"
+        to: ["dba@example.com", "oncall@example.com"]
+```
+
+Set the variables in the environment of the Command Center process, for example from
+a file that only its user can read:
+
+```bash
+# smtp.env, mode 0600:
+#   CC_SMTP_USER='cc@example.com'
+#   CC_SMTP_PASSWORD='...'
+set -a; . /path/to/smtp.env; set +a
+./cloudberry-command-center
+```
+
+- Many providers need an app password or authorization code instead of the login
+  password.
+- `from` must be an address that the server lets this account send from.
+- The server's certificate must be valid for the host in `smtp_addr` and trusted by
+  the coordinator host.
+- The coordinator host must be able to reach the server. Many networks block outgoing
+  port 25; use 587 or 465 there.
+
+After a restart, send a test message from the Alerts page. It is successful when the
+server accepts the message; if nothing arrives, check the spam folder and the mail
+server's log.
+
+**Delivery.** Events are saved in `alerts.state_file` together with the alert, so
+they survive a restart. Without `state_file` they are kept in memory only, and a
+warning is logged at startup. Delivery is at least once: a receiver may see the same
+event again and should drop an `eventId` it already knows.
+
+- The first critical event is sent at once. Other events wait up to `group_wait` and
+  are sent together, at most 100 per message.
+- A failed delivery is retried after 10 seconds, 30 seconds, 1 minute, 5 minutes, and
+  then every 15 minutes, for up to 24 hours. A new critical event shortens the wait
+  to 10 seconds.
+- HTTP 4xx responses, except 408 and 429, are not retried. Neither are SMTP 5xx
+  replies to the sender, recipients or message. Redirects are not followed.
+- An email is sent when the server accepts at least one recipient. Refused
+  recipients are reported in the channel status and are not retried.
+- Each channel holds up to 1000 waiting events. When it is full, the oldest resolved
+  events are dropped first, then the oldest warnings.
+- A new channel gets no events for alerts that were already active, except when such
+  an alert later becomes critical. The same is true after upgrading from a version
+  without notifications.
+
+The Alerts page shows the last success, the last error and the number of waiting
+events for each channel. Admins can send a test message from there.
+
+**Webhook format.** The body is JSON. To post to a chat tool that needs its own
+format, put a small adapter in between.
+
+```json
+{
+  "version": 1,
+  "clusterId": "prod",
+  "events": [{
+    "eventId": "alert-000123-lx2k9f3a:fired:1",
+    "type": "fired",
+    "alert": {
+      "id": "alert-000123", "ruleId": "host_cpu_high", "severity": "critical",
+      "title": "Host sdw3 CPU 97.0%", "detail": "threshold 90.00%", "target": "host=sdw3",
+      "value": 97, "threshold": 90, "unit": "percent", "firedAt": "2026-12-22T08:00:00Z"
+    },
+    "url": "https://cc.example.com/alerts"
+  }]
+}
+```
+
+`type` is `fired`, `escalated`, `resolved`, or `test`. A reminder is a `fired` event
+with `"repeat": true` and a new `eventId`. Resolved events have `resolvedAt`.
 
 ### SQL Editor
 

@@ -326,6 +326,7 @@ func TestLister_List_Positive(t *testing.T) {
 		assert.NoError(t, err)
 
 		actual, err := sut.List(context.Background())
+		takeListedAt(t, actual)
 
 		assert.NoError(t, err)
 		assert.Empty(t, actual)
@@ -373,6 +374,7 @@ func TestLister_List_Positive(t *testing.T) {
 		assert.NoError(t, err)
 
 		actual, err := sut.List(context.Background())
+		takeListedAt(t, actual)
 
 		assert.NoError(t, err)
 		assert.Empty(t, actual)
@@ -420,6 +422,7 @@ func TestLister_List_Positive(t *testing.T) {
 		assert.NoError(t, err)
 
 		actual, err := sut.List(context.Background())
+		takeListedAt(t, actual)
 
 		assert.NoError(t, err)
 		assert.ElementsMatch(
@@ -500,6 +503,7 @@ func TestLister_List_Positive(t *testing.T) {
 		assert.NoError(t, err)
 
 		actual, err := sut.List(context.Background())
+		takeListedAt(t, actual)
 
 		assert.NoError(t, err)
 		assert.ElementsMatch(
@@ -617,6 +621,7 @@ func TestLister_List_Positive(t *testing.T) {
 		assertBackgroundOperationCompleted(t, locksCollected, 10*time.Second, "locks collection operation timed out")
 
 		actual, err := sut.List(context.Background())
+		takeListedAt(t, actual)
 
 		assert.NoError(t, err)
 		assert.ElementsMatch(
@@ -736,6 +741,7 @@ func TestLister_List_Positive(t *testing.T) {
 		assertBackgroundOperationCompleted(t, locksCollected, 10*time.Second, "locks collection operation timed out")
 
 		actual, err := sut.List(context.Background())
+		takeListedAt(t, actual)
 
 		assert.NoError(t, err)
 		assert.Equal(
@@ -777,6 +783,7 @@ func TestLister_List_Negative(t *testing.T) {
 		)
 
 		actual, err := sut.List(context.Background())
+		takeListedAt(t, actual)
 
 		assert.EqualError(t, err, "background collection was not started")
 		assert.Nil(t, actual)
@@ -853,6 +860,7 @@ func TestLister_List_Negative(t *testing.T) {
 		assertBackgroundOperationCompleted(t, sessionsCollected, 10*time.Second, "background collection operation timed out")
 
 		actual, err := sut.List(context.Background())
+		takeListedAt(t, actual)
 
 		assert.EqualError(t, err, "error reading sessions: cached value is stale")
 		assert.Nil(t, actual)
@@ -1180,5 +1188,15 @@ func assertBackgroundOperationCompleted(t *testing.T, c chan struct{}, timeout t
 		return
 	case <-time.After(timeout):
 		t.Errorf(format, args...)
+	}
+}
+
+// takeListedAt checks that every row says when it was listed, and clears the
+// time so that the rows can be compared.
+func takeListedAt(t *testing.T, activities []*gp.GpStatActivity) {
+	t.Helper()
+	for _, activity := range activities {
+		assert.False(t, activity.ListedAt.IsZero())
+		activity.ListedAt = time.Time{}
 	}
 }

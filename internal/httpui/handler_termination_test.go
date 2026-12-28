@@ -28,6 +28,7 @@ import (
 	"github.com/apache/cloudberry-command-center/internal/coordinator"
 	"github.com/apache/cloudberry-command-center/internal/gp"
 	ygrpc "github.com/apache/cloudberry-command-center/internal/grpc"
+	"github.com/apache/cloudberry-command-center/internal/storage"
 	"github.com/stretchr/testify/require"
 	"go.uber.org/zap"
 )
@@ -51,7 +52,11 @@ func TestSingleTerminationMissingSessionReturns404(t *testing.T) {
 	s, mux := newTestMux()
 	s.actionServer = &ygrpc.ActionsServer{
 		Logger: zap.NewNop().Sugar(), Timeout: time.Second,
-		CancelBackend: func(_ context.Context, ssid int, _ bool) error {
+		BackgroundStorage: &coordinator.BackgroundStorage{RQStorage: storage.NewRunningQueriesStorage()},
+		SessionBackend: func(_ context.Context, ssid int) (gp.SessionBackend, error) {
+			return gp.SessionBackend{}, fmt.Errorf("%w: %d", gp.ErrSessionNotFound, ssid)
+		},
+		TerminateBackend: func(_ context.Context, ssid int, _ string) error {
 			return fmt.Errorf("%w: %d", gp.ErrSessionNotFound, ssid)
 		},
 	}
@@ -66,4 +71,25 @@ func TestSingleTerminationMissingSessionReturns404(t *testing.T) {
 		require.Equal(t, http.StatusNotFound, w.Code, path)
 		require.Contains(t, w.Body.String(), "session not found", path)
 	}
+}
+
+func TestTerminateQueryNotRunningReturns409(t *testing.T) {
+	s, mux := newTestMux()
+	s.actionServer = &ygrpc.ActionsServer{
+		Logger: zap.NewNop().Sugar(), Timeout: time.Second,
+		BackgroundStorage: &coordinator.BackgroundStorage{RQStorage: storage.NewRunningQueriesStorage()},
+		SessionBackend: func(context.Context, int) (gp.SessionBackend, error) {
+			return gp.SessionBackend{Pid: 100}, nil
+		},
+		CancelBackend: func(context.Context, int, gp.SessionBackend, string) error {
+			t.Error("no signal may be sent")
+			return nil
+		},
+	}
+	r := httptest.NewRequest(http.MethodPost, "/api/action/terminate-query", strings.NewReader(`{"ssid": 42, "ccnt": 7}`))
+	r.Header.Set("Content-Type", "application/json")
+	w := httptest.NewRecorder()
+	mux.ServeHTTP(w, r)
+	require.Equal(t, http.StatusConflict, w.Code)
+	require.Contains(t, w.Body.String(), "query 42/7 has already ended or changed")
 }

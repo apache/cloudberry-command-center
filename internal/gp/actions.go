@@ -20,21 +20,42 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"time"
 )
 
 const (
-	cancelQuery = `
+	// A session can own more backends than its query dispatcher, for example
+	// a reader gang on the coordinator. The dispatcher is always the oldest.
+	sessionBackendQuery = `
 	SELECT
-		pg_cancel_backend(pid, 'cancelled by admin from console') as "Result"
+		pid AS "Pid",
+		query_start AS "QueryStart"
 	FROM
-    	pg_stat_activity
+		pg_stat_activity
 	WHERE
 		sess_id = :ssid
+	ORDER BY
+		backend_start
+	LIMIT 1
+	`
+
+	// query_start and state are NULL when the agent's role may not see the
+	// session's activity, so both conditions accept NULL.
+	cancelQuery = `
+	SELECT
+		pg_cancel_backend(pid, CAST(:message AS text)) as "Result"
+	FROM
+		pg_stat_activity
+	WHERE
+		sess_id = :ssid
+		AND pid = :pid
+		AND query_start IS NOT DISTINCT FROM CAST(:query_start AS timestamptz)
+		AND (state IS NULL OR state NOT LIKE 'idle%')
 	`
 
 	killQuery = `
 	SELECT
-    	pg_terminate_backend(pid, 'cancelled by admin from console') as "Result"
+    	pg_terminate_backend(pid, CAST(:message AS text)) as "Result"
 	FROM
     	pg_stat_activity
 	WHERE
@@ -51,7 +72,20 @@ const (
 	`
 )
 
-var ErrSessionNotFound = errors.New("session not found")
+var (
+	ErrSessionNotFound = errors.New("session not found")
+
+	// ErrQueryChanged means the session no longer runs the statement that
+	// was seen by GetSessionBackend, so no signal was sent.
+	ErrQueryChanged = errors.New("query has ended or changed")
+)
+
+// SessionBackend identifies the statement a session was running when
+// GetSessionBackend read it.
+type SessionBackend struct {
+	Pid        int        `db:"Pid"`
+	QueryStart *time.Time `db:"QueryStart"`
+}
 
 type cancelResult struct {
 	Result bool `db:"Result"`
@@ -63,29 +97,70 @@ type cancelResultRows interface {
 	Err() error
 }
 
-func CancelQuery(ctx context.Context, ssid int, kill bool) error {
+// GetSessionBackend reads the session's dispatcher process and the start time
+// of its current statement straight from the database. The cached session list
+// is not used: it can be older than session_refresh_interval.
+func GetSessionBackend(ctx context.Context, ssid int) (SessionBackend, error) {
+	var backend SessionBackend
+	if db == nil {
+		return backend, fmt.Errorf("fail to connecto to database - not initialized")
+	}
+	rows, err := db.NamedExecQuery(ctx, sessionBackendQuery, map[string]interface{}{"ssid": ssid})
+	if err != nil {
+		return backend, err
+	}
+	defer func() { _ = rows.Close() }()
+	if !rows.Next() {
+		if err := rows.Err(); err != nil {
+			return backend, err
+		}
+		return backend, fmt.Errorf("%w: %d", ErrSessionNotFound, ssid)
+	}
+	if err := rows.StructScan(&backend); err != nil {
+		return backend, err
+	}
+	return backend, nil
+}
+
+// CancelQuery cancels the statement described by backend. It returns
+// ErrQueryChanged, without sending a signal, when the session has finished
+// that statement or started another one. message is shown to the session's
+// client; see SignalMessage.
+func CancelQuery(ctx context.Context, ssid int, backend SessionBackend, message string) error {
+	return signalBackends(ctx, cancelQuery, map[string]interface{}{
+		"ssid":        ssid,
+		"pid":         backend.Pid,
+		"query_start": backend.QueryStart,
+		"message":     message,
+	}, ErrQueryChanged, fmt.Errorf("try to cancel queries for session %d but failed", ssid))
+}
+
+// TerminateSession terminates every backend of the session, whatever it runs.
+// message is shown to the session's client; see SignalMessage.
+func TerminateSession(ctx context.Context, ssid int, message string) error {
+	return signalBackends(ctx, killQuery, map[string]interface{}{"ssid": ssid, "message": message},
+		fmt.Errorf("%w: %d", ErrSessionNotFound, ssid),
+		fmt.Errorf("fail to terminate session %d after waiting 30 seconds", ssid))
+}
+
+// signalBackends runs a query that signals backends. It returns errMissing when
+// no backend matched and errRejected when a signal was not delivered.
+func signalBackends(ctx context.Context, query string, params map[string]interface{}, errMissing, errRejected error) error {
 	if db == nil {
 		return fmt.Errorf("fail to connecto to database - not initialized")
 	}
-	params := map[string]interface{}{
-		"ssid": ssid,
-	}
-	q := cancelQuery
-	if kill {
-		q = killQuery
-	}
-	rows, err := db.NamedExecQuery(ctx, q, params)
+	rows, err := db.NamedExecQuery(ctx, query, params)
 	if err != nil {
 		return err
 	}
-	if err := readCancelResults(rows, ssid, kill); err != nil {
+	if err := readCancelResults(rows, errMissing, errRejected); err != nil {
 		_ = rows.Close()
 		return err
 	}
 	return rows.Close()
 }
 
-func readCancelResults(rows cancelResultRows, ssid int, kill bool) error {
+func readCancelResults(rows cancelResultRows, errMissing, errRejected error) error {
 	found := false
 	for rows.Next() {
 		var result cancelResult
@@ -94,17 +169,14 @@ func readCancelResults(rows cancelResultRows, ssid int, kill bool) error {
 		}
 		found = true
 		if !result.Result {
-			if kill {
-				return fmt.Errorf("fail to terminate session %d after waiting 30 seconds", ssid)
-			}
-			return fmt.Errorf("try to cancel queries for session %d but failed", ssid)
+			return errRejected
 		}
 	}
 	if err := rows.Err(); err != nil {
 		return err
 	}
 	if !found {
-		return fmt.Errorf("%w: %d", ErrSessionNotFound, ssid)
+		return errMissing
 	}
 	return nil
 }

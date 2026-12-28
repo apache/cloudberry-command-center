@@ -51,6 +51,8 @@ export interface SessionInfo {
   rsgId: number;
   rsgName: string;
   rsgQueueDuration: string;
+  /** Seconds waiting for a resource group or queue; null when not queued. */
+  queuedSeconds: number | null;
   blockedBySessId: number;
   waitMode: string;
   lockedItem: string;
@@ -128,6 +130,10 @@ export interface QueryInfo {
   state: string;
   waitEventType: string;
   waitEvent: string;
+  /** Seconds waiting for a resource group or queue; null when not queued. */
+  queuedSeconds?: number | null;
+  /** Work files of the running query; only in the running-queries list. */
+  spillBytes?: number;
   runningQueryLevel: number;
   runningQuerySlices: number;
   runningQueryError: string;
@@ -965,6 +971,8 @@ export interface DatabaseExtensionsInfo {
 export interface ExtensionsResponse {
   databases: DatabaseExtensionsInfo[];
   available: PgAvailableExtensionInfo[];
+  /** When the server read the lists from the databases. */
+  readAt: string;
   availableError?: string;
 }
 
@@ -975,6 +983,17 @@ export interface DatabasesResponse {
 export interface TerminateResponse {
   statusCode: string;
   statusText: string;
+}
+
+export interface CancelQueryResult {
+  ssid: number;
+  ccnt: number;
+  status: "cancelled" | "changed" | "not_found" | "failed";
+  message?: string;
+}
+
+export interface CancelQueriesResponse {
+  results: CancelQueryResult[];
 }
 
 export interface TerminateResponses {

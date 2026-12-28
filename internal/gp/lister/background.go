@@ -66,6 +66,8 @@ type Background[T any] struct {
 	cacheMX  *sync.Mutex
 	cache    []T
 	cachedAt time.Time
+	// startedAt is when the query that filled the cache was sent.
+	startedAt time.Time
 }
 
 // NewBackground constructs a Background[T] with the required dependencies and
@@ -86,20 +88,27 @@ func NewBackground[T any](log Log, db DB, query string, collectHandler, staleHan
 // ReadStale returns a copy of the last collected result set.
 // It returns an error when the cached data is older than CacheTTL.
 func (b *Background[T]) ReadStale() ([]T, error) {
+	value, _, err := b.ReadStaleWithTime()
+	return value, err
+}
+
+// ReadStaleWithTime is ReadStale that also returns when the query behind the
+// result was sent. The result knows nothing about what happened after that.
+func (b *Background[T]) ReadStaleWithTime() ([]T, time.Time, error) {
 	b.cacheMX.Lock()
 	defer b.cacheMX.Unlock()
 
 	staleness := time.Since(b.cachedAt)
 	if staleness > b.CacheTTL {
 		b.record(b.staleReadLatencyHandler, OperationFailed, staleness)
-		return nil, fmt.Errorf("cached value is stale")
+		return nil, time.Time{}, fmt.Errorf("cached value is stale")
 	}
 
 	value := make([]T, len(b.cache))
 	copy(value, b.cache)
 
 	b.record(b.staleReadLatencyHandler, OperationSucceeded, staleness)
-	return value, nil
+	return value, b.startedAt, nil
 }
 
 // CollectOnce executes the query once under a fresh timeout-derived context
@@ -119,6 +128,7 @@ func (b *Background[T]) CollectOnce(ctx context.Context) error {
 	b.cacheMX.Lock()
 	b.cache = result
 	b.cachedAt = time.Now()
+	b.startedAt = startedAt
 	b.cacheMX.Unlock()
 
 	b.record(b.collectionLatencyHandler, OperationSucceeded, time.Since(startedAt))

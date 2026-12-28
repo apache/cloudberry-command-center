@@ -640,3 +640,23 @@ func TestConvertQueryInfoCarriesPlanJSON(t *testing.T) {
 	assert.Equal(t, "", empty["planJson"])
 	assert.Equal(t, "", empty["analyzeJson"])
 }
+
+func TestConvertSessionState_QueuedSeconds(t *testing.T) {
+	zero := 0.0
+	for _, tc := range []struct {
+		name    string
+		seconds *float64
+		want    string
+	}{
+		{name: "not queued", want: `"queuedSeconds":null`},
+		{name: "just queued", seconds: &zero, want: `"queuedSeconds":0`},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			data, err := json.Marshal(convertSessionState(&pbc.SessionState{
+				SessionInfo: &pbc.SessionInfo{QueuedSeconds: tc.seconds},
+			}))
+			require.NoError(t, err)
+			assert.Contains(t, string(data), tc.want)
+		})
+	}
+}

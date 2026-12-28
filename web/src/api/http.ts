@@ -56,7 +56,8 @@ async function readBody(resp: Response): Promise<unknown> {
   return JSON.parse(text) as unknown;
 }
 
-export async function request<T>(url: string, init?: RequestInit): Promise<T> {
+/** Fetch, and turn an error response into an ApiError with the server's message. */
+export async function fetchOk(url: string, init?: RequestInit): Promise<Response> {
   const resp = await fetch(url, init);
   if (!resp.ok) {
     if (resp.status === 401 && !url.startsWith("/api/auth/")) {
@@ -71,7 +72,11 @@ export async function request<T>(url: string, init?: RequestInit): Promise<T> {
     }
     throw new ApiError(resp.status, msg);
   }
-  return (await readBody(resp)) as T;
+  return resp;
+}
+
+export async function request<T>(url: string, init?: RequestInit): Promise<T> {
+  return (await readBody(await fetchOk(url, init))) as T;
 }
 
 export function get<T>(url: string, options: RequestOptions = {}): Promise<T> {
