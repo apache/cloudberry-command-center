@@ -25,6 +25,7 @@ import (
 	"os/signal"
 	"path/filepath"
 	"sync"
+	"sync/atomic"
 	"syscall"
 	"time"
 
@@ -38,6 +39,7 @@ import (
 	"github.com/apache/cloudberry-command-center/internal/alerts"
 	"github.com/apache/cloudberry-command-center/internal/audit"
 	authn "github.com/apache/cloudberry-command-center/internal/auth"
+	"github.com/apache/cloudberry-command-center/internal/backup"
 	"github.com/apache/cloudberry-command-center/internal/baseapp"
 	"github.com/apache/cloudberry-command-center/internal/config"
 	"github.com/apache/cloudberry-command-center/internal/coordinator"
@@ -50,6 +52,7 @@ import (
 	"github.com/apache/cloudberry-command-center/internal/httpui"
 	"github.com/apache/cloudberry-command-center/internal/metrics"
 	"github.com/apache/cloudberry-command-center/internal/metricshistory"
+	"github.com/apache/cloudberry-command-center/internal/operations"
 	"github.com/apache/cloudberry-command-center/internal/queryhistory"
 	"github.com/apache/cloudberry-command-center/internal/recommendations"
 	"github.com/apache/cloudberry-command-center/internal/sqleditor"
@@ -78,7 +81,9 @@ type AgentApp struct {
 	alertService         *alerts.Service
 	sqlEditorService     *sqleditor.Service
 	workloadRuleService  *workload.RuleService
-	filelock             *flock.Flock
+	// backups is set when the UI starts.
+	backups  atomic.Pointer[backup.Service]
+	filelock *flock.Flock
 }
 
 type keepAliveCheck struct {
@@ -481,6 +486,13 @@ func (app *AgentApp) RunUIHandler() error {
 	uiServer.SetWorkloadRuleService(app.workloadRuleService)
 	uiServer.SetSettingsConfig(app.Config)
 	uiAddr := fmt.Sprintf("[::1]:%d", app.Config.UIPort)
+	operationsService := operations.NewService(app.Config.ClusterOperations, app.Config.CoordinatorConnection, app.L(), app.auditLog().Append)
+	backupService := backup.NewService(app.L(), operationsService, app.Config.ClusterOperations.StateDir, app.Config.ClusterOperations.Enabled)
+	operationsService.Resume(app.ShutdownContext())
+	uiServer.SetBackups(backupService)
+	app.backups.Store(backupService)
+	go backupService.Run(app.ShutdownContext())
+	uiServer.SetOperations(operationsService)
 	app.uiHttp = httpui.NewHTTPServer(uiAddr, uiServer)
 	if app.Config.UITLS.Enabled {
 		tlsConfig, err := config.LoadUIServerTLS(app.Config.UITLS)

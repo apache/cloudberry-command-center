@@ -64,6 +64,11 @@ type AlertsConfig struct {
 	HostDiskCritical AlertRuleConfig `config:"host_disk_critical" yaml:"host_disk_critical" json:"hostDiskCritical"`
 	// CoordinatorUnreachable fires when a separate SELECT 1 gets no answer.
 	CoordinatorUnreachable AlertRuleConfig `config:"coordinator_unreachable" yaml:"coordinator_unreachable" json:"coordinatorUnreachable"`
+	// BackupFailed, BackupMissed and BackupOverdue watch the history of gpbackup
+	// and the backup schedules. The threshold of BackupOverdue is in days.
+	BackupFailed  AlertRuleConfig `config:"backup_failed" yaml:"backup_failed" json:"backupFailed"`
+	BackupMissed  AlertRuleConfig `config:"backup_missed" yaml:"backup_missed" json:"backupMissed"`
+	BackupOverdue AlertRuleConfig `config:"backup_overdue" yaml:"backup_overdue" json:"backupOverdue"`
 	// Notifications delivers alert events by webhook and email.
 	Notifications NotificationsConfig `config:"notifications" yaml:"notifications" json:"notifications"`
 }
@@ -90,6 +95,9 @@ func DefaultAlertsConfig() AlertsConfig {
 		HostDiskHigh:           AlertRuleConfig{Enabled: true, Severity: "warning", Threshold: 85, For: 5 * time.Minute},
 		HostDiskCritical:       AlertRuleConfig{Enabled: true, Severity: "critical", Threshold: 95, For: time.Minute},
 		CoordinatorUnreachable: AlertRuleConfig{Enabled: true, Severity: "critical", For: 30 * time.Second},
+		BackupFailed:           AlertRuleConfig{Enabled: true, Severity: "critical"},
+		BackupMissed:           AlertRuleConfig{Enabled: true, Severity: "warning"},
+		BackupOverdue:          AlertRuleConfig{Enabled: true, Severity: "warning", Threshold: 7},
 		Notifications:          DefaultNotificationsConfig(),
 	}
 }
@@ -113,6 +121,9 @@ func (cfg AlertsConfig) RulesByID() map[string]AlertRuleConfig {
 		"host_disk_critical":      cfg.HostDiskCritical,
 		"data_collection_error":   cfg.DataCollectionError,
 		"coordinator_unreachable": cfg.CoordinatorUnreachable,
+		"backup_failed":           cfg.BackupFailed,
+		"backup_missed":           cfg.BackupMissed,
+		"backup_overdue":          cfg.BackupOverdue,
 	}
 }
 

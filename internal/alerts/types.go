@@ -36,7 +36,9 @@ type Snapshot struct {
 	// Connections is nil when it was not read.
 	Connections *ConnectionSample
 	// Disks holds the filesystems of the hosts that reported recently.
-	Disks      []DiskSample
+	Disks []DiskSample
+	// Backups holds the state of each backup schedule and each database.
+	Backups    []BackupSample
 	DataErrors []DataError
 	// CoordinatorError says why the coordinator did not answer the probe. It is
 	// empty when it answered or was not probed.
@@ -58,6 +60,25 @@ func (s Snapshot) RuleSuppressed(ruleID string) bool {
 		}
 	}
 	return false
+}
+
+// BackupSample is the state of the backups of one schedule or, when Schedule is
+// empty, of one database.
+type BackupSample struct {
+	ScheduleID string
+	Schedule   string
+	Database   string
+	// Failed says why the latest backup failed; it is empty when it did not.
+	Failed string
+	// Missed says why the latest planned backup did not start. Only a schedule
+	// has it.
+	Missed string
+	// Since is the time of the last successful backup, or when the first one
+	// was asked for. It is nil when nobody backs up the database, and for a
+	// schedule.
+	Since *time.Time
+	// Never is set when there is no successful backup at all.
+	Never bool
 }
 
 type SegmentSample struct {

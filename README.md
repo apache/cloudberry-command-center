@@ -189,15 +189,51 @@ auth:
   session_ttl: 12h
   admin_roles: [gpadmin]
   operator_roles: [cc_operator]
+  default_role: basic   # basic | self
+  basic_roles: []       # only used with default_role: self
   audit_log_file: /opt/cc/audit.log
   audit_log_limit: 1000
 ```
 
 Role mapping:
 
-- **basic** — read-only monitoring APIs.
+- **self** — only the user's own queries, sessions and history, and cancelling the user's own queries.
+- **basic** — read-only monitoring of the whole cluster, with the SQL text of every user, and cancelling the user's own queries.
 - **operator** — basic plus management actions (terminate session/query, move query to resource group).
 - **admin** — operator plus the Audit Log view. Superusers and members of `admin_roles` are admins.
+
+#### Users who must not see each other's SQL
+
+By default every database role that can log in gets `basic`, and so sees the SQL
+text of all users, which can contain personal data or secrets. We recommend
+`default_role: self` where users should not see each other's SQL:
+
+```yaml
+auth:
+  default_role: self
+  basic_roles: [cc_viewers]   # members still get basic
+```
+
+- The server applies the limit; the UI only hides what would be denied. An object of
+  another user gives the same 404 as a missing one, and the user name has to match
+  exactly. A blocked query says only that another session blocks it.
+- `self` cannot use the cluster pages, alerts, settings, the SQL editor
+  (`sql_editor.allowed_roles` cannot change that), the CSV service or session
+  termination.
+- The owner of a live session is the user who logged in to it. The owner of an archived
+  query is the user recorded with it. When an administrator runs a query under
+  `SET SESSION AUTHORIZATION bob`, the archived query is one of bob's.
+  The archive knows only the name: a new role with the name of a dropped one sees its history.
+- `self` sees only archived queries with the configured `cluster_id`. Give each cluster that
+  writes to the same ClickHouse database its own `cluster_id`. After a change of
+  `cluster_id`, `self` no longer sees the older queries; the other roles still do.
+- A new session shows up for `self` after the next read of `pg_stat_activity`.
+- `default_role: self` needs `auth.enabled: true`; Command Center does not start
+  otherwise.
+- The limit is only for the Web UI, its JSON API and the CSV service. The gRPC API uses
+  mTLS between services and knows no end user, so anyone who can call it sees and
+  cancels everything. The metrics and pprof address
+  (`app.instrumentation.addr`) has no login either. Do not open these ports to users.
 
 Management actions and login/logout are written to the Audit Log page with user,
 role, target, outcome, HTTP status and client IP. When `session_secret` is empty,
@@ -243,7 +279,7 @@ with `~/.pgpass` and `coordinator_connection.password`.
 
 The **Admin → Users & Roles** page lists non-system database roles and the UI
 permission each role would receive: superuser and `admin_roles` members are Admin,
-`operator_roles` members are Operator, and all other login roles are Basic. It
+`operator_roles` members are Operator, and all other login roles get `default_role`. It
 uses PostgreSQL role membership (`pg_has_role`) and is read-only; manage role
 membership in the database or change the configured role lists and restart.
 
@@ -290,7 +326,8 @@ Certificates are loaded at startup; rotate them by replacing the files and
 restarting the processes. `grpc_listen_address` restricts the gRPC listener to
 a specific interface, for example `127.0.0.1` or `::1`.
 
-gRPC authentication is transport-level mTLS, not per-user RBAC.
+gRPC authentication is transport-level mTLS, not per-user RBAC: the UI roles, `self`
+included, do not limit a gRPC client.
 
 ### CSV API authentication and TLS
 
@@ -299,6 +336,7 @@ The CSV listener is loopback-only by default (`csv_listen_address: "::1"`). When
 UI. Log in through `POST /api/auth/login` with a database role and reuse the
 `cc_session` cookie, or send the token as `Authorization: Bearer <token>`. A
 `basic` (read-only) role is enough because every CSV endpoint is a read-only GET.
+The `self` role gets HTTP 403: CSV endpoints return data of all users.
 
 ```yaml
 csv_listen_address: 0.0.0.0   # default "::1"; expose only when needed
@@ -366,6 +404,8 @@ alerts:
     threshold: 50       # percent of transaction ID (XID or MXID) wraparound limit
   replication_lag:
     threshold: 60       # seconds
+  backup_overdue:
+    threshold: 7        # days without a successful backup
 ```
 
 Every built-in rule accepts `enabled`, `severity` (`warning` or `critical`),
@@ -374,7 +414,8 @@ Rule IDs are `coordinator_unreachable`, `segment_down`, `mirror_not_in_sync`, `x
 `replication_lag`, `cluster_unbalanced`, `query_long_running`, `query_spill_large`,
 `blocked_session`, `host_cpu_high`, `host_memory_high`,
 `host_disk_high`, `host_disk_critical`, `connections_high`,
-`query_queued_long`, and `data_collection_error`. Defaults:
+`query_queued_long`, `backup_failed`, `backup_missed`, `backup_overdue`, and
+`data_collection_error`. Defaults:
 segment/mirror/unbalance rules are critical or warning without a numeric
 threshold; query long-running 3600s, spill 10 GiB, blocked 300s, transaction ID
 (XID or MXID) age 50% of the wraparound limit, replication lag 60s, host CPU/memory
@@ -411,6 +452,14 @@ a restart resolves its alerts.
 `query_queued_long` (warning) covers queries that wait for a resource group or a
 resource queue. The wait is counted from the start of the query, and queries of
 superusers are included.
+
+`backup_failed` (critical), `backup_missed` and `backup_overdue` (warning) watch the
+[backups](#backups). `backup_failed` looks at the latest backup of each schedule, and at
+the latest backup of each database that ran outside a schedule in the last 7 days.
+`backup_missed` fires when a planned backup could not start in time. `backup_overdue`
+only checks databases that have a schedule or had a successful backup before. If a
+database ever had a backup of the whole database, only such backups count. Backups
+without data never count.
 
 If one alert data source fails (for example the XID or replication query), the
 remaining sources are still evaluated, the existing alerts for the unavailable
@@ -585,6 +634,81 @@ as `sql.read` or `sql.write`. Multiple statements in one request are rejected.
 viewer as query details. Query history is per authenticated user and persisted when
 `history_file` is set; CSV export is generated in the browser. Per-user query history
 is not a replacement for database logging or the admin Audit Log.
+
+### Cluster operations
+
+Admins can run some utilities of the cluster from the UI. This is off by default. While it is
+off, the pages still show the state and what an operation would do.
+
+```yaml
+cluster_operations:
+  enabled: false       # needs auth.enabled: true
+  state_dir: /var/lib/cloudberry-command-center/operations   # absolute path, required to run
+```
+
+Command Center must run on the host of the active coordinator, as the user who owns the
+database (usually `gpadmin`), and that user needs the same SSH access to the other hosts as on
+the command line.
+
+- **Preview.** You see what will change, the exact commands, and the reasons that keep it from
+  starting. When the cluster changes before you start, you get a new preview instead.
+- **One at a time.** Operations that change the segments or the standby exclude each other.
+  Backup and restore exclude each other too, but they do not block a recovery. A utility that
+  somebody started by hand on the coordinator host counts as well.
+- **Restart.** A running utility goes on when Command Center restarts, and the page finds it
+  again. With systemd this needs `KillMode=process` in the unit;
+  without it the UI refuses to start an operation.
+- **Result.** An operation succeeded only when the utility ended without an error and a check of
+  the cluster confirms it. When nobody can tell, the result is "unknown".
+- **Records.** The state and the output of the last 100 operations are in `state_dir` (mode 0600,
+  passwords and keys removed). Every start, end and cancel is in the Audit Log.
+
+### Backups
+
+**Operations → Backups** shows the history of `gpbackup`, and admins can back up, restore and
+plan backups there. It needs [cluster operations](#cluster-operations) and, on every host,
+[Apache Cloudberry Backup](https://github.com/apache/cloudberry-backup) with `gpbackup`,
+`gprestore` and `gpbackman`. The page says which of them are missing on the coordinator. While
+operations are off, the history and all previews still work.
+
+- **Backup.** Full or incremental, of a whole database, some schemas or some tables. An incremental
+  backup needs an earlier one with leaf partition data and the same database, schemas, place,
+  compression and number of segments; the preview names it. Incremental backups of single tables are
+  not offered.
+- **Storage.** A directory with the same path on every host, or a storage plugin. For a plugin you
+  give the path of its configuration file on the coordinator. The file must belong to the user of
+  Command Center or to root, and nobody else may write to it or replace it. Command Center reads only the name of
+  the plugin from it and never shows, copies or asks for credentials.
+- **Restore.** Into a new database by default. A database that exists needs its name typed. There you
+  either create the objects, and none of them may exist, or empty the tables and load the rows of
+  the backup. Before the start, Command Center checks that every file is there, on the coordinator
+  and on the segments, for the backup and all backups that it is built on. This needs a superuser or
+  `pg_read_server_files`, and it is not possible for files of a plugin. A backup of a cluster with
+  another number of segments is restored with `--resize-cluster`.
+  `gprestore` reads the files of a segment on the host where its primary runs. After a failover, rebalance
+  the cluster before you restore. A backup that was taken while segments ran on the hosts of their
+  mirrors has files there; the preview of such a backup says so. Storage that all hosts share avoids this.
+  Take a new backup after `gpexpand` has redistributed all tables: `gprestore` 2.2.0 cannot create
+  the partitioned tables of a backup that was taken before that, between the two phases.
+- **Schedules.** Daily, weekly or monthly, at a time in the time zone that you choose. When the clocks
+  go forward over that time, the backup runs an hour later that day. A schedule of incremental
+  backups takes a full one when it has none to continue, and every so many days.
+- **Late and missed.** While another backup or restore runs, or Command Center is down, a planned
+  backup waits as long as the schedule allows. After that it is missed: it does not run, and there is an
+  alert. A restart of Command Center never runs a planned backup twice.
+- **Retention.** Off by default. After a successful backup, old backups of that schedule are deleted
+  with `gpbackman`. A full backup goes only together with all incremental ones that need it, when the
+  latest of them is old enough, and a number of full backups of the same database and objects
+  always stays. While a schedule is paused, nothing is deleted. Backups that somebody else
+  made are never deleted, and neither is a chain that somebody else's incremental backup continues.
+  Nothing in directories is deleted while segments run on the hosts of their mirrors. `gpbackman` stops at the
+  first backup whose files it does not find, so Command Center tries such a backup again after all others.
+  The schedule shows what it would delete.
+- **Alerts.** `backup_failed`, `backup_missed` and `backup_overdue`, see [Alerts](#alerts).
+
+The schedules are in `backup-schedules.json` in `cluster_operations.state_dir`. They run on this
+coordinator only; after a failover, copy the file to the new one. Backups with `gpbackup` by hand
+appear in the history too, and a running one blocks the start of another.
 
 ### Resource queues
 
