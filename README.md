@@ -189,15 +189,51 @@ auth:
   session_ttl: 12h
   admin_roles: [gpadmin]
   operator_roles: [cc_operator]
+  default_role: basic   # basic | self
+  basic_roles: []       # only used with default_role: self
   audit_log_file: /opt/cc/audit.log
   audit_log_limit: 1000
 ```
 
 Role mapping:
 
-- **basic** — read-only monitoring APIs.
+- **self** — only the user's own queries, sessions and history, and cancelling the user's own queries.
+- **basic** — read-only monitoring of the whole cluster, with the SQL text of every user, and cancelling the user's own queries.
 - **operator** — basic plus management actions (terminate session/query, move query to resource group).
 - **admin** — operator plus the Audit Log view. Superusers and members of `admin_roles` are admins.
+
+#### Users who must not see each other's SQL
+
+By default every database role that can log in gets `basic`, and so sees the SQL
+text of all users, which can contain personal data or secrets. We recommend
+`default_role: self` where users should not see each other's SQL:
+
+```yaml
+auth:
+  default_role: self
+  basic_roles: [cc_viewers]   # members still get basic
+```
+
+- The server applies the limit; the UI only hides what would be denied. An object of
+  another user gives the same 404 as a missing one, and the user name has to match
+  exactly. A blocked query says only that another session blocks it.
+- `self` cannot use the cluster pages, alerts, settings, the SQL editor
+  (`sql_editor.allowed_roles` cannot change that), the CSV service or session
+  termination.
+- The owner of a live session is the user who logged in to it. The owner of an archived
+  query is the user recorded with it. When an administrator runs a query under
+  `SET SESSION AUTHORIZATION bob`, the archived query is one of bob's.
+  The archive knows only the name: a new role with the name of a dropped one sees its history.
+- `self` sees only archived queries with the configured `cluster_id`. Give each cluster that
+  writes to the same ClickHouse database its own `cluster_id`. After a change of
+  `cluster_id`, `self` no longer sees the older queries; the other roles still do.
+- A new session shows up for `self` after the next read of `pg_stat_activity`.
+- `default_role: self` needs `auth.enabled: true`; Command Center does not start
+  otherwise.
+- The limit is only for the Web UI, its JSON API and the CSV service. The gRPC API uses
+  mTLS between services and knows no end user, so anyone who can call it sees and
+  cancels everything. The metrics and pprof address
+  (`app.instrumentation.addr`) has no login either. Do not open these ports to users.
 
 Management actions and login/logout are written to the Audit Log page with user,
 role, target, outcome, HTTP status and client IP. When `session_secret` is empty,
@@ -243,7 +279,7 @@ with `~/.pgpass` and `coordinator_connection.password`.
 
 The **Admin → Users & Roles** page lists non-system database roles and the UI
 permission each role would receive: superuser and `admin_roles` members are Admin,
-`operator_roles` members are Operator, and all other login roles are Basic. It
+`operator_roles` members are Operator, and all other login roles get `default_role`. It
 uses PostgreSQL role membership (`pg_has_role`) and is read-only; manage role
 membership in the database or change the configured role lists and restart.
 
@@ -290,7 +326,8 @@ Certificates are loaded at startup; rotate them by replacing the files and
 restarting the processes. `grpc_listen_address` restricts the gRPC listener to
 a specific interface, for example `127.0.0.1` or `::1`.
 
-gRPC authentication is transport-level mTLS, not per-user RBAC.
+gRPC authentication is transport-level mTLS, not per-user RBAC: the UI roles, `self`
+included, do not limit a gRPC client.
 
 ### CSV API authentication and TLS
 
@@ -299,6 +336,7 @@ The CSV listener is loopback-only by default (`csv_listen_address: "::1"`). When
 UI. Log in through `POST /api/auth/login` with a database role and reuse the
 `cc_session` cookie, or send the token as `Authorization: Bearer <token>`. A
 `basic` (read-only) role is enough because every CSV endpoint is a read-only GET.
+The `self` role gets HTTP 403: CSV endpoints return data of all users.
 
 ```yaml
 csv_listen_address: 0.0.0.0   # default "::1"; expose only when needed
@@ -647,6 +685,11 @@ conditions, query-tag scope, or editing rules in the UI.
 ### ClickHouse archiving
 
 The coordinator can archive telemetry to ClickHouse in addition to (or alongside) the file writer. Add a `clickhouse` entry to `writers.targets` and the top-level `clickhouse:` block for schema management. The ClickHouse password may be supplied out of the config file via the `CLOUDBERRY_COMMAND_CENTER_CH_PASSWORD` environment variable. See [Historical stats flow](docs/historical-stats-flow.md) for a full example and the schema layout.
+
+With this archive, **Queries → History** searches finished statements by time, user, database,
+SQL text (plain or as a regular expression), application name, status, error text, resource group
+and minimum duration, CPU time or spill. The filters are kept in the URL. The limits are described
+in [docs/API.md](docs/API.md#search-by-pattern-application-and-error).
 
 The binary exposes schema-management subcommands (they exit after running, and are intended for operator scripts/CI):
 

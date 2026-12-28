@@ -69,6 +69,7 @@ Service for querying Apache Cloudberry sessions, queries, and aggregate statisti
 | `page_size` | `int64` | Page size for pagination. |
 | `page_token` | `string` | Token for next page (from previous response). |
 | `show_query_type` | `RunningQueryType` | `RQT_TOP` = top query, `RQT_LAST` = last executed query. |
+| `owner` | `string` | Exact user name. Only that user's data is returned, a user filter is ignored and the blocking session is hidden. Empty means everyone. The client chooses the value, so this is not access control. |
 
 #### GetGPSessionsResponse
 
@@ -87,20 +88,21 @@ Service for querying Apache Cloudberry sessions, queries, and aggregate statisti
 | `page_token` | `string` | Pagination token. |
 | `running_only` | `bool` | Keep only queries that are submitted, started or cancelling. |
 | `running_filter` | `RunningQueryFilter` | Extra conditions, applied before pagination: `activity` (running, queued or blocked), `min_duration_seconds`, `min_spill_bytes`. |
+| `owner` | `string` | As in `GetGPSessionsReq`. |
 
 #### GetGPQueryReq / GetGPQueryResponse
 
-- **GetGPQueryReq**: `query_key` (`QueryKey`) — identifies the query.
+- **GetGPQueryReq**: `query_key` (`QueryKey`) — identifies the query; `owner` — optional, a query of another user then gives an empty response.
 - **GetGPQueryResponse**: `queries_data` (`TotalQueryData`) — `QueryStat` plus `repeated SegmentMetrics`.
 
 #### GetGPSessionReq / GetGPSessionResponse
 
-- **GetGPSessionReq**: `session_key` (`SessionKey`).
+- **GetGPSessionReq**: `session_key` (`SessionKey`); `owner` — optional, a session of another user then gives an empty response.
 - **GetGPSessionResponse**: `sessions_state` (`SessionState`).
 
 #### GetTotalSessionsReq / GetTotalSessionsResponse
 
-- **GetTotalSessionsReq**: empty.
+- **GetTotalSessionsReq**: `owner` — optional, count only sessions of this user.
 - **GetTotalSessionsResponse**: `sessions_stat` — `repeated SessionStat` (each has `state` string and `count` double).
 
 #### GetResourceManagerReq / GetResourceManagerResponse
@@ -296,6 +298,7 @@ Service for terminating sessions/queries and moving a query to a resource group.
 |-------|------|-------------|
 | `query_key` | `QueryKey` | Query to terminate. |
 | `reason`, `requested_by` | `string` | Optional. Why, and who asked. The session's client sees `CC <requested_by>: <reason>`, cut to 127 bytes. |
+| `owner` | `string` | Optional. Cancel only a session of this user, checked in the database; any other session is `NotFound`. |
 
 #### TerminateSessionRequest
 
@@ -353,7 +356,7 @@ Session attributes (aligned with `pg_stat_activity`).
 | `rsgid` | `int64` | Resource group OID. |
 | `rsgname` | `string` | Resource group name. |
 | `rsgqueueduration` | `string` | Time queued, as text. Empty when not queued. `SESSION_FIELD_RSGQUEUEDURATION` sorts by `queued_seconds`. |
-| `blocked_by_sess_id` | `int64` | Session ID blocking this one. |
+| `blocked_by_sess_id` | `int64` | Session ID blocking this one. `-1` when the caller may not see it. |
 | `wait_mode` | `string` | Desired lock mode. |
 | `locked_item` | `string` | Locked relation/object. |
 | `locked_mode` | `string` | Lock mode held by blocker. |
@@ -758,6 +761,8 @@ curl 'http://[::1]:1440/csv/extensions'
 | HTTP Status | Condition |
 |-------------|-----------|
 | `400 Bad Request` | Missing or invalid required parameters. |
+| `401 Unauthorized` | No valid session (when `auth.enabled`). |
+| `403 Forbidden` | The role is below `basic`. |
 | `405 Method Not Allowed` | Non-GET request. |
 | `500 Internal Server Error` | gRPC method returned an error. |
 
@@ -792,6 +797,32 @@ designed for consumption by the browser-based web UI. It is served on the port c
 All responses use `Content-Type: application/json; charset=utf-8`. Protobuf messages are
 serialized using `protojson` with camelCase field names and zero-value fields included.
 
+### Roles
+
+When `auth.enabled` is true, every route has a lowest role in one table
+(`internal/auth/policy.go`). A route without an entry is denied to everyone.
+
+| Routes | self | basic | operator | admin |
+|--------|------|-------|----------|-------|
+| `/api/auth/*` (no login needed), `/api/events` | yes | yes | yes | yes |
+| `/api/sessions`, `/api/session/*`, `/api/stats/sessions`, `/api/queries`, `/api/query/*`, `/api/history/*` and the exports | own | yes | yes | yes |
+| `/api/action/terminate-query`, `/api/action/terminate-queries` | own | own | yes | yes |
+| Other read endpoints, `/api/sql/*` (see also `sql_editor.allowed_roles`), `/csv/*` | no | yes | yes | yes |
+| Other `/api/action/*`, `/api/alerts/ack` | no | no | yes | yes |
+| `/api/audit-log`, `/api/roles`, `/api/settings`, `/api/alerts/test-notification` | no | no | no | yes |
+
+"Own" means that the server adds the user name to the request:
+
+- Lists, counts, pages and exports have only the user's own rows. `filter_user` and the
+  history `user` parameter are ignored.
+- The detail, replay and running metrics of another user's object return 404, like a
+  missing object. For other roles a missing object is still 200 with `null` or empty data.
+- `blockedBySessId` is `-1` when another session blocks this one, and `lockedMode` is empty.
+- Replay and running metrics need a session that is still connected.
+- HTTP 500 responses have no details; they are in the server log.
+
+`/api/events` sends only the time of each new snapshot.
+
 ### Read Endpoints
 
 | Method | Path | Description |
@@ -800,7 +831,7 @@ serialized using `protojson` with camelCase field names and zero-value fields in
 | `GET` | `/api/sessions` | List sessions (same query params as CSV: `show_system`, `show_query_type`, `hide_empty_queries`, `page_size`, `page_token`, `sort`, `filter_*`) |
 | `GET` | `/api/session/{sess_id}` | Get a single session by session ID |
 | `GET` | `/api/queries` | List currently running queries (SUBMIT/START/CANCELLING only; query params: `page_size`, `page_token`, `sort`, `filter_*`, `activity` (`running`, `queued` or `blocked`), `min_duration_sec`, `min_spill_bytes`) |
-| `GET` | `/api/history/queries` | Search the ClickHouse archive. Query params: `from`, `to`, `user`, `database`, `rsgname`, `q` (`user`, `database`, `rsgname` and `q` match substrings), `status`, `stat_kind`, `min_duration_sec`, `max_duration_sec`, `min_cpu_sec`, `min_peak_memory_kb` (peak virtual memory), `min_spill_bytes`, `min_disk_read_bytes`, `min_disk_write_bytes`, `min_plan_cost`, `show_system`, `page`, `page_size`. The plan cost is the planner's total from the first line of the archived plan text, so rows without a plan never match a positive `min_plan_cost`. |
+| `GET` | `/api/history/queries` | Search the ClickHouse archive. Query params: `from`, `to`, `user`, `database`, `rsgname`, `q` (`user`, `database`, `rsgname` and `q` match substrings), `q_regex` (regular expression for the SQL text), `application`, `error` (substrings), `status`, `stat_kind`, `min_duration_sec`, `max_duration_sec`, `min_cpu_sec`, `min_peak_memory_kb` (peak virtual memory), `min_spill_bytes`, `min_disk_read_bytes`, `min_disk_write_bytes`, `min_plan_cost`, `show_system`, `page`, `page_size`. The plan cost is the planner's total from the first line of the archived plan text, so rows without a plan never match a positive `min_plan_cost`. See "Search by pattern, application and error" below. |
 | `GET` | `/api/sessions/export`, `/api/queries/export`, `/api/history/export` | Download everything that matches the filters of `/api/sessions`, `/api/queries` or `/api/history/queries`. See "Exports" below. |
 | `GET` | `/api/query/{ssid}/{ccnt}` | Get a single query by SSID and CCNT |
 | `GET` | `/api/query/{ssid}/{ccnt}/running-metrics` | Get procfs runtime metrics matrix cells for a query. Returns `cellMetrics[]` with `sliceId`, `segindex`, and `runtimeMetrics` (`utime`, `stime`, `vmPeak`, `vmRss`, `state`, `procIo`, `procSpill`), plus `skew` and `dataQuality`. Idle cells can be rendered separately using `runtimeMetrics.state == "idle"`. |
@@ -843,7 +874,7 @@ host, `queryReadBytesPerSec` / `queryWriteBytesPerSec` only the query processes.
 
 Returns a read-only snapshot of the running Command Center instance and its
 effective configuration. When authentication is enabled, the caller must be an
-admin: unauthenticated requests return `401` and basic/operator roles return
+admin: unauthenticated requests return `401` and all other roles return
 `403`. The endpoint never returns passwords, session secrets, or certificate and
 key file paths.
 
@@ -873,6 +904,8 @@ key file paths.
     "sessionTtlSeconds": 43200,
     "adminRoles": ["gpadmin"],
     "operatorRoles": ["cc_operator"],
+    "defaultRole": "basic",
+    "basicRoles": [],
     "auditLogLimit": 1000,
     "uiTlsEnabled": true,
     "grpcTlsEnabled": true,
@@ -910,7 +943,7 @@ key file paths.
 
 Durations are returned as seconds. `instance.build.revision` and `buildTime`
 come from Go build metadata and may be empty for builds without VCS info.
-`security.adminRoles` / `operatorRoles`, `sqlEditor.allowedRoles` / `writeRoles` and all count
+`security.adminRoles` / `operatorRoles` / `defaultRole` / `basicRoles`, `sqlEditor.allowedRoles` / `writeRoles` and all count
 fields reflect the effective startup configuration. The `Settings` page in the
 UI renders this response as a read-only view; changing values requires editing
 `cloudberry-command-center.yaml` and restarting the service.
@@ -942,16 +975,32 @@ warning is raised while its source is failing.
 | `POST` | `/api/alerts/ack` | Acknowledge an active alert: `{"id": "alert-000123"}`. Requires operator or admin. |
 | `POST` | `/api/alerts/test-notification` | Send a test message: `{"channel": "oncall"}`. Requires admin and is audited. Only a configured channel name is accepted; other fields return HTTP 400. Returns `{"ok": true}`, HTTP 404 for an unknown channel, or HTTP 502 when delivery fails. |
 
+### Search by pattern, application and error
+
+- `q_regex` is matched against the SQL text with [RE2](https://github.com/google/re2/wiki/Syntax).
+  It is case-sensitive and matches anywhere in the text; `(?i)` ignores the case and `^` starts
+  at the beginning. The limits are 500 bytes and 15 seconds, and a pattern with many or large
+  repeat counts, such as `(.*[0-9].{100}){5}`, is refused as too complex. An invalid pattern
+  returns HTTP 400 with the reason, and a search that takes too long returns HTTP 504. The
+  `self` role finds only its own queries, whatever the pattern is.
+- `application` is a part of the application name. The archive keeps this name with the
+  session samples (`session_send_metric_interval`), not with the statements. A statement is
+  found when its session was sampled with this name up to an hour before or after the time
+  range, so statements of very short sessions can be missing.
+- `error` is a part of the error text, which rows return as `errorMessage`. Statements archived
+  by an older version have no error text. Combined (`SK_AGGREGATED`) rows never have one, and
+  no application name either.
+
 ### Exports
 
 The export endpoints take the query params of their list endpoint, ignore the page
 params, and add `format`: `csv` (default) or `json`; any other value returns HTTP 400.
-Any signed-in user may export, and each export is written to the audit log.
+Any signed-in user may export (the `self` role only its own rows), and each export is written to the audit log.
 
 - **JSON**: `{"generatedAt": "...", "truncated": false, "rows": [...]}`. Rows have the
   field names of the list endpoint, and history rows also have `totalUserSeconds`,
   `totalKernelSeconds`, `totalVmPeakKb`, `totalReadBytes`, `totalWriteBytes` and
-  `planCost` (0 when no plan was archived). `queryId` and `planId` are strings.
+  `planCost` (0 when no plan was archived). History rows of both formats have `errorMessage`. `queryId` and `planId` are strings.
 - **CSV**: a flat selection of the same fields. Nested fields have a dotted name, such
   as `queryKey.ssid`. Text that starts with `=`, `+`, `-`, `@`, a tab or a carriage
   return gets a leading `'`, so that a spreadsheet does not run it as a formula.
@@ -1007,6 +1056,9 @@ for client-side routing.
 | HTTP Status | Condition |
 |-------------|-----------|
 | `400 Bad Request` | Missing or invalid required parameters / invalid JSON body. |
+| `401 Unauthorized` | No valid session. |
+| `403 Forbidden` | The role may not use the route. |
+| `404 Not Found` | Unknown route or object; also an object of another user for the `self` role. |
 | `405 Method Not Allowed` | Wrong HTTP method (e.g., POST to a GET endpoint). |
 | `500 Internal Server Error` | gRPC method returned an error. |
 | `503 Service Unavailable` | Coordinator or action server not initialized. |

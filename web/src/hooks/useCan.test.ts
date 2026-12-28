@@ -16,7 +16,7 @@
 
 
 import { describe, expect, it } from "vitest";
-import { roleCan } from "./useCan";
+import { canCancelQueryOf, roleCan } from "./useCan";
 
 describe("roleCan", () => {
   it("lets operators and admins operate", () => {
@@ -29,6 +29,27 @@ describe("roleCan", () => {
     expect(roleCan("basic", "admin")).toBe(false);
     expect(roleCan("operator", "admin")).toBe(false);
     expect(roleCan("admin", "admin")).toBe(true);
+  });
+
+  it("limits self to its own work", () => {
+    expect(roleCan("self", "viewAll")).toBe(false);
+    expect(roleCan("self", "cancel")).toBe(true);
+    expect(roleCan("self", "operate")).toBe(false);
+    expect(roleCan("self", "admin")).toBe(false);
+    expect(roleCan("basic", "viewAll")).toBe(true);
+    expect(roleCan("basic", "cancel")).toBe(true);
+    expect(roleCan("operator", "cancel")).toBe(true);
+  });
+
+  it("lets roles below operator cancel only their own queries", () => {
+    for (const role of ["self", "basic"] as const) {
+      expect(canCancelQueryOf("bob", { username: "bob", role })).toBe(true);
+      expect(canCancelQueryOf("bobby", { username: "bob", role })).toBe(false);
+      expect(canCancelQueryOf("", { username: "", role })).toBe(false);
+    }
+    expect(canCancelQueryOf("bobby", { username: "bob", role: "operator" })).toBe(true);
+    expect(canCancelQueryOf("bobby", null)).toBe(false);
+    expect(canCancelQueryOf("bobby", null, false)).toBe(true);
   });
 
   it("denies a missing role and allows everything when auth is off", () => {

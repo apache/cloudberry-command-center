@@ -38,8 +38,9 @@ import { confirmWithReason } from "../components/confirmWithReason";
 import ErrorAlert from "../components/ErrorAlert";
 import ExportButton from "../components/ExportButton";
 import QueryStatusBadge from "../components/QueryStatusBadge";
+import PlanCheckerTab from "./PlanCheckerTab";
 import QueryHistoryTab from "./QueryHistoryTab";
-import { useCan } from "../hooks/useCan";
+import { useCan, useCanCancelQueryOf } from "../hooks/useCan";
 
 const { Title, Text } = Typography;
 const { Search } = Input;
@@ -88,7 +89,9 @@ function RunningQueriesPage() {
   }, [params, filterUser, filterDatabase, filterRsg, activity, minDuration, minSpillMb, page, pageTokens]);
 
   const filtered = Boolean(filterUser || filterDatabase || filterRsg || activity || minDuration || minSpillMb);
-  const canOperate = useCan("operate");
+  const canCancel = useCan("cancel");
+  const canCancelQueryOf = useCanCancelQueryOf();
+  const canViewAll = useCan("viewAll");
   const { data, loading, error, refresh } = useApi(
     (signal) => getQueries(buildParams(), { signal }),
     [params, filterUser, filterDatabase, filterRsg, activity, minDuration, minSpillMb, page, pageTokens],
@@ -124,7 +127,7 @@ function RunningQueriesPage() {
   // Only rows on screen count as selected, so a query that ended or moved to
   // another page is never cancelled unseen.
   const selectedQueries = (data?.queries ?? []).filter(
-    (query) => query.queryKey && isRunningQuery(query.status) && selectedKeys.includes(queryRowKey(query)),
+    (query) => query.queryKey && isRunningQuery(query.status) && canCancelQueryOf(query.user) && selectedKeys.includes(queryRowKey(query)),
   );
 
   const handleTerminateSelected = () => {
@@ -241,7 +244,7 @@ function RunningQueriesPage() {
       fixed: "right" as const,
       width: 80,
       render: (_: unknown, r: QueryInfo) =>
-        isRunningQuery(r.status) ? (
+        isRunningQuery(r.status) && canCancelQueryOf(r.user) ? (
           <Tooltip title={r.queryKey ? undefined : "Query key not reported yet"}>
             <Button
               danger
@@ -268,15 +271,17 @@ function RunningQueriesPage() {
 
       <Card style={{ marginBottom: 16 }}>
         <Space wrap>
-          <Search
-            placeholder="Filter by user"
-            allowClear
-            onSearch={(v) => {
-              setFilterUser(v);
-              resetPagination();
-            }}
-            style={{ width: 180 }}
-          />
+          {canViewAll && (
+            <Search
+              placeholder="Filter by user"
+              allowClear
+              onSearch={(v) => {
+                setFilterUser(v);
+                resetPagination();
+              }}
+              style={{ width: 180 }}
+            />
+          )}
           <Search
             placeholder="Filter by database"
             allowClear
@@ -336,7 +341,7 @@ function RunningQueriesPage() {
             Refresh
           </Button>
           <ExportButton urlFor={(format) => queriesExportUrl(buildParams(), format)} />
-          {canOperate && (
+          {canCancel && (
             <Button
               danger
               icon={<StopOutlined />}
@@ -353,12 +358,12 @@ function RunningQueriesPage() {
         <Table
           loading={loading}
           dataSource={data?.queries ?? []}
-          columns={canOperate ? columns : columns.filter((column) => column.key !== "actions")}
+          columns={canCancel ? columns : columns.filter((column) => column.key !== "actions")}
           rowKey={queryRowKey}
-          rowSelection={canOperate ? {
+          rowSelection={canCancel ? {
             selectedRowKeys: selectedQueries.map(queryRowKey),
             onChange: (keys) => setSelectedKeys(keys.map(String)),
-            getCheckboxProps: (query) => ({ disabled: !query.queryKey || !isRunningQuery(query.status) }),
+            getCheckboxProps: (query) => ({ disabled: !query.queryKey || !isRunningQuery(query.status) || !canCancelQueryOf(query.user) }),
           } : undefined}
           size="small"
           pagination={{
@@ -390,14 +395,15 @@ function RunningQueriesPage() {
 
 export default function QueriesPage() {
   const [searchParams, setSearchParams] = useSearchParams();
-  const activeTab = searchParams.get("tab") === "history" ? "history" : "running";
+  const tab = searchParams.get("tab");
+  const activeTab = tab === "history" || tab === "plan-checker" ? tab : "running";
 
   const handleTabChange = (key: string) => {
     const next = new URLSearchParams(searchParams);
-    if (key === "history") {
-      next.set("tab", "history");
-    } else {
+    if (key === "running") {
       next.delete("tab");
+    } else {
+      next.set("tab", key);
     }
     setSearchParams(next, { replace: true });
   };
@@ -411,6 +417,7 @@ export default function QueriesPage() {
         items={[
           { key: "running", label: "Running", children: <RunningQueriesPage /> },
           { key: "history", label: "History", children: <QueryHistoryTab /> },
+          { key: "plan-checker", label: "Plan checker", children: <PlanCheckerTab /> },
         ]}
       />
     </div>

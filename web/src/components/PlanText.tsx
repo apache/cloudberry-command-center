@@ -18,6 +18,7 @@
 
 import type { CSSProperties, ReactNode } from "react";
 import { Link } from "react-router-dom";
+import { useCan } from "../hooks/useCan";
 import { tableBrowserPath } from "../tableLinks";
 
 interface PlanTextProps {
@@ -26,8 +27,10 @@ interface PlanTextProps {
   style?: CSSProperties;
 }
 
+// An index name, not "anything up to the next on": a pasted plan can have lines
+// that would make that take very long.
 const PLAN_TABLE_REF =
-  /\b((?:Seq Scan|Index Only Scan|Index Scan|Bitmap Heap Scan|Bitmap Index Scan|Tid Scan|Subquery Scan|Function Scan|Table Function Scan|Foreign Scan)(?: using [^\n]+?)? on )((?:"(?:[^"]|"")+"|[A-Za-z_][\w$]*)(?:\.(?:"(?:[^"]|"")+"|[A-Za-z_][\w$]*))?)/g;
+  /\b((?:Seq Scan|Index Only Scan|Index Scan|Bitmap Heap Scan|Bitmap Index Scan|Tid Scan|Subquery Scan|Function Scan|Table Function Scan|Foreign Scan)(?: Backward)?(?: using (?:"(?:[^"]|"")+"|[^\s"]+))? on )((?:"(?:[^"]|"")+"|[A-Za-z_][\w$]*)(?:\.(?:"(?:[^"]|"")+"|[A-Za-z_][\w$]*))?)/g;
 
 function splitQualifiedName(raw: string): { schema: string; table: string } | null {
   const parts: string[] = [];
@@ -61,15 +64,16 @@ function splitQualifiedName(raw: string): { schema: string; table: string } | nu
 }
 
 export default function PlanText({ text, database, style }: PlanTextProps) {
+  const canOpenTables = useCan("viewAll");
   if (!text) return <pre style={style} />;
   const regex = new RegExp(PLAN_TABLE_REF.source, PLAN_TABLE_REF.flags);
   const nodes: ReactNode[] = [];
   let lastIndex = 0;
   let match: RegExpExecArray | null;
   while ((match = regex.exec(text)) !== null) {
-    nodes.push(text.slice(lastIndex, match.index));
+    nodes.push(text.slice(lastIndex, match.index) + match[1]);
     const qualified = splitQualifiedName(match[2] ?? "");
-    if (database && qualified) {
+    if (canOpenTables && database && qualified) {
       nodes.push(
         <Link
           key={`table-${match.index}`}
