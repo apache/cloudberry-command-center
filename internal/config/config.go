@@ -113,6 +113,9 @@ type RecommendationsConfig struct {
 	// rows per segment, so it reads whole tables.
 	SkewMaxTables     int `config:"skew_max_tables" yaml:"skew_max_tables" json:"skewMaxTables"`
 	AOHiddenMaxTables int `config:"ao_hidden_max_tables" yaml:"ao_hidden_max_tables" json:"aoHiddenMaxTables"`
+	// SettingsFile stores the limits that an admin changed in the UI. When it
+	// is empty they can only be changed here.
+	SettingsFile string `config:"settings_file" yaml:"settings_file" json:"-"`
 }
 
 func DefaultRecommendationsConfig() RecommendationsConfig {
@@ -426,6 +429,9 @@ func (cfg *Config) Validate() error {
 		if cfg.GRPCTLS.CertFile == "" || cfg.GRPCTLS.KeyFile == "" || cfg.GRPCTLS.CAFile == "" {
 			return fmt.Errorf("grpc_tls.cert_file, grpc_tls.key_file and grpc_tls.ca_file are required when grpc_tls.enabled")
 		}
+	}
+	if err := cfg.Auth.normalizeDefaultRole(); err != nil {
+		return err
 	}
 	if cfg.Auth.Enabled {
 		if cfg.Auth.SessionTTL <= 0 {

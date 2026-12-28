@@ -120,6 +120,10 @@ function SettingsContent({ data }: { data: SettingsResponse }) {
     { label: "Session TTL", value: formatDuration(security.sessionTtlSeconds) },
     { label: "Admin roles", value: <RoleList roles={security.adminRoles} /> },
     { label: "Operator roles", value: <RoleList roles={security.operatorRoles} /> },
+    { label: "Default role", value: security.defaultRole },
+    ...(security.basicRoles.length > 0
+      ? [{ label: "Basic roles", value: <RoleList roles={security.basicRoles} /> }]
+      : []),
     { label: "Audit log buffer", value: `${security.auditLogLimit.toLocaleString()} entries` },
     { label: "UI TLS", value: <EnabledState enabled={security.uiTlsEnabled} /> },
     {
@@ -270,7 +274,7 @@ export default function SettingsPage() {
         type="info"
         showIcon
         message="Read-only effective configuration"
-        description="Values are loaded from the running coordinator's cloudberry-command-center.yaml. Edit the file and restart the service to change them. Secrets, passwords and certificate paths are not shown."
+        description="Values are loaded from the running coordinator's cloudberry-command-center.yaml. Edit the file and restart the service to change them. Alert rules and recommendation limits can be changed on their own pages. Secrets, passwords and certificate paths are not shown."
         style={{ marginBottom: 12 }}
       />
 

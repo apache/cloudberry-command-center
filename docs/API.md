@@ -69,6 +69,7 @@ Service for querying Apache Cloudberry sessions, queries, and aggregate statisti
 | `page_size` | `int64` | Page size for pagination. |
 | `page_token` | `string` | Token for next page (from previous response). |
 | `show_query_type` | `RunningQueryType` | `RQT_TOP` = top query, `RQT_LAST` = last executed query. |
+| `owner` | `string` | Exact user name. Only that user's data is returned, a user filter is ignored and the blocking session is hidden. Empty means everyone. The client chooses the value, so this is not access control. |
 
 #### GetGPSessionsResponse
 
@@ -87,20 +88,21 @@ Service for querying Apache Cloudberry sessions, queries, and aggregate statisti
 | `page_token` | `string` | Pagination token. |
 | `running_only` | `bool` | Keep only queries that are submitted, started or cancelling. |
 | `running_filter` | `RunningQueryFilter` | Extra conditions, applied before pagination: `activity` (running, queued or blocked), `min_duration_seconds`, `min_spill_bytes`. |
+| `owner` | `string` | As in `GetGPSessionsReq`. |
 
 #### GetGPQueryReq / GetGPQueryResponse
 
-- **GetGPQueryReq**: `query_key` (`QueryKey`) — identifies the query.
+- **GetGPQueryReq**: `query_key` (`QueryKey`) — identifies the query; `owner` — optional, a query of another user then gives an empty response.
 - **GetGPQueryResponse**: `queries_data` (`TotalQueryData`) — `QueryStat` plus `repeated SegmentMetrics`.
 
 #### GetGPSessionReq / GetGPSessionResponse
 
-- **GetGPSessionReq**: `session_key` (`SessionKey`).
+- **GetGPSessionReq**: `session_key` (`SessionKey`); `owner` — optional, a session of another user then gives an empty response.
 - **GetGPSessionResponse**: `sessions_state` (`SessionState`).
 
 #### GetTotalSessionsReq / GetTotalSessionsResponse
 
-- **GetTotalSessionsReq**: empty.
+- **GetTotalSessionsReq**: `owner` — optional, count only sessions of this user.
 - **GetTotalSessionsResponse**: `sessions_stat` — `repeated SessionStat` (each has `state` string and `count` double).
 
 #### GetResourceManagerReq / GetResourceManagerResponse
@@ -296,6 +298,7 @@ Service for terminating sessions/queries and moving a query to a resource group.
 |-------|------|-------------|
 | `query_key` | `QueryKey` | Query to terminate. |
 | `reason`, `requested_by` | `string` | Optional. Why, and who asked. The session's client sees `CC <requested_by>: <reason>`, cut to 127 bytes. |
+| `owner` | `string` | Optional. Cancel only a session of this user, checked in the database; any other session is `NotFound`. |
 
 #### TerminateSessionRequest
 
@@ -353,7 +356,7 @@ Session attributes (aligned with `pg_stat_activity`).
 | `rsgid` | `int64` | Resource group OID. |
 | `rsgname` | `string` | Resource group name. |
 | `rsgqueueduration` | `string` | Time queued, as text. Empty when not queued. `SESSION_FIELD_RSGQUEUEDURATION` sorts by `queued_seconds`. |
-| `blocked_by_sess_id` | `int64` | Session ID blocking this one. |
+| `blocked_by_sess_id` | `int64` | Session ID blocking this one. `-1` when the caller may not see it. |
 | `wait_mode` | `string` | Desired lock mode. |
 | `locked_item` | `string` | Locked relation/object. |
 | `locked_mode` | `string` | Lock mode held by blocker. |
@@ -758,6 +761,8 @@ curl 'http://[::1]:1440/csv/extensions'
 | HTTP Status | Condition |
 |-------------|-----------|
 | `400 Bad Request` | Missing or invalid required parameters. |
+| `401 Unauthorized` | No valid session (when `auth.enabled`). |
+| `403 Forbidden` | The role is below `basic`. |
 | `405 Method Not Allowed` | Non-GET request. |
 | `500 Internal Server Error` | gRPC method returned an error. |
 
@@ -792,6 +797,32 @@ designed for consumption by the browser-based web UI. It is served on the port c
 All responses use `Content-Type: application/json; charset=utf-8`. Protobuf messages are
 serialized using `protojson` with camelCase field names and zero-value fields included.
 
+### Roles
+
+When `auth.enabled` is true, every route has a lowest role in one table
+(`internal/auth/policy.go`). A route without an entry is denied to everyone.
+
+| Routes | self | basic | operator | admin |
+|--------|------|-------|----------|-------|
+| `/api/auth/*` (no login needed), `/api/events` | yes | yes | yes | yes |
+| `/api/sessions`, `/api/session/*`, `/api/stats/sessions`, `/api/queries`, `/api/query/*`, `/api/history/*` and the exports | own | yes | yes | yes |
+| `/api/action/terminate-query`, `/api/action/terminate-queries` | own | own | yes | yes |
+| Other read endpoints, `/api/sql/*` (see also `sql_editor.allowed_roles`), `/csv/*` | no | yes | yes | yes |
+| Other `/api/action/*`, `/api/alerts/ack` | no | no | yes | yes |
+| `/api/audit-log`, `/api/roles`, `/api/settings`, `/api/alerts/test-notification`, `/api/alerts/rules/*`, `/api/recommendations/limits` | no | no | no | yes |
+
+"Own" means that the server adds the user name to the request:
+
+- Lists, counts, pages and exports have only the user's own rows. `filter_user` and the
+  history `user` parameter are ignored.
+- The detail, replay and running metrics of another user's object return 404, like a
+  missing object. For other roles a missing object is still 200 with `null` or empty data.
+- `blockedBySessId` is `-1` when another session blocks this one, and `lockedMode` is empty.
+- Replay and running metrics need a session that is still connected.
+- HTTP 500 responses have no details; they are in the server log.
+
+`/api/events` sends only the time of each new snapshot.
+
 ### Read Endpoints
 
 | Method | Path | Description |
@@ -820,6 +851,7 @@ serialized using `protojson` with camelCase field names and zero-value fields in
 | `GET` | `/api/cluster/failover-history` | Segment changes from `gp_configuration_history`, newest first. Query params: `from` and `to` (RFC 3339, both optional), `page` (default 1), `page_size` (default 50, at most 200). |
 | `GET` | `/api/storage` | Storage overview, cached for 2 minutes and shared by concurrent requests (`fromCache`, `stale`). Skew comes from a background job over the `recommendations.skew_max_tables` largest tables per database (`skewPending`, `skewCollectedAt`, `skewErrors`). Unreadable databases are listed in `databaseErrors`. `?refresh=true` reloads now. |
 | `GET` | `/api/recommendations` | Cached maintenance recommendations; an expired snapshot is returned while a background refresh runs. Skipped databases are listed in `databaseErrors`. `?refresh=true` waits for a new scan. |
+| `POST` | `/api/recommendations/limits` | Change the limits at run time: `{"version": 0, "limits": {"vacuumMinDeadTuples": 1000, "vacuumDeadTuplePercent": 20, "vacuumBloatPercent": 30, "vacuumAoInvisiblePercent": 10, "analyzeMinModifiedRows": 1000, "analyzeModifiedPercent": 20, "skewMinCoefficient": 50}}`; `limits: null` goes back to the config file. `version` is `limits.version` of `GET /api/recommendations`. Requires admin and is audited. HTTP 409 when the limits changed meanwhile or `recommendations.settings_file` is not set. |
 | `GET` | `/api/databases/tree` | Databases, schemas and top-level tables, cached for 1 minute (`?refresh=true` reloads). Leaf partitions are collapsed under their root (`partitionCount`); use `/api/databases/table` to list them. An unreadable database keeps its entry with `error` and is listed in `databaseErrors`. |
 
 ### Metric trends
@@ -843,7 +875,7 @@ host, `queryReadBytesPerSec` / `queryWriteBytesPerSec` only the query processes.
 
 Returns a read-only snapshot of the running Command Center instance and its
 effective configuration. When authentication is enabled, the caller must be an
-admin: unauthenticated requests return `401` and basic/operator roles return
+admin: unauthenticated requests return `401` and all other roles return
 `403`. The endpoint never returns passwords, session secrets, or certificate and
 key file paths.
 
@@ -873,6 +905,8 @@ key file paths.
     "sessionTtlSeconds": 43200,
     "adminRoles": ["gpadmin"],
     "operatorRoles": ["cc_operator"],
+    "defaultRole": "basic",
+    "basicRoles": [],
     "auditLogLimit": 1000,
     "uiTlsEnabled": true,
     "grpcTlsEnabled": true,
@@ -910,7 +944,7 @@ key file paths.
 
 Durations are returned as seconds. `instance.build.revision` and `buildTime`
 come from Go build metadata and may be empty for builds without VCS info.
-`security.adminRoles` / `operatorRoles`, `sqlEditor.allowedRoles` / `writeRoles` and all count
+`security.adminRoles` / `operatorRoles` / `defaultRole` / `basicRoles`, `sqlEditor.allowedRoles` / `writeRoles` and all count
 fields reflect the effective startup configuration. The `Settings` page in the
 UI renders this response as a read-only view; changing values requires editing
 `cloudberry-command-center.yaml` and restarting the service.
@@ -940,13 +974,17 @@ warning is raised while its source is failing.
 |--------|------|-------------|
 | `GET` | `/api/alerts` | Active alerts, history, rules and `notifications[]`, the state of each notification channel: `name`, `type`, `lastSuccessAt`, `lastError` and `lastErrorAt` (the last failure, cleared by a success; never holds an address or a secret), `pending` (events waiting) and `dropped` (events given up on). Query alerts carry the shortened SQL in `queryText`. |
 | `POST` | `/api/alerts/ack` | Acknowledge an active alert: `{"id": "alert-000123"}`. Requires operator or admin. |
+| `POST` | `/api/alerts/rules/save` | Create an alert rule, or change the one with `rule.id`: `{"version": 3, "rule": {"name": "Hot host", "condition": "host_cpu_high", "enabled": true, "severity": "critical", "threshold": 95, "forSeconds": 60, "channels": ["oncall"]}}`. `condition` is the id of a built-in rule. `version` is `rulesVersion` of `GET /api/alerts`. Requires admin and is audited with the old and new rule. HTTP 400 for an invalid rule or a rule of the config file, 404 for an unknown id, 409 when the rules changed meanwhile or cannot be edited (`rulesReadOnly`). |
+| `POST` | `/api/alerts/rules/delete` | Delete a rule made in the UI: `{"version": 3, "id": "custom-1"}`. Requires admin; errors as above. |
+| `POST` | `/api/alerts/rules/mute` | Hold back the notifications of any rule: `{"version": 3, "id": "segment_down", "minutes": 60}`, at most 30 days; `0` ends the mute. Requires admin; errors as above. |
+| `GET` | `/api/alerts/rules/preview` | What a rule with `?condition=...&threshold=...` finds in the data of the last evaluation: `highest`, `total`, up to 5 `matches`, or `unavailable` with the reason. Requires admin. |
 | `POST` | `/api/alerts/test-notification` | Send a test message: `{"channel": "oncall"}`. Requires admin and is audited. Only a configured channel name is accepted; other fields return HTTP 400. Returns `{"ok": true}`, HTTP 404 for an unknown channel, or HTTP 502 when delivery fails. |
 
 ### Exports
 
 The export endpoints take the query params of their list endpoint, ignore the page
 params, and add `format`: `csv` (default) or `json`; any other value returns HTTP 400.
-Any signed-in user may export, and each export is written to the audit log.
+Any signed-in user may export (the `self` role only its own rows), and each export is written to the audit log.
 
 - **JSON**: `{"generatedAt": "...", "truncated": false, "rows": [...]}`. Rows have the
   field names of the list endpoint, and history rows also have `totalUserSeconds`,
@@ -1007,6 +1045,9 @@ for client-side routing.
 | HTTP Status | Condition |
 |-------------|-----------|
 | `400 Bad Request` | Missing or invalid required parameters / invalid JSON body. |
+| `401 Unauthorized` | No valid session. |
+| `403 Forbidden` | The role may not use the route. |
+| `404 Not Found` | Unknown route or object; also an object of another user for the `self` role. |
 | `405 Method Not Allowed` | Wrong HTTP method (e.g., POST to a GET endpoint). |
 | `500 Internal Server Error` | gRPC method returned an error. |
 | `503 Service Unavailable` | Coordinator or action server not initialized. |
